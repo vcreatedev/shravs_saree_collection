@@ -11,6 +11,7 @@ import { OrdersTool } from "@/sanity/studio/orders-tool";
 import { OverviewTool } from "@/sanity/studio/overview-tool";
 import { uploadsTool, uploadsAssetSource } from "@/sanity/studio/uploads";
 import { ShopNavbar } from "@/sanity/studio/navbar";
+import { ProductPreviewView } from "@/sanity/studio/ProductPreviewView";
 import { StoreLogo } from "@/sanity/studio/store-logo";
 import { studioTheme } from "@/sanity/studio/theme";
 import { dataset as SITE_DATASET, projectId } from "@/sanity/env";
@@ -44,7 +45,17 @@ const workspace = (options: { name: string; title: string; subtitle: string; dat
         assetSources: (prev) => [...prev, uploadsAssetSource],
       },
     },
-    plugins: [structureTool({ structure }), visionTool()],
+    plugins: [
+      structureTool({
+        structure,
+        /* products open with a Preview tab: a sketch of the product page, as it is edited */
+        defaultDocumentNode: (S, { schemaType }) =>
+          schemaType === "product"
+            ? S.document().views([S.view.form(), S.view.component(ProductPreviewView).title("Preview")])
+            : S.document(),
+      }),
+      visionTool(),
+    ],
     schema: {
       types: schemaTypes,
       // Single documents can't be added again or deleted from "Create new".

@@ -52,6 +52,19 @@ export async function loadTree(client: SanityClient) {
   return { folders: r.folders, counts };
 }
 
+/** Particular photos (any folder), in the order asked for */
+export async function loadPhotosById(client: SanityClient, ids: string[]) {
+  const found = await client.fetch<Photo[]>(
+    `*[_type == "sanity.imageAsset" && _id in $ids] {
+      _id, url, "name": coalesce(originalFilename, "photo"), "folder": coalesce(library.folder._ref, null),
+      "added": coalesce(library.added, _createdAt), size, "width": metadata.dimensions.width,
+      "height": metadata.dimensions.height, mimeType
+    }`,
+    { ids }
+  );
+  return ids.map((id) => found.find((p) => p._id === id)).filter((p): p is Photo => Boolean(p));
+}
+
 export const loadPhotos = (client: SanityClient, folder: string | null) =>
   client.fetch<Photo[]>(
     `*[_type == "sanity.imageAsset" && defined(library) && (($f == null && !defined(library.folder)) || library.folder._ref == $f)]
@@ -110,6 +123,39 @@ async function pool<T>(items: T[], size: number, run: (item: T) => Promise<void>
   }));
 }
 
+/* Photos are stored no larger than the site can use: one over 2560px on its long side, or over
+   1.5 MB, is resized and saved again (JPEG at 86% for photos; WebP for PNG and WebP, which keeps
+   transparency), keeping the result only if it is smaller. Smaller photos, GIFs and formats the
+   browser can't open (HEIC) upload as they are. Phone photos keep their rotation. */
+const MAX_EDGE = 2560;
+const MAX_BYTES = 1.5 * 1024 * 1024;
+const TYPES: Record<string, string> = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp" };
+
+export async function shrinkPhoto(blob: Blob, name: string): Promise<{ blob: Blob; name: string }> {
+  const type = blob.type || TYPES[name.split(".").pop()?.toLowerCase() ?? ""] || "";
+  if (!["image/jpeg", "image/png", "image/webp"].includes(type) || typeof createImageBitmap === "undefined") return { blob, name };
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await createImageBitmap(blob, { imageOrientation: "from-image" });
+  } catch {
+    return { blob, name };
+  }
+  const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height));
+  if (scale === 1 && blob.size <= MAX_BYTES) {
+    bitmap.close();
+    return { blob, name };
+  }
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  const out = type === "image/jpeg" ? "image/jpeg" : "image/webp";
+  const smaller = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, out, out === "image/jpeg" ? 0.86 : 0.9));
+  if (!smaller || smaller.size >= blob.size) return { blob, name };
+  return { blob: smaller, name: `${name.replace(/\.[^.]+$/, "")}.${out === "image/jpeg" ? "jpg" : "webp"}` };
+}
+
 /** Uploads photos into `dest`, recreating their folders inside it; reports progress after each one.
  *  Video files are strictly excluded from upload. */
 export async function uploadItems(client: SanityClient, items: Item[], dest: string | null, folders: Folder[], label: string, report: (p: Progress) => void) {
@@ -132,7 +178,8 @@ export async function uploadItems(client: SanityClient, items: Item[], dest: str
   }
   await pool(photos, 4, async (i) => {
     try {
-      const asset = await client.assets.upload("image", await i.load(), { filename: i.name });
+      const photo = await shrinkPhoto(await i.load(), i.name);
+      const asset = await client.assets.upload("image", photo.blob, { filename: photo.name });
       const folder = at.get(i.path.join("/")) ?? null;
       await client.patch(asset._id).set({ library: { added: new Date().toISOString(), ...(folder && { folder: ref(folder) }) } }).commit();
     } catch {
@@ -181,10 +228,16 @@ export async function deleteFolder(client: SanityClient, folders: Folder[], id: 
    Direct-to-Product Creation and Assignment Helpers
    ════════════════════════════════════════════════════════════════════════ */
 
-export type CategoryOption = { _id: string; title: string; slug: string };
+export type CategoryOption = {
+  _id: string;
+  title: string;
+  slug: string;
+  /** the collection's own "New product defaults" (lib/productDefaults.js adds the built-in ones) */
+  defaults?: Record<string, string>;
+};
 export const loadCategories = (client: SanityClient) =>
   client.fetch<CategoryOption[]>(
-    `*[_type == "category"] | order(title asc) { _id, title, "slug": slug.current }`
+    `*[_type == "category"] | order(orderRank asc, title asc) { _id, title, "slug": slug.current, defaults }`
   );
 
 export type ProductOption = {
@@ -207,6 +260,9 @@ export const loadProducts = (client: SanityClient) =>
     }`
   );
 
+/** A colour of a new product: its name, its one photo and its swatch colour (#RRGGBB) */
+export type NewColour = { name: string; inStock: boolean; photoId: string; hex?: string };
+
 export type NewProductPayload = {
   title: string;
   categoryId: string;
@@ -227,8 +283,9 @@ export type NewProductPayload = {
   isBestSeller?: boolean;
   isFeatured?: boolean;
   videoUrl?: string;
+  /** the product's photos in gallery order; the first is the main photo */
   photoIds: string[];
-  primaryPhotoId: string;
+  colours: NewColour[];
 };
 
 export function slugify(str: string): string {
@@ -251,59 +308,75 @@ export function generateProductCode(prefix = "SRV"): string {
   return `${prefix}-${random}`;
 }
 
+const imageRef = (id: string, alt?: string) => ({
+  _type: "image",
+  _key: crypto.randomUUID().slice(0, 12),
+  asset: { _type: "reference", _ref: id },
+  ...(alt ? { alt } : {}),
+});
+
+/** Takes photos out of the Uploads library once they belong to a product: they stay in Sanity,
+ *  on the product, but no longer clutter the folders. */
+export async function releaseFromUploads(client: SanityClient, ids: string[]) {
+  const unique = [...new Set(ids)];
+  if (!unique.length) return;
+  const tx = client.transaction();
+  for (const id of unique) tx.patch(id, (p) => p.unset(["library"]));
+  await tx.commit();
+}
+
+/** Creates a product, published at once, from photos picked in Uploads, then takes those photos
+ *  out of Uploads. Fields left empty stay empty; nothing is made up (no ratings, no reviews). */
 export async function createProductFromPhotos(client: SanityClient, data: NewProductPayload) {
-  const orderedIds = [
-    data.primaryPhotoId,
-    ...data.photoIds.filter((id) => id !== data.primaryPhotoId),
-  ];
-
-  const images = orderedIds.map((id, index) => ({
-    _type: "image",
-    _key: crypto.randomUUID().slice(0, 12),
-    asset: { _type: "reference", _ref: id },
-    alt: `${data.title} - View ${index + 1}`,
-  }));
-
-  const slug = slugify(data.title);
+  const title = data.title.trim();
+  const text = (v?: string) => (v && v.trim() ? v.trim() : undefined);
+  const colours = data.colours.filter((c) => c.name.trim() && c.photoId);
 
   const doc = {
     _type: "product",
-    title: data.title.trim(),
-    slug: { _type: "slug", current: slug },
+    title,
+    slug: { _type: "slug", current: slugify(title) },
     productCode: data.productCode.trim(),
     category: { _type: "reference", _ref: data.categoryId },
     price: Number(data.price),
     ...(data.originalPrice ? { originalPrice: Number(data.originalPrice) } : {}),
     inStock: data.inStock !== false,
     stockQuantity: Number(data.stockQuantity ?? 1),
-    ...(data.fabric ? { fabric: data.fabric.trim() } : {}),
-    ...(data.craft ? { craft: data.craft.trim() } : {}),
-    ...(data.color ? { color: data.color.trim() } : {}),
-    ...(data.blousePiece ? { blousePiece: data.blousePiece.trim() } : {}),
-    ...(data.length ? { length: data.length.trim() } : {}),
-    ...(data.washCare ? { washCare: data.washCare.trim() } : {}),
-    ...(data.occasion ? { occasion: data.occasion.trim() } : {}),
-    ...(data.description ? { description: data.description.trim() } : {}),
-    ...(data.videoUrl ? { videoUrl: data.videoUrl.trim() } : {}),
+    ...Object.fromEntries(
+      (["fabric", "craft", "color", "blousePiece", "length", "washCare", "occasion", "description", "videoUrl"] as const)
+        .map((k) => [k, text(data[k])])
+        .filter(([, v]) => v)
+    ),
     isNewArrival: data.isNewArrival !== false,
     isBestSeller: Boolean(data.isBestSeller),
     isFeatured: Boolean(data.isFeatured),
-    images,
+    images: data.photoIds.map((id, i) => imageRef(id, `${title} - View ${i + 1}`)),
+    ...(colours.length
+      ? {
+          optionName: "Color",
+          variants: colours.map((c) => ({
+            _type: "variant",
+            _key: crypto.randomUUID().slice(0, 12),
+            name: c.name.trim(),
+            inStock: c.inStock,
+            image: { _type: "image", asset: { _type: "reference", _ref: c.photoId } },
+            ...(c.hex ? { hex: c.hex } : {}),
+          })),
+        }
+      : {}),
   };
 
-  return await client.create(doc);
+  const created = await client.create(doc);
+  await releaseFromUploads(client, [...data.photoIds, ...colours.map((c) => c.photoId)]);
+  return created;
 }
 
 export async function addPhotosToExistingProduct(client: SanityClient, productId: string, photoIds: string[]) {
-  const newImages = photoIds.map((id) => ({
-    _type: "image",
-    _key: crypto.randomUUID().slice(0, 12),
-    asset: { _type: "reference", _ref: id },
-  }));
-
-  return await client
+  const updated = await client
     .patch(productId)
     .setIfMissing({ images: [] })
-    .insert("after", "images[-1]", newImages)
+    .insert("after", "images[-1]", photoIds.map((id) => imageRef(id)))
     .commit();
+  await releaseFromUploads(client, photoIds);
+  return updated;
 }

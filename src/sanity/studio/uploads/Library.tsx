@@ -32,7 +32,8 @@ import { isZipOrPhoto, linkItems, openZips } from "./sources";
 import { ProductCreatorDialog } from "./ProductCreatorDialog";
 import { AddToExistingDialog } from "./AddToExistingDialog";
 
-type Pick = { multiple: boolean; onPick: (ids: string[]) => void };
+/** `marked`: photos already where the picked ones go, badged "Added" so they aren't picked twice */
+type Pick = { multiple: boolean; onPick: (ids: string[]) => void; marked?: string[] };
 type Ask = "newFolder" | "rename" | "deleteFolder" | "drive" | "links" | "move" | "remove";
 type TimeFilter = "all" | "today" | "yesterday" | "week" | "month";
 type SortOrder = "date-desc" | "date-asc" | "name-asc" | "name-desc";
@@ -213,7 +214,7 @@ export function Library({ pick }: { pick?: Pick }) {
   function onDrop(e: React.DragEvent) {
     e.preventDefault();
     setDragging(false);
-    if (busy) return;
+    if (busy || ![...e.dataTransfer.items].some((i) => i.kind === "file")) return;
 
     const files = [...e.dataTransfer.files];
     const hasVideo = files.some((f) => lib.isVideo(f.name, f.type));
@@ -237,6 +238,8 @@ export function Library({ pick }: { pick?: Pick }) {
   });
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
+      // while a photo picker is open above this page, the paste is the picker's
+      if (!pick && document.querySelector("[data-uploads-picker]")) return;
       const el = document.activeElement;
       if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || (el as HTMLElement | null)?.isContentEditable) return;
       const files = [...(e.clipboardData?.files ?? [])].filter(isZipOrPhoto);
@@ -246,7 +249,7 @@ export function Library({ pick }: { pick?: Pick }) {
     };
     window.addEventListener("paste", onPaste);
     return () => window.removeEventListener("paste", onPaste);
-  }, []);
+  }, [pick]);
 
   const open = (a: Ask, value = "") => { setText(value); setAsk(a); };
   const toggle = (id: string) => setSelected((s) => (pick && !pick.multiple ? [id] : s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
@@ -575,6 +578,11 @@ export function Library({ pick }: { pick?: Pick }) {
                       </Text>
                     )}
                   </Box>
+                  {pick?.marked?.includes(p._id) && (
+                    <Card radius={2} tone="positive" paddingX={2} paddingY={1} style={{ position: "absolute", top: 6, left: 6 }}>
+                      <Text size={0} weight="semibold">✓ Added</Text>
+                    </Card>
+                  )}
                   {on && (
                     <Card radius={6} tone="primary" padding={1} style={{ position: "absolute", top: 6, right: 6 }}>
                       <Text size={1}><CheckmarkIcon /></Text>
@@ -645,13 +653,15 @@ export function Library({ pick }: { pick?: Pick }) {
         onClose={() => setCreateProductOpen(false)}
         photos={selectedPhotoObjects}
         client={client}
+        renderPicker={(onPick, marked, multiple) => <Library pick={{ multiple, onPick, marked }} />}
         onSuccess={(created) => {
           setSelected([]);
           toast.push({
             status: "success",
-            title: `Product "${created.title}" Created!`,
-            description: "The saree has been published to Sanity with your selected photos and details.",
+            title: `"${created.title}" is on the site`,
+            description: "Its photos moved out of Uploads into the product. Find it under Catalogue to edit it.",
           });
+          load(here).catch(fail);
         }}
       />
 
@@ -665,9 +675,10 @@ export function Library({ pick }: { pick?: Pick }) {
           setSelected([]);
           toast.push({
             status: "success",
-            title: `Photos Added to "${productTitle}"`,
-            description: "The gallery has been updated in Sanity.",
+            title: `Photos added to "${productTitle}"`,
+            description: "They moved out of Uploads into the product's gallery.",
           });
+          load(here).catch(fail);
         }}
       />
 

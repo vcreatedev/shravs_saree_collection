@@ -36,6 +36,23 @@ export const categoryType = defineType({
       initialValue: 0,
       description: "Lower numbers come first in Shop by Category and the collections filter",
     }),
+    defineField({
+      name: "defaults",
+      title: "New Product Defaults",
+      type: "object",
+      description:
+        "Text a new product in this collection starts with (Create product in Uploads, and the product form when this collection is picked). Empty fields use the built-in wording for the collection.",
+      options: { collapsible: true, collapsed: true },
+      fields: [
+        defineField({ name: "fabric", title: "Fabric", type: "string" }),
+        defineField({ name: "craft", title: "Work / Craft", type: "string" }),
+        defineField({ name: "blousePiece", title: "Blouse Piece", type: "string" }),
+        defineField({ name: "length", title: "Length / Set", type: "string" }),
+        defineField({ name: "washCare", title: "Wash Care", type: "string" }),
+        defineField({ name: "occasion", title: "Occasion", type: "string" }),
+        defineField({ name: "description", title: "Description", type: "text", rows: 3 }),
+      ],
+    }),
   ],
   preview: { select: { title: "title", subtitle: "subtitle", media: "image" } },
 });

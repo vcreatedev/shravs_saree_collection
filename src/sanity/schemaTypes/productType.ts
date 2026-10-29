@@ -1,6 +1,8 @@
 import { defineArrayMember, defineField, defineType, getPublishedId } from "sanity";
 import { codeKey } from "../../lib/product-code";
 import { PhotosInput } from "../studio/uploads";
+import { CategoryDefaultsInput } from "../studio/CategoryDefaultsInput";
+import { ColourInput } from "../studio/ColourInput";
 
 /* Shravs Saree Collection - product schema, following VSN Vastraa's, with
    sizes (blouses, frocks and dresses come in sizes) and parcel details for
@@ -65,7 +67,9 @@ export const productType = defineType({
       title: "Collection / Category",
       type: "reference",
       group: "general",
+      description: "Choosing a collection fills the empty details with that collection's default text (set under each collection's New Product Defaults).",
       to: [{ type: "category" }],
+      components: { input: CategoryDefaultsInput },
       validation: (rule) => rule.required().error("Please select a category"),
     }),
     defineField({
@@ -154,6 +158,7 @@ export const productType = defineType({
       group: "media",
       description: "The first photo is the main one on cards and the product page. Use 'Add from Uploads' to pick several photos at once.",
       components: { input: PhotosInput },
+      options: { layout: "grid" },
       of: [
         defineArrayMember({
           type: "image",
@@ -205,7 +210,8 @@ export const productType = defineType({
       title: "Colour / Option Variants",
       type: "array",
       group: "media",
-      description: "Each shade this piece comes in, with the photo shown when a shopper picks it.",
+      description:
+        "Each shade this piece comes in, in the order shoppers see them (drag to reorder): one photo each, shown when the shopper picks it. Pick the Swatch Colour to match the photo.",
       of: [
         defineArrayMember({
           type: "object",
@@ -213,9 +219,24 @@ export const productType = defineType({
           fields: [
             defineField({ name: "name", title: "Option Name", type: "string", validation: (rule) => rule.required() }),
             defineField({ name: "image", title: "Photo", type: "image", options: { hotspot: true }, validation: (rule) => rule.required() }),
+            defineField({
+              name: "hex",
+              title: "Swatch Colour",
+              type: "string",
+              description: "Pick the colour as it looks in the photo",
+              components: { input: ColourInput },
+              validation: (rule) => rule.regex(/^#[0-9A-Fa-f]{6}$/, { name: "#RRGGBB colour" }),
+            }),
             defineField({ name: "inStock", title: "In Stock", type: "boolean", initialValue: true }),
           ],
-          preview: { select: { title: "name", media: "image" } },
+          preview: {
+            select: { title: "name", media: "image", hex: "hex", inStock: "inStock" },
+            prepare: ({ title, media, hex, inStock }) => ({
+              title,
+              media,
+              subtitle: [hex, inStock === false && "out of stock"].filter(Boolean).join(" · "),
+            }),
+          },
         }),
       ],
     }),

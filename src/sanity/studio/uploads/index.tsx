@@ -51,7 +51,13 @@ export function PhotosInput(props: ArrayOfObjectsInputProps) {
       {open && (
         <Dialog id="uploads-add" header="Add photos from Uploads" width={4} onClose={() => setOpen(false)}>
           <Box padding={4}>
-            <Library pick={{ multiple: true, onPick: addPhotos }} />
+            <Library
+              pick={{
+                multiple: true,
+                onPick: addPhotos,
+                marked: ((props.value ?? []) as { asset?: { _ref?: string } }[]).map((i) => i.asset?._ref).filter((r): r is string => Boolean(r)),
+              }}
+            />
           </Box>
         </Dialog>
       )}
