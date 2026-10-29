@@ -366,3 +366,26 @@ export function getContactPage(): Promise<ContactPageContent | null> {
     }`
   );
 }
+
+/* ── Follow on Instagram (homepage) ── */
+
+export type InstagramSection = {
+  eyebrow: string;
+  heading: string;
+  handle: string;
+  profileUrl: string;
+  /** Instagram reel or post links; the videos stream from Instagram. */
+  reels: string[];
+  photos: { url: string; alt: string; postUrl: string }[];
+};
+
+export function getInstagramSection(): Promise<InstagramSection | null> {
+  return fetchContent<InstagramSection | null>(
+    `*[_id == "instagramSection"][0]{
+      "eyebrow": coalesce(eyebrow, ""), "heading": coalesce(heading, ""), "handle": coalesce(handle, ""),
+      "profileUrl": coalesce(profileUrl, ""),
+      "reels": coalesce(reels, []),
+      "photos": coalesce(photos[defined(asset)]{ "url": asset->url, "alt": coalesce(alt, ""), "postUrl": coalesce(postUrl, "") }, [])
+    }`
+  );
+}

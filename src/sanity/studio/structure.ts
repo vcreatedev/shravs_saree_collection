@@ -61,6 +61,7 @@ export const structure: StructureResolver = (S) =>
                     .filter('_type == "category"')
                     .defaultOrdering([{ field: "orderRank", direction: "asc" }])
                 ),
+              singleton(S, "Follow on Instagram", "instagramSection"),
               singleton(S, "Trust Badges (footer)", "trustBadgesSection"),
             ])
         ),

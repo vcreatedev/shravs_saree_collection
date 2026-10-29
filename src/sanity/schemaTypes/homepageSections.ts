@@ -1,8 +1,65 @@
 import { defineField, defineType } from "sanity";
 
 /* Shravs Saree Collection - single-document page sections, following VSN
-   Vastraa's: the announcement strip above the header and the guarantees row
-   in the footer. */
+   Vastraa's: the announcement strip above the header, the Instagram row on
+   the homepage and the guarantees row in the footer. */
+
+/** Video files a link must not point at: videos are streamed from social media, never stored. */
+const VIDEO_FILE = /\.(mp4|mov|avi|wmv|flv|mkv|webm|m4v)(\?.*)?$/i;
+
+export const instagramSectionType = defineType({
+  name: "instagramSection",
+  title: "Follow on Instagram",
+  type: "document",
+  fields: [
+    defineField({ name: "eyebrow", title: "Eyebrow", type: "string", description: 'Small label above the heading, e.g. "@shravs_sarees"' }),
+    defineField({ name: "heading", title: "Heading", type: "string", description: 'Defaults to "Follow Us on Instagram"' }),
+    defineField({ name: "handle", title: "Instagram Handle", type: "string", description: "Shown to shoppers, e.g. @shravs_sarees" }),
+    defineField({
+      name: "profileUrl",
+      title: "Profile URL",
+      type: "url",
+      description: "Defaults to the Instagram link in Storefront Settings",
+    }),
+    defineField({
+      name: "reels",
+      title: "Reels",
+      type: "array",
+      of: [{ type: "url" }],
+      description:
+        "Paste Instagram reel links, e.g. https://www.instagram.com/reel/DezFAv9TNwY/ — only the link is stored, the video is streamed from Instagram.",
+      validation: (rule) =>
+        rule.custom((urls) => {
+          for (const url of Array.isArray(urls) ? urls : []) {
+            if (typeof url !== "string") continue;
+            if (!url.startsWith("https://")) return `All reel links must be secure HTTPS URLs (got "${url}")`;
+            if (VIDEO_FILE.test(url)) {
+              return "Video files cannot be uploaded or stored in the database. Use social media HTTPS stream links instead.";
+            }
+          }
+          return true;
+        }),
+    }),
+    defineField({
+      name: "photos",
+      title: "Feed Photos",
+      type: "array",
+      description: "Shown instead of reels when there are no reel links.",
+      of: [
+        {
+          type: "image",
+          options: { hotspot: true },
+          fields: [
+            defineField({ name: "alt", title: "Alt Text", type: "string" }),
+            defineField({ name: "postUrl", title: "Post URL", type: "url" }),
+          ],
+        },
+      ],
+      options: { layout: "grid" },
+    }),
+  ],
+  preview: { prepare: () => ({ title: "Follow on Instagram" }) },
+});
 
 export const marqueeSectionType = defineType({
   name: "marqueeSection",

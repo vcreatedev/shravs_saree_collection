@@ -1,6 +1,14 @@
-import { getCategories, getBestRatedProducts, getNewArrivals, getHeroSlides } from "@/lib/catalog";
+import {
+  getCategories,
+  getBestRatedProducts,
+  getNewArrivals,
+  getHeroSlides,
+  getInstagramSection,
+  getSiteSettings,
+} from "@/lib/catalog";
 import { HeroCarousel } from "@/components/shop/hero-carousel";
 import { CategoryTiles } from "@/components/shop/category-tiles";
+import { FollowInstagram } from "@/components/shop/follow-instagram";
 import { ProductRailSection } from "@/components/shop/home-sections";
 
 // Refreshes when content is published in the Studio (app/api/revalidate), and
@@ -8,11 +16,13 @@ import { ProductRailSection } from "@/components/shop/home-sections";
 export const revalidate = 300;
 
 export default async function Home() {
-  const [bestRated, newArrivals, categories, heroSlides] = await Promise.all([
+  const [bestRated, newArrivals, categories, heroSlides, instagram, settings] = await Promise.all([
     getBestRatedProducts(),
     getNewArrivals(),
     getCategories(),
     getHeroSlides(),
+    getInstagramSection(),
+    getSiteSettings(),
   ]);
 
   return (
@@ -41,6 +51,8 @@ export default async function Home() {
       />
 
       <CategoryTiles categories={categories} />
+
+      <FollowInstagram section={instagram} fallbackProfileUrl={settings.instagramUrl} />
     </div>
   );
 }

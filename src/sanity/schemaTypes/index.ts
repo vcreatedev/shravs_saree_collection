@@ -1,6 +1,6 @@
 import { categoryType } from "./categoryType";
 import { heroBannerType } from "./heroBannerType";
-import { marqueeSectionType, trustBadgesSectionType } from "./homepageSections";
+import { instagramSectionType, marqueeSectionType, trustBadgesSectionType } from "./homepageSections";
 import { contactPageType, policyPageType } from "./policyPageType";
 import { productType } from "./productType";
 import { siteSettingsType } from "./siteSettingsType";
@@ -15,8 +15,9 @@ export const schemaTypes = [
   contactPageType,
   policyPageType,
   marqueeSectionType,
+  instagramSectionType,
   trustBadgesSectionType,
 ];
 
 /** Single documents, each kept at a fixed id equal to its type name. */
-export const SINGLETON_TYPES = ["siteSettings", "contactPage", "marqueeSection", "trustBadgesSection"];
+export const SINGLETON_TYPES = ["siteSettings", "contactPage", "marqueeSection", "instagramSection", "trustBadgesSection"];
