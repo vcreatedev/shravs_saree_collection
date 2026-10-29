@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Star, Truck, RotateCcw, ShieldCheck, MessageCircle, Minus, Plus, Heart } from "lucide-react";
+import { Star, Truck, RotateCcw, ShieldCheck, MessageCircle, Minus, Plus, Heart, CirclePlay } from "lucide-react";
 import toast from "react-hot-toast";
 import { useCartStore } from "@/store/cart-store";
 import { useWishlistStore } from "@/store/wishlist-store";
@@ -286,6 +286,17 @@ export function ProductPurchase({ product }: { product: Product }) {
             className="mt-4 flex items-center justify-center gap-2 rounded-full border hairline py-3 text-sm font-medium text-forest transition-colors hover:border-forest"
           >
             <MessageCircle className="h-4 w-4" /> Ask about this product on WhatsApp
+          </a>
+        )}
+
+        {product.videoUrl && (
+          <a
+            href={product.videoUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-3 flex items-center justify-center gap-2 rounded-full border hairline py-3 text-sm font-medium text-forest transition-colors hover:border-forest"
+          >
+            <CirclePlay className="h-4 w-4" /> Watch the video of this saree ↗
           </a>
         )}
 

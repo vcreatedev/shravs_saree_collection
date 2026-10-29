@@ -58,3 +58,4 @@ export function PhotosInput(props: ArrayOfObjectsInputProps) {
     </Stack>
   );
 }
+

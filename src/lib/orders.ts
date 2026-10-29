@@ -1,5 +1,7 @@
 import "server-only";
 import { randomUUID } from "crypto";
+import { client } from "@/sanity/client";
+import { dataset } from "@/sanity/env";
 import { writeClient } from "@/sanity/write-client";
 import { generateOrderNumber } from "./utils";
 import { getSiteSettings } from "./catalog";
@@ -57,15 +59,20 @@ export async function createPendingOrder(lines: CartLine[], address: CheckoutAdd
   if (lines.length === 0) throw new OrderValidationError("Your bag is empty.");
 
   const ids = [...new Set(lines.map((l) => l.productId))];
-  const products = await writeClient.fetch<ProductForOrder[]>(
-    `*[_type == "product" && _id in $ids]{
-      _id, title, "slug": slug.current, productCode, price, inStock, stockQuantity, weightKg,
-      "image": images[0].asset->url,
-      sizes[]{ _key, size, stockQuantity },
-      variants[]{ name, "image": image.asset->url, inStock }
-    }`,
-    { ids }
-  );
+  const query = `*[_type == "product" && _id in $ids]{
+    _id, title, "slug": slug.current, productCode, price, inStock, stockQuantity, weightKg,
+    "image": images[0].asset->url,
+    sizes[]{ _key, size, stockQuantity },
+    variants[]{ name, "image": image.asset->url, inStock }
+  }`;
+  const products = await writeClient.fetch<ProductForOrder[]>(query, { ids });
+  // The dev site also sells the live products it shows (lib/catalog.ts): it
+  // reads their published prices from the live shop and never writes to them.
+  const missing = ids.filter((id) => !products.some((p) => p._id === id));
+  if (dataset !== "production" && missing.length) {
+    const live = client.withConfig({ dataset: "production", useCdn: false, perspective: "published" });
+    products.push(...(await live.fetch<ProductForOrder[]>(query, { ids: missing })));
+  }
   const byId = new Map(products.map((p) => [p._id, p]));
 
   const items: (OrderLine & { sizeKey?: string })[] = lines.map((line, i) => {
@@ -242,15 +249,18 @@ export async function confirmOrderPayment(
 
     // Take the pieces out of stock on the published product, and on its
     // unpublished draft too if there is one, so publishing the draft later
-    // doesn't put the old count back.
+    // doesn't put the old count back. Only products in this site's own
+    // dataset: a dev-site test order for a live product leaves its stock alone.
     const productIds = [...new Set(order.items.map((i) => i.productId))];
-    const existingDrafts = new Set(
-      await writeClient.fetch<string[]>(`*[_id in $ids]._id`, { ids: productIds.map((p) => `drafts.${p}`) })
+    const existing = new Set(
+      await writeClient.fetch<string[]>(`*[_id in $ids]._id`, {
+        ids: [...productIds, ...productIds.map((p) => `drafts.${p}`)],
+      })
     );
     for (const item of order.items as (OrderLine & { sizeKey?: string })[]) {
       const field = item.sizeKey ? `sizes[_key=="${item.sizeKey}"].stockQuantity` : "stockQuantity";
       for (const target of [item.productId, `drafts.${item.productId}`]) {
-        if (target.startsWith("drafts.") && !existingDrafts.has(target)) continue;
+        if (!existing.has(target)) continue;
         tx.patch(target, (p) => p.setIfMissing({ [field]: 0 }).dec({ [field]: item.quantity }));
       }
     }

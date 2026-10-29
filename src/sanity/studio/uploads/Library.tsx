@@ -1,20 +1,41 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useClient } from "sanity";
-import { Box, Button, Card, Dialog, Flex, Select, Spinner, Stack, Text, TextArea, TextInput } from "@sanity/ui";
+import {
+  Badge,
+  Box,
+  Button,
+  Card,
+  Dialog,
+  Flex,
+  Select,
+  Spinner,
+  Stack,
+  Text,
+  TextArea,
+  TextInput,
+} from "@sanity/ui";
 import { useToast } from "@sanity/ui/toast";
 import { AddIcon } from "@sanity/icons/Add";
 import { CheckmarkIcon } from "@sanity/icons/Checkmark";
+import { ClockIcon } from "@sanity/icons/Clock";
 import { EditIcon } from "@sanity/icons/Edit";
 import { FolderIcon } from "@sanity/icons/Folder";
 import { LinkIcon } from "@sanity/icons/Link";
+import { SearchIcon } from "@sanity/icons/Search";
+import { SortIcon } from "@sanity/icons/Sort";
+import { SparklesIcon } from "@sanity/icons/Sparkles";
 import { TrashIcon } from "@sanity/icons/Trash";
 import { UploadIcon } from "@sanity/icons/Upload";
 import * as lib from "./data";
 import { driveItems, driveReady } from "./drive";
 import { isZipOrPhoto, linkItems, openZips } from "./sources";
+import { ProductCreatorDialog } from "./ProductCreatorDialog";
+import { AddToExistingDialog } from "./AddToExistingDialog";
 
 type Pick = { multiple: boolean; onPick: (ids: string[]) => void };
 type Ask = "newFolder" | "rename" | "deleteFolder" | "drive" | "links" | "move" | "remove";
+type TimeFilter = "all" | "today" | "yesterday" | "week" | "month";
+type SortOrder = "date-desc" | "date-asc" | "name-asc" | "name-desc";
 
 const fileItem = (f: File, path: string[]): lib.Item => ({ name: f.name, path, load: async () => f });
 
@@ -38,10 +59,54 @@ async function fromEntries(entries: FileSystemEntry[]) {
 
 const grid = (min: number) => ({ display: "grid", gridTemplateColumns: `repeat(auto-fill, minmax(${min}px, 1fr))`, gap: 12 });
 
+function formatDateTime(iso: string): string {
+  if (!iso) return "";
+  try {
+    const d = new Date(iso);
+    return d.toLocaleString("en-IN", {
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    });
+  } catch {
+    return "";
+  }
+}
+
+function matchesTimeFilter(added: string, filter: TimeFilter): boolean {
+  if (filter === "all") return true;
+  if (!added) return false;
+  const d = new Date(added).getTime();
+  const now = Date.now();
+  const oneDay = 24 * 60 * 60 * 1000;
+  if (filter === "today") {
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+    return d >= startOfToday.getTime();
+  }
+  if (filter === "yesterday") {
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+    const startOfYesterday = new Date(startOfToday.getTime() - oneDay);
+    return d >= startOfYesterday.getTime() && d < startOfToday.getTime();
+  }
+  if (filter === "week") {
+    return d >= now - 7 * oneDay;
+  }
+  if (filter === "month") {
+    return d >= now - 30 * oneDay;
+  }
+  return true;
+}
+
 /**
  * The Uploads library: folders like Google Drive's, photos added from the computer (files or whole folders, also
- * by dropping them here) or a shared Google Drive folder, keeping their subfolders. Picking mode (`pick`) is used
- * while editing a product: click photos, then add them.
+ * by dropping them here) or a shared Google Drive folder, keeping their subfolders.
+ *
+ * NOTE: Video files are strictly blocked from being uploaded to the database.
+ * Only external HTTPS social media links (Instagram Reels, YouTube Shorts) are allowed.
  */
 export function Library({ pick }: { pick?: Pick }) {
   const base = useClient({ apiVersion: "2026-02-01" });
@@ -56,16 +121,28 @@ export function Library({ pick }: { pick?: Pick }) {
   const [ask, setAsk] = useState<Ask | null>(null);
   const [text, setText] = useState("");
   const [dragging, setDragging] = useState(false);
+
+  // Search & Date/Time Filter States
+  const [searchQuery, setSearchQuery] = useState("");
+  const [timeFilter, setTimeFilter] = useState<TimeFilter>("all");
+  const [sortBy, setSortBy] = useState<SortOrder>("date-desc");
+
+  // Product Dialog States
+  const [createProductOpen, setCreateProductOpen] = useState(false);
+  const [addToExistingOpen, setAddToExistingOpen] = useState(false);
+
   const fileInput = useRef<HTMLInputElement | null>(null);
   const folderInput = useRef<HTMLInputElement | null>(null);
 
   const fail = useCallback((e: unknown) => toast.push({ status: "error", title: "Something went wrong", description: e instanceof Error ? e.message : String(e) }), [toast]);
+
   // The folder tree loads once and again after a change; opening a folder only fetches its photos
   const loadTree = useCallback(async () => {
     const t = await lib.loadTree(client);
     setFolders(t.folders);
     setCounts(t.counts);
   }, [client]);
+
   const load = useCallback(async (at: string | null) => {
     const [, p] = await Promise.all([loadTree(), lib.loadPhotos(client, at)]);
     setPhotos(p);
@@ -82,6 +159,7 @@ export function Library({ pick }: { pick?: Pick }) {
     const timer = setTimeout(() => {
       setPhotos(null);
       setSelected([]);
+      setSearchQuery("");
       lib.loadPhotos(client, here).then(setPhotos).catch(fail);
     }, 0);
     return () => clearTimeout(timer);
@@ -101,8 +179,20 @@ export function Library({ pick }: { pick?: Pick }) {
         setProgress({ label: "Opening ZIP files", total: 0, done: 0, failed: [] });
         list = await openZips(list);
       }
+
+      // Strictly filter out and block any video files
+      const videoItems = list.filter((i) => lib.isVideo(i.name));
+      if (videoItems.length > 0) {
+        toast.push({
+          status: "warning",
+          title: "Video files blocked",
+          description: `${videoItems.length} video file${videoItems.length === 1 ? "" : "s"} (${videoItems.slice(0, 3).map((v) => v.name).join(", ")}) were blocked. Video files are not permitted in the database. Use external HTTPS links for social media reels/videos.`,
+        });
+        list = list.filter((i) => !lib.isVideo(i.name));
+      }
+
       if (!list.some(lib.isPhotoItem)) {
-        toast.push({ status: "warning", title: "No photos found", description: "Only photo files (JPG, PNG, WebP and the like) are added." });
+        toast.push({ status: "warning", title: "No photos found", description: "Only photo files (JPG, PNG, WebP, AVIF, BMP, TIFF and the like) are added." });
       } else {
         const r = await lib.uploadItems(client, list, here, [...folders], label, setProgress);
         const ok = r.total - r.failed.length;
@@ -124,8 +214,20 @@ export function Library({ pick }: { pick?: Pick }) {
     e.preventDefault();
     setDragging(false);
     if (busy) return;
-    const entries = [...e.dataTransfer.items].map((i) => i.webkitGetAsEntry?.()).filter((x): x is FileSystemEntry => !!x);
-    add("Uploading", entries.length ? fromEntries(entries) : [...e.dataTransfer.files].map((f) => fileItem(f, [])));
+
+    const files = [...e.dataTransfer.files];
+    const hasVideo = files.some((f) => lib.isVideo(f.name, f.type));
+    if (hasVideo) {
+      toast.push({
+        status: "warning",
+        title: "Video files blocked",
+        description: "Video files (.mp4, .mov, etc.) cannot be uploaded to the database. Only HTTPS social media video links (Instagram, YouTube) are supported.",
+      });
+    }
+
+    const nonVideoFiles = files.filter((f) => !lib.isVideo(f.name, f.type));
+    const entries = [...e.dataTransfer.items].map((i) => i.webkitGetAsEntry?.()).filter((x): x is FileSystemEntry => Boolean(x));
+    add("Uploading", entries.length ? fromEntries(entries) : nonVideoFiles.map((f) => fileItem(f, [])));
   }
 
   // Ctrl+V with a copied photo adds it here (not while typing in a box)
@@ -190,6 +292,48 @@ export function Library({ pick }: { pick?: Pick }) {
     return [sub && `${sub} folder${sub === 1 ? "" : "s"}`, `${n} photo${n === 1 ? "" : "s"}`].filter(Boolean).join(", ");
   };
 
+  // Filtered and Sorted Photos
+  const filteredPhotos = useMemo(() => {
+    if (!photos) return [];
+    let list = photos.filter((p) => {
+      // 1. Search Query filter
+      if (searchQuery.trim()) {
+        const term = searchQuery.toLowerCase().trim();
+        if (!p.name.toLowerCase().includes(term)) return false;
+      }
+      // 2. Date/Time filter
+      if (!matchesTimeFilter(p.added, timeFilter)) {
+        return false;
+      }
+      return true;
+    });
+
+    // 3. Sorting
+    list = [...list].sort((a, b) => {
+      if (sortBy === "date-desc") {
+        return new Date(b.added || 0).getTime() - new Date(a.added || 0).getTime();
+      }
+      if (sortBy === "date-asc") {
+        return new Date(a.added || 0).getTime() - new Date(b.added || 0).getTime();
+      }
+      if (sortBy === "name-asc") {
+        return a.name.localeCompare(b.name);
+      }
+      if (sortBy === "name-desc") {
+        return b.name.localeCompare(a.name);
+      }
+      return 0;
+    });
+
+    return list;
+  }, [photos, searchQuery, timeFilter, sortBy]);
+
+  // Selected photo objects for dialogs
+  const selectedPhotoObjects = useMemo(() => {
+    if (!photos) return [];
+    return selected.map((id) => photos.find((p) => p._id === id)).filter((p): p is lib.Photo => Boolean(p));
+  }, [photos, selected]);
+
   return (
     <Card
       radius={2}
@@ -200,6 +344,7 @@ export function Library({ pick }: { pick?: Pick }) {
       style={{ minHeight: 360, outline: dragging ? "2px dashed var(--card-focus-ring-color)" : undefined, outlineOffset: 4 }}
     >
       <Stack gap={4}>
+        {/* Breadcrumb Navigation */}
         <Flex align="center" gap={1} wrap="wrap">
           <Button mode={here ? "bleed" : "default"} padding={2} icon={FolderIcon} text="Uploads" onClick={() => setHere(null)} />
           {path.map((f) => (
@@ -210,9 +355,10 @@ export function Library({ pick }: { pick?: Pick }) {
           ))}
         </Flex>
 
-        <Flex gap={2} wrap="wrap">
+        {/* Upload Action Bar */}
+        <Flex gap={2} wrap="wrap" align="center">
           <Button icon={AddIcon} text="New folder" mode="ghost" disabled={busy} onClick={() => open("newFolder")} />
-          <Button icon={UploadIcon} text="Upload photos or ZIPs" mode="ghost" disabled={busy} onClick={() => fileInput.current?.click()} />
+          <Button icon={UploadIcon} text="Upload photos / ZIPs" tone="primary" disabled={busy} onClick={() => fileInput.current?.click()} />
           <Button icon={FolderIcon} text="Upload a folder" mode="ghost" disabled={busy} onClick={() => folderInput.current?.click()} />
           <Button icon={LinkIcon} text="From Google Drive" mode="ghost" disabled={busy} onClick={() => open("drive")} />
           <Button icon={LinkIcon} text="Photo links" mode="ghost" disabled={busy} onClick={() => open("links")} />
@@ -222,16 +368,59 @@ export function Library({ pick }: { pick?: Pick }) {
               <Button icon={TrashIcon} text="Delete folder" mode="bleed" tone="critical" disabled={busy} onClick={() => open("deleteFolder")} />
             </>
           )}
+          <Badge tone="positive" fontSize={0}>
+            📷 Photos & Archives Only • No Video Files Dumped
+          </Badge>
         </Flex>
-        <input ref={fileInput} type="file" accept="image/*,.zip,application/zip" multiple hidden onChange={(e) => { const f = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ""; add("Uploading", f.map((x) => fileItem(x, []))); }} />
+
+        {/* Hidden File Inputs with Strict Photos-Only Mime Types */}
+        <input
+          ref={fileInput}
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/avif,image/gif,image/bmp,image/tiff,.zip,application/zip"
+          multiple
+          hidden
+          onChange={(e) => {
+            const all = [...(e.currentTarget.files ?? [])];
+            e.currentTarget.value = "";
+            const hasVideo = all.some((f) => lib.isVideo(f.name, f.type));
+            if (hasVideo) {
+              toast.push({
+                status: "warning",
+                title: "Video files blocked",
+                description: "Video files (.mp4, .mov, etc.) cannot be uploaded to the database. Only HTTPS social links (Instagram, YouTube) are supported.",
+              });
+            }
+            const photosOnly = all.filter((f) => !lib.isVideo(f.name, f.type));
+            if (photosOnly.length > 0) {
+              add("Uploading", photosOnly.map((x) => fileItem(x, [])));
+            }
+          }}
+        />
         <input
           ref={(el) => { folderInput.current = el; el?.setAttribute("webkitdirectory", ""); }}
           type="file"
           multiple
           hidden
-          onChange={(e) => { const f = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ""; add("Uploading", f.map((x) => fileItem(x, x.webkitRelativePath.split("/").slice(0, -1)))); }}
+          onChange={(e) => {
+            const all = [...(e.currentTarget.files ?? [])];
+            e.currentTarget.value = "";
+            const hasVideo = all.some((f) => lib.isVideo(f.name, f.type));
+            if (hasVideo) {
+              toast.push({
+                status: "warning",
+                title: "Video files blocked",
+                description: "Video files inside folders were skipped. Only photos and images are uploaded to the database.",
+              });
+            }
+            const photosOnly = all.filter((f) => !lib.isVideo(f.name, f.type));
+            if (photosOnly.length > 0) {
+              add("Uploading", photosOnly.map((x) => fileItem(x, x.webkitRelativePath.split("/").slice(0, -1))));
+            }
+          }}
         />
 
+        {/* Progress Card */}
         {progress && (
           <Card padding={3} radius={2} tone="primary">
             <Flex align="center" gap={3}>
@@ -243,6 +432,7 @@ export function Library({ pick }: { pick?: Pick }) {
           </Card>
         )}
 
+        {/* Subfolders Grid */}
         {subfolders.length > 0 && (
           <div style={grid(200)}>
             {subfolders.map((f) => (
@@ -259,15 +449,93 @@ export function Library({ pick }: { pick?: Pick }) {
           </div>
         )}
 
+        {/* Filter, Search & Date/Time Toolbar */}
+        {photos && photos.length > 0 && (
+          <Card padding={3} radius={2} border tone="transparent">
+            <Flex gap={3} align="center" justify="space-between" wrap="wrap">
+              <Box flex={1} style={{ minWidth: 200, maxWidth: 360 }}>
+                <TextInput
+                  icon={SearchIcon}
+                  placeholder="Filter photos by filename..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.currentTarget.value)}
+                  fontSize={1}
+                />
+              </Box>
+
+              <Flex gap={2} align="center" wrap="wrap">
+                {/* Date/Time Filter Dropdown */}
+                <Flex align="center" gap={1}>
+                  <Text size={1} muted><ClockIcon /></Text>
+                  <Select
+                    fontSize={1}
+                    value={timeFilter}
+                    onChange={(e) => setTimeFilter(e.currentTarget.value as TimeFilter)}
+                    title="Filter by upload date and time"
+                  >
+                    <option value="all">All Dates</option>
+                    <option value="today">Today</option>
+                    <option value="yesterday">Yesterday</option>
+                    <option value="week">Past 7 Days</option>
+                    <option value="month">Past 30 Days</option>
+                  </Select>
+                </Flex>
+
+                {/* Sort Order Dropdown */}
+                <Flex align="center" gap={1}>
+                  <Text size={1} muted><SortIcon /></Text>
+                  <Select
+                    fontSize={1}
+                    value={sortBy}
+                    onChange={(e) => setSortBy(e.currentTarget.value as SortOrder)}
+                    title="Sort photos"
+                  >
+                    <option value="date-desc">Newest First</option>
+                    <option value="date-asc">Oldest First</option>
+                    <option value="name-asc">Name: A → Z</option>
+                    <option value="name-desc">Name: Z → A</option>
+                  </Select>
+                </Flex>
+
+                {/* Multi-Select Helper */}
+                {filteredPhotos.length > 0 && (
+                  <Button
+                    fontSize={1}
+                    padding={2}
+                    mode="ghost"
+                    text={selected.length === filteredPhotos.length ? "Deselect All" : "Select All"}
+                    onClick={() => {
+                      if (selected.length === filteredPhotos.length) {
+                        setSelected([]);
+                      } else {
+                        setSelected(filteredPhotos.map((p) => p._id));
+                      }
+                    }}
+                  />
+                )}
+              </Flex>
+            </Flex>
+          </Card>
+        )}
+
+        {/* Photos Grid */}
         {photos === null ? (
           <Flex justify="center" padding={5}><Spinner muted /></Flex>
+        ) : filteredPhotos.length === 0 && photos.length > 0 ? (
+          <Card padding={5} radius={2} border tone="transparent">
+            <Text align="center" muted size={1}>
+              No photos match the selected filters ({timeFilter !== "all" ? `Date: ${timeFilter}` : ""} {searchQuery ? `"${searchQuery}"` : ""}).
+            </Text>
+          </Card>
         ) : photos.length === 0 && subfolders.length === 0 ? (
           <Card padding={5} radius={2} border tone="transparent">
-            <Text align="center" muted size={1}>Empty. Drop photos, whole folders or ZIP files here, paste a copied photo (Ctrl+V), or use the buttons above.</Text>
+            <Text align="center" muted size={1}>
+              Empty. Drop photos, whole folders or ZIP files here, paste a copied photo (Ctrl+V), or use the buttons above.
+            </Text>
           </Card>
         ) : (
-          <div style={grid(130)}>
-            {photos.map((p) => {
+          <div style={grid(140)}>
+            {filteredPhotos.map((p) => {
               const on = selected.includes(p._id);
               return (
                 <Card
@@ -277,14 +545,36 @@ export function Library({ pick }: { pick?: Pick }) {
                   border
                   tone={on ? "primary" : "default"}
                   aria-pressed={on}
-                  title={p.name}
+                  title={`${p.name}\nUploaded: ${formatDateTime(p.added)}`}
                   onClick={() => toggle(p._id)}
                   onDoubleClick={() => pick?.onPick([p._id])}
-                  style={{ padding: 0, overflow: "hidden", cursor: "pointer", position: "relative", textAlign: "left", outline: on ? "3px solid var(--card-focus-ring-color)" : undefined, outlineOffset: -3 }}
+                  style={{
+                    padding: 0,
+                    overflow: "hidden",
+                    cursor: "pointer",
+                    position: "relative",
+                    textAlign: "left",
+                    outline: on ? "3px solid var(--card-focus-ring-color)" : undefined,
+                    outlineOffset: -3,
+                  }}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={`${p.url}?w=300&h=300&fit=crop&auto=format`} alt={p.name} loading="lazy" style={{ display: "block", width: "100%", aspectRatio: "1", objectFit: "cover" }} />
-                  <Box padding={2}><Text size={0} muted textOverflow="ellipsis">{p.name}</Text></Box>
+                  <img
+                    src={`${p.url}?w=300&h=300&fit=crop&auto=format`}
+                    alt={p.name}
+                    loading="lazy"
+                    style={{ display: "block", width: "100%", aspectRatio: "1", objectFit: "cover" }}
+                  />
+                  <Box padding={2}>
+                    <Text size={0} weight="medium" textOverflow="ellipsis">
+                      {p.name}
+                    </Text>
+                    {p.added && (
+                      <Text size={0} muted style={{ fontSize: 10, marginTop: 2 }}>
+                        {formatDateTime(p.added)}
+                      </Text>
+                    )}
+                  </Box>
                   {on && (
                     <Card radius={6} tone="primary" padding={1} style={{ position: "absolute", top: 6, right: 6 }}>
                       <Text size={1}><CheckmarkIcon /></Text>
@@ -296,17 +586,52 @@ export function Library({ pick }: { pick?: Pick }) {
           </div>
         )}
 
+        {/* Floating Action Bar on Selection */}
         {selected.length > 0 && (
-          <Card padding={3} radius={2} shadow={2} style={{ position: "sticky", bottom: 0, zIndex: 1 }}>
+          <Card padding={3} radius={2} shadow={3} tone="default" style={{ position: "sticky", bottom: 0, zIndex: 10 }}>
             <Flex align="center" gap={2} wrap="wrap">
-              <Box flex={1}><Text size={1} weight="medium">{selected.length} selected</Text></Box>
-              <Button text="Clear" mode="bleed" onClick={() => setSelected([])} />
+              <Box flex={1}>
+                <Flex align="center" gap={2}>
+                  <Badge tone="primary" fontSize={1}>{selected.length} selected</Badge>
+                  <Button text="Clear" mode="bleed" fontSize={1} onClick={() => setSelected([])} />
+                </Flex>
+              </Box>
+
               {pick ? (
-                <Button tone="primary" icon={CheckmarkIcon} text={pick.multiple ? `Add ${selected.length} photo${selected.length === 1 ? "" : "s"}` : "Use this photo"} onClick={() => pick.onPick(selected)} />
+                <Button
+                  tone="primary"
+                  icon={CheckmarkIcon}
+                  text={pick.multiple ? `Add ${selected.length} photo${selected.length === 1 ? "" : "s"} to product` : "Use this photo"}
+                  onClick={() => pick.onPick(selected)}
+                />
               ) : (
                 <>
-                  <Button text="Move to..." mode="ghost" disabled={busy} onClick={() => open("move", here ?? "")} />
-                  <Button text="Remove" mode="ghost" tone="critical" icon={TrashIcon} disabled={busy} onClick={() => open("remove")} />
+                  <Button
+                    tone="primary"
+                    icon={SparklesIcon}
+                    text={`✨ Create Product from ${selected.length} Photo${selected.length === 1 ? "" : "s"}`}
+                    onClick={() => setCreateProductOpen(true)}
+                  />
+                  <Button
+                    icon={AddIcon}
+                    mode="ghost"
+                    text="Add to Existing Product"
+                    onClick={() => setAddToExistingOpen(true)}
+                  />
+                  <Button
+                    text="Move to..."
+                    mode="ghost"
+                    disabled={busy}
+                    onClick={() => open("move", here ?? "")}
+                  />
+                  <Button
+                    text="Remove"
+                    mode="ghost"
+                    tone="critical"
+                    icon={TrashIcon}
+                    disabled={busy}
+                    onClick={() => open("remove")}
+                  />
                 </>
               )}
             </Flex>
@@ -314,6 +639,39 @@ export function Library({ pick }: { pick?: Pick }) {
         )}
       </Stack>
 
+      {/* Product Creator Pop-up Dialog */}
+      <ProductCreatorDialog
+        open={createProductOpen}
+        onClose={() => setCreateProductOpen(false)}
+        photos={selectedPhotoObjects}
+        client={client}
+        onSuccess={(created) => {
+          setSelected([]);
+          toast.push({
+            status: "success",
+            title: `Product "${created.title}" Created!`,
+            description: "The saree has been published to Sanity with your selected photos and details.",
+          });
+        }}
+      />
+
+      {/* Add To Existing Product Dialog */}
+      <AddToExistingDialog
+        open={addToExistingOpen}
+        onClose={() => setAddToExistingOpen(false)}
+        photoIds={selected}
+        client={client}
+        onSuccess={(productTitle) => {
+          setSelected([]);
+          toast.push({
+            status: "success",
+            title: `Photos Added to "${productTitle}"`,
+            description: "The gallery has been updated in Sanity.",
+          });
+        }}
+      />
+
+      {/* Confirmation & Simple Ask Dialogs */}
       {ask && (
         <Dialog id="uploads-ask" width={1} onClose={() => setAsk(null)} header={{
           newFolder: "New folder", rename: "Rename folder", deleteFolder: "Delete folder", drive: "Add from Google Drive", links: "Add from photo links", move: "Move photos", remove: "Remove photos",
@@ -333,7 +691,7 @@ export function Library({ pick }: { pick?: Pick }) {
               ))}
               {ask === "links" && (
                 <>
-                  <Text size={1} muted>Paste links to photos, one per line: Dropbox, Imgur, Google Photos, Unsplash or any site that allows it. Google Drive links (folders too) work when Google Drive is switched on. Some sites don&apos;t allow downloads; those are listed afterwards.</Text>
+                  <Text size={1} muted>Paste links to photos, one per line: Dropbox, Imgur, Google Photos, Unsplash or any site that allows it. Google Drive links (folders too) work when Google Drive is switched on. Note: Direct video file downloads are blocked; please use social media embed HTTPS links.</Text>
                   <TextArea autoFocus rows={6} value={text} placeholder={"https://...\nhttps://..."} onChange={(e) => setText(e.currentTarget.value)} />
                 </>
               )}

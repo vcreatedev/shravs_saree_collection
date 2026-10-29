@@ -1,10 +1,11 @@
 import type { SanityClient } from "sanity";
 import type { Order } from "@/types";
+import { dataset } from "@/sanity/env";
 
 export const ORDERS_API_VERSION = "2026-02-01";
 
 /** The dataset the site itself reads and writes - delivery actions run there. */
-export const SITE_DATASET = process.env.NEXT_PUBLIC_SANITY_DATASET || "production";
+export const SITE_DATASET = dataset;
 
 export const ORDER_PROJECTION = `{ ..., "id": string::split(_id, "orders.")[1] }`;
 

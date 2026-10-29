@@ -17,8 +17,40 @@ const CACHE =
     ? { next: { revalidate: false as const, tags: [CONTENT_TAG] } }
     : { next: { revalidate: 60, tags: [CONTENT_TAG] } };
 
-function fetchContent<T>(query: string, params: Record<string, unknown> = {}): Promise<T> {
-  return client.fetch<T>(query, params, CACHE);
+/* The dev site and local development read the live shop's content and lay
+   their own dataset over it, so the dev dataset only stores what was added or
+   changed on dev and nothing on dev can alter the live shop. The live site
+   reads only live. */
+async function fetchContent<T>(query: string, params: Record<string, unknown> = {}): Promise<T> {
+  const fetchFrom = (from: string) => client.withConfig({ dataset: from }).fetch<T>(query, params, CACHE);
+  if (dataset === "production") return fetchFrom("production");
+  const [live, dev] = await Promise.all([fetchFrom("production"), fetchFrom(dataset)]);
+  return overlay(live, dev) as T;
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
+const hasId = (v: unknown): v is { id: unknown } => isRecord(v) && Boolean(v.id);
+
+/* Dev values win where they are filled in; empty ones fall back to live.
+   Lists of entries with an `id` (products, collections) are matched by id,
+   with dev-only entries listed first; any other list is replaced whole by
+   dev's. */
+function overlay(live: unknown, dev: unknown): unknown {
+  if (dev == null || dev === "" || (Array.isArray(dev) && !dev.length)) return live;
+  if (Array.isArray(live) && Array.isArray(dev) && dev.every(hasId)) {
+    const devById = new Map(dev.map((x) => [x.id, x]));
+    const liveIds = new Set(live.map((x) => (hasId(x) ? x.id : undefined)));
+    return [
+      ...dev.filter((x) => !liveIds.has(x.id)),
+      ...live.map((x) => (hasId(x) && devById.has(x.id) ? overlay(x, devById.get(x.id)) : x)),
+    ];
+  }
+  if (isRecord(live) && isRecord(dev)) {
+    const merged: Record<string, unknown> = { ...live };
+    for (const [key, value] of Object.entries(dev)) merged[key] = overlay(live[key], value);
+    return merged;
+  }
+  return dev;
 }
 
 /* ── Products ── */
@@ -33,6 +65,7 @@ const PRODUCT_PROJECTION = `{
   "compareAtPrice": originalPrice,
   "images": images[].asset->url,
   "hoverImage": hoverImage.asset->url,
+  "videoUrl": coalesce(videoUrl, null),
   color,
   "optionName": coalesce(optionName, "Color"),
   "variants": variants[defined(image)]{ "key": _key, name, "image": image.asset->url, "inStock": coalesce(inStock, true) },

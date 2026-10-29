@@ -13,13 +13,13 @@ import { uploadsTool, uploadsAssetSource } from "@/sanity/studio/uploads";
 import { ShopNavbar } from "@/sanity/studio/navbar";
 import { StoreLogo } from "@/sanity/studio/store-logo";
 import { studioTheme } from "@/sanity/studio/theme";
-import { projectId } from "@/sanity/env";
+import { dataset as SITE_DATASET, projectId } from "@/sanity/env";
 
 /* The Studio at /admin, following VSN Vastraa's. One workspace per dataset:
    "Live shop" (production, what customers see) and "Test" (development,
-   what local development shows). The live site's Studio offers both; a
-   local Studio only Test, so local work can never change the live shop. */
-const SITE_DATASET = process.env.NEXT_PUBLIC_SANITY_DATASET || "production";
+   what local development and the dev site show). The live site's Studio
+   offers both; any other Studio only Test, so dev work can never change the
+   live shop. */
 
 const workspace = (options: { name: string; title: string; subtitle: string; dataset: string }) =>
   defineConfig({

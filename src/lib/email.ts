@@ -1,6 +1,7 @@
 import "server-only";
 import { Resend } from "resend";
 import type { Order } from "@/types";
+import { dataset } from "@/sanity/env";
 import { formatPrice } from "./utils";
 import { generateInvoicePdf } from "./invoice";
 import type { SiteSettings } from "./catalog";
@@ -31,6 +32,12 @@ const escape = (value: string) =>
   String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 const orderUrl = (order: Order) => (SITE_URL ? `${SITE_URL}/orders/${order.id}` : "");
+
+/* The store's own copy of an email (a paid order, a contact inquiry). Only the
+   live site (production dataset) sends it to the store's inbox; local
+   development and the dev site send it to whoever placed the order or wrote. */
+const storeInbox = (settings: SiteSettings, sender: string) =>
+  dataset === "production" ? settings.supportEmail : sender;
 
 async function send(
   settings: SiteSettings,
@@ -376,7 +383,7 @@ export async function sendStoreOrderAlert(order: Order, settings: SiteSettings):
   `;
 
   return send(settings, {
-    to: settings.supportEmail,
+    to: storeInbox(settings, order.customer.email),
     subject: `New Paid Order #${order.orderNumber} · ${formatPrice(order.total)} · ${order.customer.name}`,
     html: emailHtml,
   });
@@ -448,8 +455,8 @@ export async function sendContactInquiryEmail(
   `;
 
   return send(settings, {
-    to: settings.supportEmail,
-    subject: `Customer Inquiry: ${escape(inquiry.subject)} · ${escape(inquiry.name)}`,
+    to: storeInbox(settings, inquiry.email),
+    subject: `Customer Inquiry:${escape(inquiry.subject)} · ${escape(inquiry.name)}`,
     html: emailHtml,
   });
 }

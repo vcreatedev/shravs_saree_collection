@@ -4,19 +4,41 @@ import type { SanityClient } from "sanity";
  * The Uploads library: photos (Sanity image assets marked with a `library` field) kept in folders, which are documents
  * with ids under "uploads.". In a public dataset, folder names (like every published document and photo) can be read
  * without signing in.
+ *
+ * NOTE: Video files are strictly NOT allowed to be uploaded or dumped into the dataset/database.
+ * Only external HTTPS social media links (e.g. Instagram Reels, YouTube Shorts) are supported.
  */
 export const FOLDER_TYPE = "uploadFolder";
 export type Folder = { _id: string; name: string; parent: string | null };
-export type Photo = { _id: string; url: string; name: string; folder: string | null };
+export type Photo = {
+  _id: string;
+  url: string;
+  name: string;
+  folder: string | null;
+  added: string;
+  size?: number;
+  width?: number;
+  height?: number;
+  mimeType?: string;
+};
 /** A photo to add: its file name, the folders below the destination it goes in, and how to get its bytes.
  *  `known`: a photo even without a photo file name (a web link), checked when it downloads. */
 export type Item = { name: string; path: string[]; load: () => Promise<Blob>; known?: boolean };
 export type Progress = { label: string; total: number; done: number; failed: string[] };
 
 const ref = (id: string) => ({ _type: "reference", _ref: id, _weak: true });
+
+const VIDEO_EXT = /\.(mp4|mov|avi|mkv|webm|flv|wmv|3gp|m4v|ogv|ts)$/i;
+export const isVideo = (name: string, type = "") =>
+  type.startsWith("video/") || VIDEO_EXT.test(name);
+
 const PHOTO = /\.(jpe?g|png|webp|gif|avif|tiff?|bmp|heic|heif)$/i;
-export const isPhoto = (name: string, type = "") => !name.startsWith(".") && (type.startsWith("image/") || PHOTO.test(name));
-export const isPhotoItem = (i: Item) => !!i.known || isPhoto(i.name);
+export const isPhoto = (name: string, type = "") =>
+  !name.startsWith(".") &&
+  !isVideo(name, type) &&
+  (type.startsWith("image/") || PHOTO.test(name));
+
+export const isPhotoItem = (i: Item) => !isVideo(i.name) && (!!i.known || isPhoto(i.name));
 
 /** All folders and how many photos sit directly in each, in one request. */
 export async function loadTree(client: SanityClient) {
@@ -33,7 +55,17 @@ export async function loadTree(client: SanityClient) {
 export const loadPhotos = (client: SanityClient, folder: string | null) =>
   client.fetch<Photo[]>(
     `*[_type == "sanity.imageAsset" && defined(library) && (($f == null && !defined(library.folder)) || library.folder._ref == $f)]
-      | order(library.added desc) { _id, url, "name": coalesce(originalFilename, "photo"), "folder": coalesce(library.folder._ref, null) }`,
+      | order(coalesce(library.added, _createdAt) desc) {
+        _id,
+        url,
+        "name": coalesce(originalFilename, "photo"),
+        "folder": coalesce(library.folder._ref, null),
+        "added": coalesce(library.added, _createdAt),
+        size,
+        "width": metadata.dimensions.width,
+        "height": metadata.dimensions.height,
+        mimeType
+      }`,
     { f: folder },
   );
 
@@ -78,10 +110,19 @@ async function pool<T>(items: T[], size: number, run: (item: T) => Promise<void>
   }));
 }
 
-/** Uploads photos into `dest`, recreating their folders inside it; reports progress after each one. */
+/** Uploads photos into `dest`, recreating their folders inside it; reports progress after each one.
+ *  Video files are strictly excluded from upload. */
 export async function uploadItems(client: SanityClient, items: Item[], dest: string | null, folders: Folder[], label: string, report: (p: Progress) => void) {
+  const videos = items.filter((i) => isVideo(i.name));
   const photos = items.filter(isPhotoItem);
   const progress: Progress = { label, total: photos.length, done: 0, failed: [] };
+
+  if (videos.length > 0) {
+    for (const v of videos) {
+      progress.failed.push(`[BLOCKED] ${[...v.path, v.name].join("/")} (Video files are not allowed in the database — only HTTPS social links are supported)`);
+    }
+  }
+
   report({ ...progress });
   // Folders first, one at a time, so two photos of a new folder never create it twice
   const at = new Map<string, string | null>();
@@ -134,4 +175,135 @@ export async function deleteFolder(client: SanityClient, folders: Folder[], id: 
   for (const f of ids) tx.delete(f);
   await tx.commit();
   return { photos: photos.length, kept };
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+   Direct-to-Product Creation and Assignment Helpers
+   ════════════════════════════════════════════════════════════════════════ */
+
+export type CategoryOption = { _id: string; title: string; slug: string };
+export const loadCategories = (client: SanityClient) =>
+  client.fetch<CategoryOption[]>(
+    `*[_type == "category"] | order(title asc) { _id, title, "slug": slug.current }`
+  );
+
+export type ProductOption = {
+  _id: string;
+  title: string;
+  productCode: string;
+  imageCount: number;
+  coverImage?: string;
+  categoryTitle?: string;
+};
+export const loadProducts = (client: SanityClient) =>
+  client.fetch<ProductOption[]>(
+    `*[_type == "product"] | order(_updatedAt desc)[0...150] {
+      _id,
+      title,
+      productCode,
+      "imageCount": count(images),
+      "coverImage": images[0].asset->url,
+      "categoryTitle": category->title
+    }`
+  );
+
+export type NewProductPayload = {
+  title: string;
+  categoryId: string;
+  productCode: string;
+  price: number;
+  originalPrice?: number;
+  fabric?: string;
+  craft?: string;
+  color?: string;
+  blousePiece?: string;
+  length?: string;
+  washCare?: string;
+  occasion?: string;
+  description?: string;
+  inStock?: boolean;
+  stockQuantity?: number;
+  isNewArrival?: boolean;
+  isBestSeller?: boolean;
+  isFeatured?: boolean;
+  videoUrl?: string;
+  photoIds: string[];
+  primaryPhotoId: string;
+};
+
+export function slugify(str: string): string {
+  return (
+    str
+      .toLowerCase()
+      .trim()
+      .replace(/[^\w\s-]/g, "")
+      .replace(/[\s_-]+/g, "-")
+      .replace(/^-+|-+$/g, "") || `saree-${Date.now()}`
+  );
+}
+
+export function generateProductCode(prefix = "SRV"): string {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let random = "";
+  for (let i = 0; i < 4; i++) {
+    random += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  return `${prefix}-${random}`;
+}
+
+export async function createProductFromPhotos(client: SanityClient, data: NewProductPayload) {
+  const orderedIds = [
+    data.primaryPhotoId,
+    ...data.photoIds.filter((id) => id !== data.primaryPhotoId),
+  ];
+
+  const images = orderedIds.map((id, index) => ({
+    _type: "image",
+    _key: crypto.randomUUID().slice(0, 12),
+    asset: { _type: "reference", _ref: id },
+    alt: `${data.title} - View ${index + 1}`,
+  }));
+
+  const slug = slugify(data.title);
+
+  const doc = {
+    _type: "product",
+    title: data.title.trim(),
+    slug: { _type: "slug", current: slug },
+    productCode: data.productCode.trim(),
+    category: { _type: "reference", _ref: data.categoryId },
+    price: Number(data.price),
+    ...(data.originalPrice ? { originalPrice: Number(data.originalPrice) } : {}),
+    inStock: data.inStock !== false,
+    stockQuantity: Number(data.stockQuantity ?? 1),
+    ...(data.fabric ? { fabric: data.fabric.trim() } : {}),
+    ...(data.craft ? { craft: data.craft.trim() } : {}),
+    ...(data.color ? { color: data.color.trim() } : {}),
+    ...(data.blousePiece ? { blousePiece: data.blousePiece.trim() } : {}),
+    ...(data.length ? { length: data.length.trim() } : {}),
+    ...(data.washCare ? { washCare: data.washCare.trim() } : {}),
+    ...(data.occasion ? { occasion: data.occasion.trim() } : {}),
+    ...(data.description ? { description: data.description.trim() } : {}),
+    ...(data.videoUrl ? { videoUrl: data.videoUrl.trim() } : {}),
+    isNewArrival: data.isNewArrival !== false,
+    isBestSeller: Boolean(data.isBestSeller),
+    isFeatured: Boolean(data.isFeatured),
+    images,
+  };
+
+  return await client.create(doc);
+}
+
+export async function addPhotosToExistingProduct(client: SanityClient, productId: string, photoIds: string[]) {
+  const newImages = photoIds.map((id) => ({
+    _type: "image",
+    _key: crypto.randomUUID().slice(0, 12),
+    asset: { _type: "reference", _ref: id },
+  }));
+
+  return await client
+    .patch(productId)
+    .setIfMissing({ images: [] })
+    .insert("after", "images[-1]", newImages)
+    .commit();
 }

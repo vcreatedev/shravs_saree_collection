@@ -166,6 +166,25 @@ export const productType = defineType({
       validation: (rule) => rule.min(1).error("At least one product photo is required"),
     }),
     defineField({
+      name: "videoUrl",
+      title: "Social Media Video / Reel Link (HTTPS only)",
+      type: "url",
+      group: "media",
+      description:
+        "Direct HTTPS link to an Instagram Reel, YouTube Short/Video, or Facebook Reel showing this saree (e.g. https://www.instagram.com/reel/...). Video files are not uploaded to the database — stream directly from social platforms.",
+      validation: (rule) =>
+        rule.custom((url) => {
+          if (!url) return true;
+          if (!url.startsWith("https://")) {
+            return "Only secure HTTPS links are allowed (e.g. https://www.instagram.com/reel/...)";
+          }
+          if (/\.(mp4|mov|avi|wmv|flv|mkv|webm|m4v)(\?.*)?$/i.test(url)) {
+            return "Video files cannot be uploaded or stored in the database. Please provide an HTTPS social media link (Instagram Reel, YouTube Short/Video) instead.";
+          }
+          return true;
+        }),
+    }),
+    defineField({
       name: "hoverImage",
       title: "Hover Photo",
       type: "image",
