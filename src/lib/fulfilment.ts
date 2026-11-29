@@ -59,6 +59,17 @@ export async function afterPayment(orderId: string) {
   }
 }
 
+/** Sends a paid order's confirmation, with its invoice, again: for a customer who can't find it. */
+export async function resendConfirmation(orderId: string): Promise<Order> {
+  const order = await getOrderById(orderId);
+  if (!order) throw new Error("Order not found.");
+  if (order.paymentStatus !== "PAID") throw new Error("Only a paid order has an invoice to send.");
+  const result = await sendOrderConfirmation(order, await getSiteSettings());
+  if (!result.sent) throw new Error(`The email wasn't sent: ${result.reason}`);
+  await markEmailSent(order.id, "confirmation");
+  return (await getOrderById(orderId))!;
+}
+
 /** Every courier partner that can deliver this order, with rates and dates. */
 export async function quoteForOrder(order: Order): Promise<CourierQuote> {
   return getCourierQuote(order.shippingAddress.pincode, parcelWeight(order), order.subtotal);

@@ -668,11 +668,28 @@ function OrderDetail({ order, canAct, onChanged }: { order: StudioOrder; canAct:
       )}
 
       <Field label="Emails sent">
-        <Text size={1} muted>
-          {Object.entries(order.emails ?? {})
-            .map(([kind, at]) => `${kind} (${formatDate(at as string)})`)
-            .join(" · ") || "None yet"}
-        </Text>
+        <Stack gap={3}>
+          <Text size={1} muted>
+            {Object.entries(order.emails ?? {})
+              .map(([kind, at]) => `${kind} (${formatDate(at as string)})`)
+              .join(" · ") || "None yet"}
+          </Text>
+          {order.paymentStatus === "PAID" && (
+            <Flex>
+              <Button
+                text="Resend order email with invoice"
+                mode="ghost"
+                fontSize={1}
+                disabled={!canAct || !!busy}
+                loading={busy === "Order email"}
+                onClick={() =>
+                  window.confirm(`Email the order confirmation and invoice to ${order.customer?.email} again?`) &&
+                  run("Order email", { action: "email" })
+                }
+              />
+            </Flex>
+          )}
+        </Stack>
       </Field>
 
       {approveModalOpen && (
