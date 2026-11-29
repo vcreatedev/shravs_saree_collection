@@ -159,15 +159,18 @@ export function HeroCarousel({ slides }: { slides: Slide[] }) {
       </div>
 
       {count > 1 && (
-        <div className="absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 gap-2 lg:bottom-4">
+        <div className="absolute bottom-1 left-1/2 z-10 flex -translate-x-1/2 lg:bottom-2">
           {frames.map((frame, i) => (
+            // A 24px tap target around each 8px dot
             <button
               key={frame.key}
               type="button"
               onClick={() => setIndex(i)}
               aria-label={`Go to slide ${i + 1}`}
-              className={`h-2 w-2 rounded-full ${i === active ? "bg-gold" : "bg-band-fg/60 lg:bg-ink/25"}`}
-            />
+              className="grid h-6 w-6 place-items-center"
+            >
+              <span className={`h-2 w-2 rounded-full ${i === active ? "bg-gold" : "bg-band-fg/60 lg:bg-ink/25"}`} />
+            </button>
           ))}
         </div>
       )}

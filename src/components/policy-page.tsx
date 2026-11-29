@@ -1,6 +1,18 @@
 import Link from "next/link";
 import { Fragment } from "react";
+import type { Metadata } from "next";
 import type { PageSection, PolicyPageContent } from "@/lib/catalog";
+
+/** A policy page's search title and description: its Studio title and introduction (Pages →
+ * Policy & Legal Pages), else the given ones. */
+export function policyMetadata(page: PolicyPageContent | null, path: string, title: string, description: string): Metadata {
+  const intro = page?.intro?.replace(/\s+/g, " ").trim();
+  return {
+    title: page?.title || title,
+    description: intro ? (intro.length > 155 ? `${intro.slice(0, 152).trim()}...` : intro) : description,
+    alternates: { canonical: path },
+  };
+}
 
 export function PolicyPage({
   title,
@@ -12,7 +24,7 @@ export function PolicyPage({
   children: React.ReactNode;
 }) {
   return (
-    <div className="mx-auto max-w-3xl px-5 py-16 sm:px-8">
+    <div className="mx-auto max-w-3xl px-4 py-10 lg:py-12">
       <h1 className="font-display text-4xl font-bold">{title}</h1>
       {updated && <p className="mt-2 text-xs uppercase tracking-wide text-ink-soft">Last updated: {updated}</p>}
       <div className="policy-content mt-8 space-y-6 leading-relaxed text-ink-soft">{children}</div>

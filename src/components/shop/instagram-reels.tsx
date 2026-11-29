@@ -16,9 +16,40 @@ const ARROW_CLASS =
  * iframe's full width with the 9:16 reel letterboxed in it at 70.3% of that
  * width. An iframe 142.22% as wide as the card makes the video exactly
  * card-width, and the card clips the rest. */
-export function InstagramReels({ codes, title }: { codes: string[]; title: string }) {
+export type Reel = { kind: "instagram" | "youtube"; id: string; key: string };
+
+export function InstagramReels({ reels, onlyOne, title }: { reels: Reel[]; onlyOne: boolean; title: string }) {
   const rowRef = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
+
+  /* Playback (Studio: Follow on Instagram, Playback). The players are
+     cross-origin, so the only sign a shopper started one is that clicking
+     into it takes the page's focus. With "one at a time", the players started
+     before it are reloaded, which stops them; the page then takes focus back
+     so the next click into a player is noticed too. */
+  const frames = useRef(new Map<string, HTMLIFrameElement>());
+  const started = useRef(new Set<string>());
+  const [reloads, setReloads] = useState<Record<string, number>>({});
+  useEffect(() => {
+    if (!onlyOne) return;
+    const onBlur = () =>
+      setTimeout(() => {
+        const active = [...frames.current].find(([, el]) => el === document.activeElement)?.[0];
+        if (!active) return;
+        const others = [...started.current].filter((key) => key !== active);
+        started.current = new Set([active]);
+        if (others.length) {
+          setReloads((r) => ({ ...r, ...Object.fromEntries(others.map((key) => [key, (r[key] || 0) + 1])) }));
+        }
+        setTimeout(() => window.focus(), 400);
+      }, 0);
+    window.addEventListener("blur", onBlur);
+    return () => window.removeEventListener("blur", onBlur);
+  }, [onlyOne]);
+  const frameRef = (key: string) => (el: HTMLIFrameElement | null) => {
+    if (el) frames.current.set(key, el);
+    else frames.current.delete(key);
+  };
 
   useEffect(() => {
     const row = rowRef.current;
@@ -50,14 +81,27 @@ export function InstagramReels({ codes, title }: { codes: string[]; title: strin
         ref={rowRef}
         className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
-        {codes.map((code) => (
+        {reels.map((reel) => (
           <div
-            key={code}
+            key={reel.key}
             className="relative aspect-[9/16] min-w-[210px] flex-1 basis-0 snap-start overflow-hidden rounded-lg border border-line bg-ink shadow-md"
           >
-            {ready ? (
+            {ready && reel.kind === "youtube" ? (
               <iframe
-                src={`https://www.instagram.com/reel/${code}/embed`}
+                key={`${reel.key}-${reloads[reel.key] || 0}`}
+                ref={frameRef(reel.key)}
+                src={`https://www.youtube-nocookie.com/embed/${reel.id}?playsinline=1&rel=0&modestbranding=1`}
+                title={title}
+                loading="lazy"
+                allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
+                allowFullScreen
+                className="absolute inset-0 h-full w-full border-0"
+              />
+            ) : ready ? (
+              <iframe
+                key={`${reel.key}-${reloads[reel.key] || 0}`}
+                ref={frameRef(reel.key)}
+                src={`https://www.instagram.com/reel/${reel.id}/embed`}
                 title={title}
                 loading="lazy"
                 allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"

@@ -9,15 +9,17 @@ import type { ProductSort, Product } from "@/types";
 import { formatPrice } from "@/lib/utils";
 import { ProductCard, productHref, type ProductCollection } from "./product-card";
 import { SearchBox } from "./search-box";
+import { useText } from "@/components/site-settings";
+import type { TextKey } from "@/lib/site-text";
 
-const SORT_OPTIONS: { value: ProductSort; label: string }[] = [
-  { value: "featured", label: "Featured" },
-  { value: "price-asc", label: "Price: Low to High" },
-  { value: "price-desc", label: "Price: High to Low" },
-  { value: "newest", label: "Newest" },
-  { value: "name-asc", label: "Name: A to Z" },
-  { value: "name-desc", label: "Name: Z to A" },
-  { value: "rating", label: "Best Sellers" },
+const SORT_OPTIONS: { value: ProductSort; label: TextKey }[] = [
+  { value: "featured", label: "shop.sortFeatured" },
+  { value: "price-asc", label: "shop.sortPriceAsc" },
+  { value: "price-desc", label: "shop.sortPriceDesc" },
+  { value: "newest", label: "shop.sortNewest" },
+  { value: "name-asc", label: "shop.sortNameAsc" },
+  { value: "name-desc", label: "shop.sortNameDesc" },
+  { value: "rating", label: "shop.sortBest" },
 ];
 const DEFAULT_SORT: ProductSort = "newest";
 
@@ -100,6 +102,7 @@ export function CollectionView({
   products: Product[];
   categories: { slug: string; name: string }[];
 }) {
+  const t = useText();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -146,19 +149,19 @@ export function CollectionView({
             label="Category"
             className="w-36 md:w-44"
             value={category}
-            options={[{ value: "", label: "All" }, ...categories.map((c) => ({ value: c.slug, label: c.name }))]}
+            options={[{ value: "", label: t("shop.all") }, ...categories.map((c) => ({ value: c.slug, label: c.name }))]}
             onChange={(value) => setParam("category", value || null)}
           />
         </div>
         <div className="flex flex-shrink-0 items-center gap-3">
           <span className="whitespace-nowrap rounded-full border border-line px-3 py-1.5 text-sm font-semibold">
-            {products.length} {products.length === 1 ? "item" : "items"}
+            {products.length} {products.length === 1 ? t("shop.itemOne") : t("shop.itemMany")}
           </span>
           <Select
             label="Sort by"
             className="w-36 md:w-40"
             value={sort}
-            options={SORT_OPTIONS}
+            options={SORT_OPTIONS.map((o) => ({ value: o.value, label: t(o.label) }))}
             onChange={(value) => setParam("sort", value === DEFAULT_SORT ? null : value)}
           />
           <button
@@ -175,14 +178,14 @@ export function CollectionView({
       <div className="transition-opacity duration-200 group-has-data-pending:opacity-50">
         {products.length === 0 ? (
           <div className="rounded-lg border border-line bg-paper py-24 text-center">
-            <p className="text-xl font-semibold">No products match your search</p>
-            <p className="mt-2 text-sm text-ink-soft">Try another word or category.</p>
+            <p className="text-xl font-semibold">{t("shop.noMatch")}</p>
+            <p className="mt-2 text-sm text-ink-soft">{t("shop.noMatchHint")}</p>
           </div>
         ) : (
           <>
             <div
-              className={`mb-8 grid gap-2 md:gap-3 ${
-                view === "grid" ? "grid-cols-2 md:grid-cols-3 lg:grid-cols-4" : "grid-cols-1"
+              className={`grid gap-2 md:gap-3 ${
+                view === "grid" ? "grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" : "grid-cols-1"
               }`}
             >
               {products
@@ -196,13 +199,13 @@ export function CollectionView({
                 )}
             </div>
             {shown < products.length && (
-              <div className="mt-10 flex justify-center pb-8">
+              <div className="mt-10 flex justify-center">
                 <button
                   type="button"
                   onClick={() => setShown((n) => n + PAGE_SIZE)}
                   className="h-11 min-w-[200px] rounded-md border border-signal bg-cream px-8 text-sm font-medium text-signal transition-colors hover:bg-signal hover:text-paper"
                 >
-                  Show more
+                  {t("shop.more")}
                 </button>
               </div>
             )}

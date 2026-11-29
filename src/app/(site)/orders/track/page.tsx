@@ -4,10 +4,12 @@ import { useEffect, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import toast from "react-hot-toast";
-import { Package, Truck, Search, FileText, ArrowRight, MessageCircle } from "lucide-react";
+import { Package, Truck, FileText, ArrowRight, MessageCircle } from "lucide-react";
 import { formatPrice } from "@/lib/utils";
-import { STATUS_LABEL } from "@/lib/order-status";
 import type { Order, OrderStatus } from "@/types";
+import { useSiteSettings, useText } from "@/components/site-settings";
+import { fillText, statusText } from "@/lib/site-text";
+import { buildWhatsAppLink } from "@/lib/whatsapp";
 
 const STEPS: OrderStatus[] = ["CONFIRMED", "READY_TO_SHIP", "SHIPPED", "OUT_FOR_DELIVERY", "DELIVERED"];
 
@@ -24,34 +26,59 @@ const courierTrackingUrl = (carrier?: string, tracking?: string) => {
   return null;
 };
 
-function TrackOrderContent() {
-  const searchParams = useSearchParams();
-  const urlOrderId = searchParams.get("orderId") || searchParams.get("id") || "";
+const FIELD =
+  "h-12 w-full rounded-lg border hairline bg-cream/50 px-4 text-sm focus:border-signal focus:outline-none";
 
-  const [query, setQuery] = useState(urlOrderId);
-  const [emailOrPhone, setEmailOrPhone] = useState("");
+/* Track Order, as on Mayuri: the order number and the mobile number used at checkout show where the
+   order is, the courier once booked, and the invoice. When nothing matches (a typo, or an order not
+   yet saved) the shopper gets a friendly "getting packed" note with a WhatsApp link, not an error.
+   Linked from the top strip, the footer, the order page and emails (?order=...). */
+function TrackOrderContent() {
+  const t = useText();
+  const settings = useSiteSettings();
+  const searchParams = useSearchParams();
+  const fromLink = searchParams.get("order") || searchParams.get("orderId") || searchParams.get("id") || "";
+
+  const [number, setNumber] = useState(fromLink.toUpperCase());
+  const [phone, setPhone] = useState("");
   const [loading, setLoading] = useState(false);
   const [order, setOrder] = useState<Order | null>(null);
-  const [searched, setSearched] = useState(false);
+  /** The order number for the "getting packed" note, once a lookup matched nothing */
+  const [packed, setPacked] = useState<string | null>(null);
 
-  async function searchOrder(q: string, ep?: string) {
-    if (!q.trim() && !ep?.trim()) {
-      toast.error("Please enter your Order ID, Payment ID, AWB, Email or Phone.");
+  // No order number in the link: this device's last order, saved at checkout.
+  useEffect(() => {
+    if (fromLink) return;
+    try {
+      const recent = localStorage.getItem("shravs_recent_order_id");
+      if (recent) setNumber(recent.toUpperCase());
+    } catch {}
+  }, [fromLink]);
+
+  async function lookUp(e: React.FormEvent) {
+    e.preventDefault();
+    const orderNumber = number.trim().replace(/^#/, "").toUpperCase();
+    const mobile = phone.replace(/\D/g, "").slice(-10);
+    setPacked(null);
+    if (!orderNumber || mobile.length !== 10) {
+      toast.error(t("msg.trackEmpty"));
       return;
     }
-    setQuery(q);
     setLoading(true);
-    setSearched(true);
     try {
       const res = await fetch("/api/orders/lookup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query: q.trim(), email: ep?.trim() }),
+        body: JSON.stringify({ orderNumber, phone: mobile }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 429) {
+        toast.error(data.error || t("msg.genericError"));
+        return;
+      }
       if (!res.ok || !data.order) {
         setOrder(null);
-        toast.error(data.error || "No matching order found.");
+        setPacked(orderNumber);
         return;
       }
       setOrder(data.order);
@@ -60,26 +87,11 @@ function TrackOrderContent() {
         localStorage.setItem("shravs_recent_order_ref", data.order.id);
       } catch {}
     } catch {
-      toast.error("Network error, please try again.");
+      toast.error(t("msg.networkError"));
       setOrder(null);
     } finally {
       setLoading(false);
     }
-  }
-
-  useEffect(() => {
-    const target = urlOrderId || (typeof window !== "undefined" ? localStorage.getItem("shravs_recent_order_id") : null);
-    if (target) {
-      const timer = setTimeout(() => {
-        searchOrder(target);
-      }, 0);
-      return () => clearTimeout(timer);
-    }
-  }, [urlOrderId]);
-
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    searchOrder(query, emailOrPhone);
   }
 
   const shipment = order?.shipment;
@@ -87,85 +99,104 @@ function TrackOrderContent() {
   const directCourierLink = shipment?.trackingUrl || courierTrackingUrl(shipment?.courierName, shipment?.awb);
 
   return (
-    <div className="mx-auto max-w-3xl px-5 py-12 sm:px-8">
+    <div className="mx-auto max-w-3xl px-4 py-10 lg:py-12">
       <div className="text-center">
-        <p className="text-xs font-semibold uppercase tracking-wider text-signal">Order Tracking & Fulfilment</p>
-        <h1 className="mt-2 font-display text-3xl sm:text-4xl font-bold text-ink">Track Your Drape</h1>
-        <p className="mx-auto mt-2 max-w-md text-sm text-ink-soft">
-          Enter your Order Number (e.g. SRV-XXXX), Razorpay Payment ID, Courier Tracking Number (AWB), Email or Phone.
-        </p>
+        <p className="text-xs font-semibold uppercase tracking-wider text-signal">{t("track.eyebrow")}</p>
+        <h1 className="mt-2 font-display text-3xl sm:text-4xl font-bold text-ink">{t("track.title")}</h1>
+        <p className="mx-auto mt-2 max-w-md text-sm text-ink-soft">{t("track.intro")}</p>
       </div>
 
-      {/* Search Card */}
-      <form onSubmit={handleSubmit} className="mx-auto mt-8 max-w-xl rounded-2xl border hairline bg-paper p-5 sm:p-6 shadow-sm">
-        <div className="space-y-3">
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-gold mb-1.5">
-              Order ID / Payment ID / AWB / Phone
-            </label>
-            <div className="relative">
-              <input
-                required
-                type="text"
-                placeholder="e.g. SRV-XXXX-XXXX, pay_..., or phone number"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                className="w-full rounded-lg border hairline bg-cream/50 px-4 py-3 pl-10 text-sm focus:border-signal focus:outline-none"
-              />
-              <Search className="absolute left-3 top-3.5 h-4 w-4 text-ink-soft" />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-gold mb-1.5">
-              Email Address (Optional Verification)
-            </label>
+      <form
+        onSubmit={lookUp}
+        noValidate
+        className="mx-auto mt-8 grid max-w-2xl gap-4 rounded-2xl border hairline bg-paper p-5 shadow-sm sm:grid-cols-[1fr_1fr_auto] sm:items-end sm:p-6"
+      >
+        <label className="block">
+          <span className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-gold">{t("track.orderLabel")}</span>
+          <input
+            name="order"
+            value={number}
+            onChange={(e) => setNumber(e.target.value.toUpperCase())}
+            placeholder={t("track.orderPlaceholder")}
+            autoComplete="off"
+            className={FIELD}
+          />
+        </label>
+        <label className="block">
+          <span className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-gold">{t("track.phoneLabel")}</span>
+          <div className="flex h-12 items-stretch overflow-hidden rounded-lg border hairline bg-cream/50 focus-within:border-signal">
+            <span className="flex items-center border-r hairline px-3 text-sm text-ink-soft">+91</span>
             <input
-              type="email"
-              placeholder="name@example.com (optional)"
-              value={emailOrPhone}
-              onChange={(e) => setEmailOrPhone(e.target.value)}
-              className="w-full rounded-lg border hairline bg-cream/50 px-4 py-3 text-sm focus:border-signal focus:outline-none"
+              name="phone"
+              type="tel"
+              inputMode="numeric"
+              autoComplete="tel-national"
+              maxLength={14}
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder={t("track.phonePlaceholder")}
+              className="min-w-0 flex-1 bg-transparent px-3 text-sm focus:outline-none"
             />
           </div>
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full rounded-full bg-signal py-3.5 text-xs font-semibold uppercase tracking-wider text-cream transition-colors hover:bg-ink disabled:opacity-60 shadow-sm"
-          >
-            {loading ? "Locating Drape…" : "Track Order Status"}
-          </button>
-        </div>
+        </label>
+        <button
+          type="submit"
+          disabled={loading}
+          className="h-12 rounded-full bg-signal px-6 text-xs font-semibold uppercase tracking-wider text-cream shadow-sm transition-colors hover:bg-signal-dark disabled:cursor-wait disabled:opacity-60"
+        >
+          {loading ? t("track.loading") : t("track.button")}
+        </button>
       </form>
 
-      {/* Result Card */}
+      {packed !== null && !order && (
+        <section role="status" className="mx-auto mt-10 max-w-2xl rounded-2xl border hairline bg-paper p-8 text-center shadow-sm">
+          <Package className="mx-auto h-10 w-10 text-gold/70" />
+          {packed && (
+            <p className="mt-3 text-xs font-bold uppercase tracking-wider text-gold">
+              {fillText(t("track.packedOrder"), { number: packed })}
+            </p>
+          )}
+          <h2 className="mt-2 font-display text-2xl font-bold text-ink">{t("track.packedTitle")}</h2>
+          <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-ink-soft">{t("track.packedText")}</p>
+          {settings.whatsappNumber && (
+            <a
+              href={buildWhatsAppLink(settings.whatsappNumber, fillText(t("track.whatsappMessage"), { number: packed }))}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-6 inline-flex items-center gap-2 rounded-full bg-signal px-6 py-3 text-xs font-semibold uppercase tracking-wider text-cream transition-colors hover:bg-signal-dark"
+            >
+              <MessageCircle className="h-4 w-4" /> {t("track.askWhatsApp")}
+            </a>
+          )}
+        </section>
+      )}
+
       {order && (
         <div className="mt-10 rounded-2xl border hairline bg-paper p-6 sm:p-8 shadow-sm">
           <div className="flex flex-wrap items-start justify-between gap-4 border-b hairline pb-5">
             <div>
-              <span className="text-xs font-bold uppercase tracking-wider text-gold">Order Reference</span>
+              <span className="text-xs font-bold uppercase tracking-wider text-gold">{t("order.reference")}</span>
               <h2 className="text-xl sm:text-2xl font-bold font-display text-ink mt-0.5">#{order.orderNumber}</h2>
               <p className="text-xs text-ink-soft mt-1">
-                Placed on {new Date(order.createdAt).toLocaleDateString("en-IN", { day: "2-digit", month: "long", year: "numeric" })} · {formatPrice(order.total)}
+                {t("track.placedOn")} {new Date(order.createdAt).toLocaleDateString("en-IN", { day: "2-digit", month: "long", year: "numeric" })} · {formatPrice(order.total)}
               </p>
             </div>
             <span className="rounded-full border border-forest/30 bg-forest/10 px-4 py-1.5 text-xs font-semibold uppercase tracking-wider text-forest">
-              {STATUS_LABEL[order.status] ?? order.status}
+              {statusText(t, order.status)}
             </span>
           </div>
 
           {/* Delivery Tracker */}
           <div className="mt-6">
             <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-gold">
-              <Truck className="h-4 w-4" /> Fulfilment Timeline
+              <Truck className="h-4 w-4" /> {t("track.timeline")}
             </h3>
 
             <ol className="mt-4 grid grid-cols-5 gap-1 text-center text-[10px] sm:text-xs">
               {STEPS.map((step, i) => (
                 <li key={step} className="flex flex-col items-center gap-2">
                   <span className={`h-1.5 w-full rounded-full ${i <= reached ? "bg-signal" : "bg-line"}`} />
-                  <span className={i <= reached ? "font-semibold text-ink" : "text-ink-soft"}>{STATUS_LABEL[step]}</span>
+                  <span className={i <= reached ? "font-semibold text-ink" : "text-ink-soft"}>{statusText(t, step)}</span>
                 </li>
               ))}
             </ol>
@@ -173,13 +204,13 @@ function TrackOrderContent() {
             {shipment?.awb ? (
               <div className="mt-6 rounded-xl border border-line bg-cream/40 p-4 text-xs sm:text-sm leading-relaxed">
                 <p>
-                  Courier Partner: <strong>{shipment.courierName || "Express Courier"}</strong>
+                  {t("order.courier")} <strong>{shipment.courierName || "Express Courier"}</strong>
                   <br />
-                  Tracking Number (AWB): <strong className="font-mono text-signal">{shipment.awb}</strong>
+                  {t("order.awb")} <strong className="font-mono text-signal">{shipment.awb}</strong>
                   {shipment.etd && (
                     <>
                       <br />
-                      Estimated Delivery: <strong>{shipment.etd}</strong>
+                      {t("track.estimated")} <strong>{shipment.etd}</strong>
                     </>
                   )}
                 </p>
@@ -191,22 +222,20 @@ function TrackOrderContent() {
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1 font-semibold text-signal underline hover:text-ink"
                     >
-                      Track directly with {shipment.courierName || "courier"} &rarr;
+                      {fillText(t("track.direct"), { courier: shipment.courierName || "courier" })}
                     </a>
                   </div>
                 )}
               </div>
             ) : (
-              <p className="mt-5 text-xs sm:text-sm text-ink-soft">
-                Our boutique is preparing your parcel. Courier tracking will appear here once booked.
-              </p>
+              <p className="mt-5 text-xs sm:text-sm text-ink-soft">{t("track.preparing")}</p>
             )}
           </div>
 
           {/* Delivering To & Invoice CTA */}
           <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-4 border-t hairline pt-6">
             <div>
-              <span className="block text-xs font-bold uppercase tracking-wider text-gold">Delivering To</span>
+              <span className="block text-xs font-bold uppercase tracking-wider text-gold">{t("order.deliveringTo")}</span>
               <p className="mt-1 text-xs sm:text-sm text-ink leading-relaxed">
                 <strong>{order.customer.name}</strong> ({order.customer.phone})
                 <br />
@@ -219,13 +248,13 @@ function TrackOrderContent() {
                 download={`Invoice-${order.orderNumber}.pdf`}
                 className="inline-flex items-center gap-2 rounded-full bg-signal px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-cream shadow-sm hover:bg-ink transition-colors"
               >
-                <FileText className="h-4 w-4" /> Download Official Invoice (PDF)
+                <FileText className="h-4 w-4" /> {t("track.download")}
               </a>
               <Link
                 href={`/orders/${order.id}`}
                 className="inline-flex items-center gap-1 text-xs font-semibold text-signal hover:underline"
               >
-                <span>View Full Order Details</span>
+                <span>{t("track.view")}</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
@@ -233,30 +262,18 @@ function TrackOrderContent() {
         </div>
       )}
 
-      {searched && !order && !loading && (
-        <div className="mt-10 rounded-2xl border hairline bg-paper p-8 text-center">
-          <Package className="mx-auto h-10 w-10 text-gold/60" />
-          <h3 className="mt-3 font-display text-lg font-bold text-ink">No Order Found</h3>
-          <p className="mx-auto mt-1 max-w-sm text-xs sm:text-sm text-ink-soft leading-relaxed">
-            We couldn&apos;t find an order matching &ldquo;{query}&rdquo;. Please verify your order number or contact our boutique team on WhatsApp for immediate support.
-          </p>
-          <div className="mt-5">
-            <Link
-              href="/contact-us"
-              className="inline-flex items-center gap-2 rounded-full border border-forest px-5 py-2 text-xs font-semibold text-forest hover:bg-forest hover:text-cream transition-colors"
-            >
-              <MessageCircle className="h-4 w-4" /> Contact Customer Care
-            </Link>
-          </div>
-        </div>
-      )}
+      <p className="mt-10 text-center text-sm text-ink-soft">
+        <Link href="/contact-us" className="underline underline-offset-4 hover:text-signal">
+          {t("track.help")}
+        </Link>
+      </p>
     </div>
   );
 }
 
 export default function TrackOrderPage() {
   return (
-    <Suspense fallback={<div className="py-20 text-center text-sm text-ink-soft">Loading order tracking…</div>}>
+    <Suspense fallback={<div className="py-16 text-center text-sm text-ink-soft">…</div>}>
       <TrackOrderContent />
     </Suspense>
   );

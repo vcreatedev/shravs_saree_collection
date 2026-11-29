@@ -9,6 +9,7 @@ import { formatPrice } from "@/lib/utils";
 import { getSwatchColor } from "@/lib/color-swatches";
 import type { Product } from "@/types";
 import { COLLECTION_PARAM, productHref, useQuickAdd, type ProductCollection } from "./product-card";
+import { useText } from "@/components/site-settings";
 
 // How far one arrow press scrolls the row.
 const ARROW_STEP_PX = 320;
@@ -28,6 +29,7 @@ const ARROW_CLASS =
  * best sellers. Otherwise each card shows whichever of the two its tags give
  * it. */
 function SimilarCard({ product, from }: { product: Product; from: ProductCollection | null }) {
+  const t = useText();
   const images = product.images;
   const { busy, quickAdd } = useQuickAdd(product, images[0] ?? "");
   const isNew = from ? from === "new" : product.isNew;
@@ -53,7 +55,7 @@ function SimilarCard({ product, from }: { product: Product; from: ProductCollect
           <div className="absolute left-2 top-2 flex flex-col items-start gap-1">
             {isBestSeller && (
               <span className="rounded-full bg-gold px-2.5 py-0.5 text-xs font-semibold text-band">
-                Best Seller
+                {t("shop.bestSeller")}
               </span>
             )}
             {isNew && (
@@ -84,7 +86,7 @@ function SimilarCard({ product, from }: { product: Product; from: ProductCollect
           </div>
           {colors.length > 0 && (
             <div className="flex flex-wrap items-center gap-1 sm:gap-2">
-              <span className="text-xs text-ink-soft">Colors:</span>
+              <span className="text-xs text-ink-soft">{t("shop.colors")}</span>
               <div className="flex items-center gap-1">
                 {colors.slice(0, MAX_SWATCHES).map((c) => (
                   <span
@@ -118,6 +120,7 @@ export function SimilarProducts({
   products: Product[];
   from?: ProductCollection | null;
 }) {
+  const t = useText();
   const scrollerRef = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState({ canBack: false, canForward: false, dot: 0 });
   const cards =
@@ -161,8 +164,8 @@ export function SimilarProducts({
   return (
     <section className="mt-6 sm:mt-8 lg:mt-12">
       <div className="mb-3 text-center sm:mb-4 lg:mb-6">
-        <h2 className="mb-1 text-xl font-bold sm:mb-2 sm:text-2xl lg:text-3xl">Similar Products</h2>
-        <p className="text-sm text-ink-soft sm:text-base">You might also like these products</p>
+        <h2 className="mb-1 text-xl font-bold sm:mb-2 sm:text-2xl lg:text-3xl">{t("product.similar")}</h2>
+        <p className="text-sm text-ink-soft sm:text-base">{t("product.similarText")}</p>
       </div>
       {/* The inset is margin around the scroller, not padding inside it, so
           cards are clipped the same distance in on both sides. */}
@@ -217,11 +220,12 @@ function FromUrl({ lists, fallback }: { lists: SimilarLists; fallback: ProductCo
 /** The section's heading over grey card shapes - what the prerendered page
  * shows until the browser knows which list to put there. */
 function SimilarProductsPlaceholder() {
+  const t = useText();
   return (
     <section aria-hidden className="mt-6 sm:mt-8 lg:mt-12">
       <div className="mb-3 text-center sm:mb-4 lg:mb-6">
-        <h2 className="mb-1 text-xl font-bold sm:mb-2 sm:text-2xl lg:text-3xl">Similar Products</h2>
-        <p className="text-sm text-ink-soft sm:text-base">You might also like these products</p>
+        <h2 className="mb-1 text-xl font-bold sm:mb-2 sm:text-2xl lg:text-3xl">{t("product.similar")}</h2>
+        <p className="text-sm text-ink-soft sm:text-base">{t("product.similarText")}</p>
       </div>
       <div className="mx-2 flex gap-3 overflow-hidden sm:mx-4 sm:gap-6">
         {Array.from({ length: MIN_CARDS }, (_, i) => (

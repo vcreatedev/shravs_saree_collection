@@ -5,6 +5,7 @@ import { dataset } from "@/sanity/env";
 import { writeClient } from "@/sanity/write-client";
 import { generateOrderNumber } from "./utils";
 import { getSiteSettings } from "./catalog";
+import { testPrice } from "./test-mode";
 import { bookShipment, cancelShipment, STAGE_FOR_COURIER_STATUS } from './shiprocket';
 import { sendOrderCancelledEmail } from './email';
 import type { CartLine, CheckoutAddress, Order, OrderLine, OrderStatus, Shipment, ShipmentEvent } from "@/types";
@@ -99,7 +100,7 @@ export async function createPendingOrder(lines: CartLine[], address: CheckoutAdd
       code: product.productCode ?? "",
       name: product.title,
       image: variant?.image || product.image || "",
-      price: product.price,
+      price: testPrice ?? product.price,
       quantity: line.quantity,
       ...(line.color ? { color: line.color } : {}),
       ...(line.size ? { size: line.size } : {}),
@@ -185,35 +186,18 @@ export function findOrderByNumberAndEmail(orderNumber: string, email: string): P
 
 /** Finds an order by its Order Number, Razorpay Order ID, Razorpay Payment ID,
  * Tracking Number (AWB), Email or Phone Number (like VSN Vastraa). */
-export function findOrderFlexible(query: string, emailOrPhone?: string): Promise<Order | null> {
-  const q = String(query || "").trim();
-  if (!q) return Promise.resolve(null);
-  const qClean = q.replace(/^#/, "");
-  const qUpper = qClean.toUpperCase();
-  const qLower = qClean.toLowerCase();
-  const digits = q.replace(/\D/g, "");
-  const ep = (emailOrPhone || "").trim().toLowerCase();
-  const epDigits = ep.replace(/\D/g, "").slice(-10);
-
-  if (ep) {
-    return writeClient.fetch<Order | null>(
-      `*[_type == "order" && _id in path("orders.*") && (
-        orderNumber == $qUpper || lower(payment.razorpayOrderId) == $qLower ||
-        lower(payment.razorpayPaymentId) == $qLower || lower(shipment.awb) == $qLower
-      ) && (
-        lower(customer.email) == $ep || (length($epDigits) >= 10 && customer.phoneDigits == $epDigits)
-      )][0] ${ORDER_PROJECTION}`,
-      { qUpper, qLower, ep, epDigits }
-    );
-  }
-
+/** Track Order, as on Mayuri: an order shows only to someone with both its order number and the
+ * mobile number used at checkout, so neither a phone number nor an order number alone reveals a
+ * customer's address. Orders saved before phoneDigits existed match on the phone as typed. */
+export function findOrderForTracking(orderNumber: string, phone: string): Promise<Order | null> {
+  const number = orderNumber.trim().replace(/^#/, "").toUpperCase();
+  const digits = phone.replace(/\D/g, "").slice(-10);
+  if (!number || digits.length !== 10) return Promise.resolve(null);
   return writeClient.fetch<Order | null>(
-    `*[_type == "order" && _id in path("orders.*") && (
-      orderNumber == $qUpper || lower(payment.razorpayOrderId) == $qLower ||
-      lower(payment.razorpayPaymentId) == $qLower || lower(shipment.awb) == $qLower ||
-      lower(customer.email) == $qLower || (length($digits) >= 10 && customer.phoneDigits == $digits)
-    )] | order(createdAt desc)[0] ${ORDER_PROJECTION}`,
-    { qUpper, qLower, digits }
+    `*[_type == "order" && _id in path("orders.*") && orderNumber == $number && (
+      customer.phoneDigits == $digits || customer.phone in [$digits, "0" + $digits, "91" + $digits, "+91" + $digits, "+91 " + $digits]
+    )][0] ${ORDER_PROJECTION}`,
+    { number, digits }
   );
 }
 
@@ -334,6 +318,7 @@ export async function bookShipmentOnce(orderId: string, _dataset?: string, couri
   const order = await getOrderById(orderId);
   if (!order) return { status: 404, result: "not-found" };
   if (order.shipment?.awb) return { status: 200, result: "already-booked" };
+  if (order.paymentStatus !== "PAID") return { status: 409, result: "not-paid" };
 
   try {
     const booked = await bookShipment(
@@ -352,7 +337,7 @@ export async function bookShipmentOnce(orderId: string, _dataset?: string, couri
       .patch(order._id)
       .set({
         status: "READY_TO_SHIP",
-        statusText: "Order Approved � Preparing for Dispatch",
+        statusText: "Order Approved · Preparing for Dispatch",
         "shipment.state": "booked",
         "shipment.error": "",
         "shipment.bookedAt": now,
@@ -384,9 +369,12 @@ export async function bookShipmentOnce(orderId: string, _dataset?: string, couri
   }
 }
 
-export async function finishRejection(orderId: string) {
+export async function finishRejection(orderId: string, reason = "") {
   const order = await getOrderById(orderId);
   if (!order) return { status: 404, result: "not-found" };
+  // the apology goes out once
+  if (order.status === "CANCELLED" && order.cancelEmail === "sent") return { status: 200, result: "already-sent" };
+  const cancelReason = reason || order.cancelReason || "Out of stock";
 
   if (order.shipment?.srOrderId && order.shipment.state !== "cancelled") {
     try {
@@ -405,13 +393,14 @@ export async function finishRejection(orderId: string) {
   }
 
   const settings = await getSiteSettings();
-  const sent = await sendOrderCancelledEmail(order, settings, order.cancelReason || "Out of stock");
+  const sent = await sendOrderCancelledEmail(order, settings, cancelReason);
   const result = sent.sent ? "sent" : "failed";
   await writeClient
     .patch(order._id)
     .set({
       status: "CANCELLED",
-      statusText: "Cancelled � Out of stock, full refund on its way",
+      statusText: "Cancelled · Out of stock, full refund on its way",
+      cancelReason,
       cancelEmail: result,
       cancelEmailNote: sent.reason || "",
       ...(sent.id ? { cancelEmailId: sent.id } : {}),
@@ -445,9 +434,9 @@ export async function applyCourierUpdate(update: Record<string, unknown> | null 
   const stage = STAGE_FOR_COURIER_STATUS[courierStatus];
   const STAGE_ORDER: OrderStatus[] = ["PENDING", "CONFIRMED", "READY_TO_SHIP", "SHIPPED", "OUT_FOR_DELIVERY", "DELIVERED"];
   const STAGE_TEXT: Partial<Record<OrderStatus, string>> = {
-    SHIPPED: "Shipped � On its way to you",
+    SHIPPED: "Shipped · On its way to you",
     OUT_FOR_DELIVERY: "Out for Delivery",
-    DELIVERED: "Delivered � Thank you for shopping with us",
+    DELIVERED: "Delivered · Thank you for shopping with us",
   };
 
   if (stage && order.status !== "CANCELLED" && STAGE_ORDER.indexOf(stage) > STAGE_ORDER.indexOf(order.status)) {

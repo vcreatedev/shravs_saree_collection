@@ -14,6 +14,7 @@ import {
   setOrderStatus,
 } from "@/lib/fulfilment";
 import { isShiprocketConfigured, ShiprocketApiError, ShiprocketConfigError } from "@/lib/shiprocket";
+import { rateLimit } from "@/lib/rate-limit";
 
 /* The Studio's Orders tool: courier rates and every delivery action for one
    order. Only editors of this Sanity project get through (lib/studio-auth). */
@@ -49,6 +50,8 @@ function failure(error: unknown) {
 
 /** The couriers that can deliver this order, cheapest first. */
 export async function GET(request: Request, { params }: Params) {
+  const limited = rateLimit(request, { name: "admin-delivery", max: 60 });
+  if (limited) return limited;
   if (!(await studioUser(request))) return NextResponse.json({ error: "Not allowed." }, { status: 401 });
   const order = await getOrderById((await params).id);
   if (!order) return NextResponse.json({ error: "Order not found." }, { status: 404 });
@@ -63,6 +66,8 @@ export async function GET(request: Request, { params }: Params) {
 }
 
 export async function POST(request: Request, { params }: Params) {
+  const limited = rateLimit(request, { name: "admin-delivery", max: 60 });
+  if (limited) return limited;
   if (!(await studioUser(request))) return NextResponse.json({ error: "Not allowed." }, { status: 401 });
   const { id } = await params;
 

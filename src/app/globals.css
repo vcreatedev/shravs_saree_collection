@@ -9,8 +9,9 @@
    (--raw-ink); secondary text (--raw-ink-soft) is the muted gold-brown taken
    a shade darker (#947044 itself is too light to read on ivory), and the
    same gold-brown, made translucent, draws the fine borders (--raw-line).
-   Deep magenta is the accent for buttons and highlights (--raw-signal), with
-   rich wine burgundy for its hover state (--raw-signal-dark); metallic gold
+   Wine burgundy, the header's own colour, is the accent for buttons and
+   highlights (--raw-signal), with a darker wine for its hover state and the
+   announcement strip above the header (--raw-signal-dark); metallic gold
    (--raw-gold) and light champagne gold (--raw-champagne) are for fine
    lines, icons and small decorative details. */
 /* --raw-band is the rich wine burgundy of the structural strips (header,
@@ -31,11 +32,251 @@
   --raw-band-line: #947044;
   --raw-band-accent: #c99a3b;
   --raw-band-bar: #c99a3b;
-  --raw-signal: #8b1645;
-  --raw-signal-dark: #64132f;
+  --raw-signal: #64132f;
+  --raw-signal-dark: #4a0e23;
   --raw-forest: #15803d;
   --raw-gold: #c99a3b;
   --raw-champagne: #e8cc8a;
+}
+
+/* The earlier themes (commit be9a596), to compare with the current one above
+   through the theme button (components/theme-switcher.tsx, dev site only).
+   Each overrides the same tokens on <html data-theme="...">; the band's
+   secondary tokens (band-soft, band-accent, ...) stay the current ones. */
+
+/* Sravs Gold - the earlier default, matched to the logo: ivory page,
+   raspberry-maroon band, brushed gold. */
+:root[data-theme="sravs"] {
+  --raw-ink: #1c1c18;
+  --raw-ink-soft: #564147;
+  --raw-cream: #fdf9f3;
+  --raw-paper: #ffffff;
+  --raw-line: #dfd1ba;
+  --raw-surface: #ebe8e2;
+  --raw-band: #5a062f;
+  --raw-band-fg: #fdf9f3;
+  --raw-signal: #8b104e;
+  --raw-signal-dark: #a3135b;
+  --raw-forest: #7d5700;
+  --raw-gold: #c99738;
+}
+
+/* Heritage - orange-red accent on a warm neutral page. */
+:root[data-theme="heritage"] {
+  --raw-ink: #17140f;
+  --raw-ink-soft: #4a4438;
+  --raw-cream: #f6f1e6;
+  --raw-paper: #fffdf8;
+  --raw-line: #e6dfcd;
+  --raw-surface: #efe9db;
+  --raw-band: #17140f;
+  --raw-band-fg: #f6f1e6;
+  --raw-signal: #ff4b1f;
+  --raw-signal-dark: #d43a12;
+  --raw-forest: #1f5a45;
+  --raw-gold: #b8862e;
+}
+
+/* Wine & Gold - deep burgundy accent, warmer cream, richer gold. */
+:root[data-theme="wine"] {
+  --raw-ink: #1c1210;
+  --raw-ink-soft: #5c4a42;
+  --raw-cream: #f7ece7;
+  --raw-paper: #fffaf7;
+  --raw-line: #e8d4c9;
+  --raw-surface: #ecd9cf;
+  --raw-band: #1c1210;
+  --raw-band-fg: #f7ece7;
+  --raw-signal: #7a1f3d;
+  --raw-signal-dark: #5c1730;
+  --raw-forest: #2e4a3a;
+  --raw-gold: #c8a24a;
+}
+
+/* Emerald & Gold - jewel-tone green accent, sage-tinted neutrals. */
+:root[data-theme="emerald"] {
+  --raw-ink: #12201b;
+  --raw-ink-soft: #46564d;
+  --raw-cream: #f1f5ec;
+  --raw-paper: #fdfdf9;
+  --raw-line: #d9e3d3;
+  --raw-surface: #e3ead9;
+  --raw-band: #12201b;
+  --raw-band-fg: #f1f5ec;
+  --raw-signal: #14532d;
+  --raw-signal-dark: #0d3b20;
+  --raw-forest: #1f5a45;
+  --raw-gold: #bd9b4f;
+}
+
+/* Rose & Gold - dusty rose accent, rose-gold, blush neutrals. */
+:root[data-theme="blush"] {
+  --raw-ink: #241a1c;
+  --raw-ink-soft: #6b4f52;
+  --raw-cream: #faf1ee;
+  --raw-paper: #fffbfa;
+  --raw-line: #f0dcd8;
+  --raw-surface: #f0ddd6;
+  --raw-band: #241a1c;
+  --raw-band-fg: #faf1ee;
+  --raw-signal: #b76e79;
+  --raw-signal-dark: #9c5560;
+  --raw-forest: #7d4f5c;
+  --raw-gold: #d4a373;
+}
+
+/* Terracotta & Bronze - earthy neutrals, burnt-rust accent, bronze. */
+:root[data-theme="terracotta"] {
+  --raw-ink: #2a1810;
+  --raw-ink-soft: #6b4a35;
+  --raw-cream: #ecdcc8;
+  --raw-paper: #f5ece0;
+  --raw-line: #d9bd9a;
+  --raw-surface: #dcc4a0;
+  --raw-band: #2a1810;
+  --raw-band-fg: #ecdcc8;
+  --raw-signal: #c1440e;
+  --raw-signal-dark: #9c3609;
+  --raw-forest: #4a3728;
+  --raw-gold: #b8783a;
+}
+
+/* Charcoal & Champagne - stone greys, antique-gold accent. */
+:root[data-theme="charcoal"] {
+  --raw-ink: #171614;
+  --raw-ink-soft: #55524c;
+  --raw-cream: #d8d2c4;
+  --raw-paper: #e6e1d5;
+  --raw-line: #bcb4a2;
+  --raw-surface: #c7bfa9;
+  --raw-band: #171614;
+  --raw-band-fg: #d8d2c4;
+  --raw-signal: #8a6d3f;
+  --raw-signal-dark: #6b5230;
+  --raw-forest: #3a3733;
+  --raw-gold: #cbab55;
+}
+
+/* Midnight Wine - a dark theme: light text on a near-black wine page. */
+:root[data-theme="midnight"] {
+  --raw-ink: #f3e9e2;
+  --raw-ink-soft: #c9b7ae;
+  --raw-cream: #1c1214;
+  --raw-paper: #251a1c;
+  --raw-line: #3d2c2f;
+  --raw-surface: #4a3438;
+  --raw-band: #0e0a0b;
+  --raw-band-fg: #f3e9e2;
+  --raw-signal: #e0536f;
+  --raw-signal-dark: #b8394f;
+  --raw-forest: #3f6650;
+  --raw-gold: #e0b563;
+}
+
+/* Onyx & Gold - black and gold, gold as the main accent. */
+:root[data-theme="onyx"] {
+  --raw-ink: #f0ece2;
+  --raw-ink-soft: #b8b0a0;
+  --raw-cream: #14120f;
+  --raw-paper: #1e1b17;
+  --raw-line: #35312a;
+  --raw-surface: #3a352c;
+  --raw-band: #0a0908;
+  --raw-band-fg: #f0ece2;
+  --raw-signal: #e8b64a;
+  --raw-signal-dark: #c99a35;
+  --raw-forest: #4a5a4a;
+  --raw-gold: #e8b64a;
+}
+
+/* Royal themes - each a deep jewel tone for the header, footer and buttons
+   with antique zari gold on an ivory or parchment page, so product photos
+   stay true. They set every band token, not just the base ones. All text
+   pairs meet WCAG AA (body text 15:1+, button text 9:1+). */
+
+/* Royal Peacock - deep peacock teal and antique gold. */
+:root[data-theme="peacock"] {
+  --raw-ink: #14201f;
+  --raw-ink-soft: #4a5a58;
+  --raw-cream: #fbf8f1;
+  --raw-paper: #ffffff;
+  --raw-line: #e3dccb;
+  --raw-surface: #efe7d6;
+  --raw-band: #0d3a40;
+  --raw-band-fg: #f8f1e2;
+  --raw-band-soft: #d9c48f;
+  --raw-band-line: #3f6b6e;
+  --raw-band-accent: #d4af5a;
+  --raw-band-bar: #d4af5a;
+  --raw-signal: #0f4c55;
+  --raw-signal-dark: #0a363d;
+  --raw-forest: #1f6b4a;
+  --raw-gold: #a8812f;
+  --raw-champagne: #e6d3a3;
+}
+
+/* Imperial Aubergine - royal purple and gold. */
+:root[data-theme="aubergine"] {
+  --raw-ink: #221626;
+  --raw-ink-soft: #5e4a63;
+  --raw-cream: #fbf7f3;
+  --raw-paper: #ffffff;
+  --raw-line: #e6dbe0;
+  --raw-surface: #f1e7e4;
+  --raw-band: #2e0f36;
+  --raw-band-fg: #f8efe6;
+  --raw-band-soft: #dcc28e;
+  --raw-band-line: #6b4a70;
+  --raw-band-accent: #d6ad55;
+  --raw-band-bar: #d6ad55;
+  --raw-signal: #4b1656;
+  --raw-signal-dark: #340e3d;
+  --raw-forest: #2e5e44;
+  --raw-gold: #a8802f;
+  --raw-champagne: #e8d3a0;
+}
+
+/* Navy & Zari Gold - midnight navy and gold, like a zari border on navy silk. */
+:root[data-theme="navy"] {
+  --raw-ink: #141a2e;
+  --raw-ink-soft: #4b546b;
+  --raw-cream: #faf7f0;
+  --raw-paper: #ffffff;
+  --raw-line: #e2dccd;
+  --raw-surface: #ece6d6;
+  --raw-band: #101a3a;
+  --raw-band-fg: #f6f0e2;
+  --raw-band-soft: #d8c591;
+  --raw-band-line: #3d4a74;
+  --raw-band-accent: #d4af55;
+  --raw-band-bar: #d4af55;
+  --raw-signal: #1b2a5c;
+  --raw-signal-dark: #111c42;
+  --raw-forest: #1f5a45;
+  --raw-gold: #a8822f;
+  --raw-champagne: #e6d4a4;
+}
+
+/* Kanchi Temple - oxblood maroon and temple gold on parchment, after
+   Kanjeevaram silks. */
+:root[data-theme="kanchi"] {
+  --raw-ink: #2b1410;
+  --raw-ink-soft: #6a4a3a;
+  --raw-cream: #f8f0e1;
+  --raw-paper: #fffaf0;
+  --raw-line: #e4d3b4;
+  --raw-surface: #efdfc2;
+  --raw-band: #3d0b16;
+  --raw-band-fg: #fbf1dc;
+  --raw-band-soft: #e2c27f;
+  --raw-band-line: #7a4a3a;
+  --raw-band-accent: #e0b44f;
+  --raw-band-bar: #e0b44f;
+  --raw-signal: #6b0f22;
+  --raw-signal-dark: #4d0a18;
+  --raw-forest: #3d5a2e;
+  --raw-gold: #a57a24;
+  --raw-champagne: #e9cf92;
 }
 
 @theme inline {

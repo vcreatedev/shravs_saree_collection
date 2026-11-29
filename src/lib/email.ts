@@ -5,16 +5,16 @@ import { dataset } from "@/sanity/env";
 import { formatPrice } from "./utils";
 import { generateInvoicePdf } from "./invoice";
 import type { SiteSettings } from "./catalog";
+import { APP_URL as SITE_URL } from "./site-url";
 
 /* Order emails through Resend: the customer's luxury confirmation (with the
    invoice PDF attached), cancellation/refund notice, an alert to the store's
    own inbox for each paid order, contact inquiries, and the customer's delivery updates. */
 
 const EMAIL_FROM = process.env.EMAIL_FROM || "onboarding@resend.dev";
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "").replace(/\/$/, "");
 
 const WINE = "#64132f";
-const BURGUNDY = "#8b1645";
+const BURGUNDY = "#64132f";
 const GOLD = "#c99a3b";
 const INK = "#1f110a";
 const SOFT = "#7d5d36";
@@ -458,6 +458,22 @@ export async function sendContactInquiryEmail(
     to: storeInbox(settings, inquiry.email),
     subject: `Customer Inquiry:${escape(inquiry.subject)} · ${escape(inquiry.name)}`,
     html: emailHtml,
+  });
+}
+
+/** The footer's newsletter box (/api/newsletter): tells the store a shopper joined, to add to its mailing list. */
+export async function sendNewsletterSignupEmail(email: string, settings: SiteSettings): Promise<SendResult> {
+  return send(settings, {
+    to: storeInbox(settings, email),
+    subject: `Newsletter sign-up: ${email}`,
+    html: `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 560px; margin: 0 auto; color: ${INK}; background: #ffffff; padding: 24px; border: 1px solid ${LINE}; border-radius: 8px;">
+      <h2 style="color: ${WINE}; margin-top: 0; font-size: 18px;">New newsletter sign-up · ${escape(settings.storeName)}</h2>
+      <p style="font-size: 14px;">A shopper joined the newsletter from the website footer:</p>
+      <p style="font-size: 15px; font-weight: bold;"><a href="mailto:${escape(email)}" style="color: ${WINE};">${escape(email)}</a></p>
+      <p style="font-size: 12px; color: ${SOFT};">Add this address to your mailing list.</p>
+    </div>
+  `,
   });
 }
 

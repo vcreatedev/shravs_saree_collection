@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { attachRazorpayOrder, createPendingOrder, OrderValidationError } from "@/lib/orders";
-import { getRazorpayClient } from "@/lib/razorpay";
+import { getRazorpayClient, isRazorpayConfigured } from "@/lib/razorpay";
 import { getCourierQuote, isShiprocketConfigured } from "@/lib/shiprocket";
+import { rateLimit } from "@/lib/rate-limit";
 
 const addressSchema = z.object({
   customerName: z.string().trim().min(2).max(120),
@@ -33,11 +34,21 @@ const bodySchema = z.object({
 });
 
 export async function POST(request: Request) {
+  const limited = rateLimit(request, { name: "checkout-create", max: 10 });
+  if (limited) return limited;
   let body;
   try {
     body = bodySchema.parse(await request.json());
   } catch {
     return NextResponse.json({ error: "Please check your details and try again." }, { status: 400 });
+  }
+
+  // Without Razorpay keys no order could ever be paid, so none is saved.
+  if (!isRazorpayConfigured()) {
+    return NextResponse.json(
+      { error: "Online payments aren't switched on yet. Please message us on WhatsApp to place your order." },
+      { status: 503 }
+    );
   }
 
   try {

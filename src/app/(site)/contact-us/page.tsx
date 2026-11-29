@@ -3,15 +3,17 @@ import { PageSections, PolicyPage, PolicySection, SectionText } from "@/componen
 import { getContactPage, getSiteSettings } from "@/lib/catalog";
 import { buildWhatsAppLink, generalInquiryMessage } from "@/lib/whatsapp";
 import { ContactForm } from "@/components/contact-form";
+import { siteText } from "@/lib/site-text";
 
-export const metadata: Metadata = {
-  title: "Contact Us",
-  description:
-    "Get in touch with Shravs Saree Collection. Contact our customer team via WhatsApp, phone, or email for order inquiries, sizing, and styling assistance.",
-  alternates: {
-    canonical: "/contact-us",
-  },
-};
+/* Studio → Wording: SEO */
+export async function generateMetadata(): Promise<Metadata> {
+  const { text } = await getSiteSettings();
+  return {
+    title: siteText(text, "seo.contactTitle"),
+    description: siteText(text, "seo.contactDescription"),
+    alternates: { canonical: "/contact-us" },
+  };
+}
 
 /* The page's words are edited in the Studio (Pages → Contact Us Page); the
    phone, email, location and hours come from Storefront Settings. */

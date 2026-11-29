@@ -3,8 +3,12 @@ import { Playfair_Display, Inter } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/components/providers";
 import { STORE_EMAIL, STORE_PHONE_LINK } from "@/lib/contact";
-import { getSiteSettings } from "@/lib/catalog";
+import { getSiteSettings, type SiteSettings } from "@/lib/catalog";
+import { siteText, type TextKey } from "@/lib/site-text";
+import { IS_PRODUCTION_DEPLOY, SITE_URL } from "@/lib/site-url";
 import { logoShareImages, squareImage } from "@/sanity/image";
+import { dataset } from "@/sanity/env";
+import { SET_THEME_SCRIPT } from "@/lib/theme";
 
 const playfairDisplay = Playfair_Display({
   variable: "--font-playfair",
@@ -18,76 +22,55 @@ const inter = Inter({
   subsets: ["latin"],
 });
 
-const SITE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL && !process.env.NEXT_PUBLIC_SITE_URL.includes("localhost")
-    ? process.env.NEXT_PUBLIC_SITE_URL
-    : "https://www.sravsboutique.com";
-
-const TITLE = "Shravs Saree Collection — Handpicked Sarees, Woven with a Story";
-
-const SITE_METADATA: Metadata = {
-  metadataBase: new URL(SITE_URL),
-  title: {
-    default: TITLE,
-    template: "%s · Shravs Saree Collection",
-  },
-  description:
-    "Discover handpicked silk sarees, floral georgettes, and embroidered anarkali gowns at Shravs Saree Collection. Premium ethnic drapes curated for every celebration.",
-  keywords: [
-    "sarees online",
-    "silk sarees",
-    "printed georgette sarees",
-    "anarkali gowns",
-    "designer sarees India",
-    "wedding sarees",
-    "festive wear sarees",
-    "Shravs Saree Collection",
-    "Sravs Boutique",
-  ],
-  authors: [{ name: "Shravs Saree Collection" }],
-  creator: "Shravs Saree Collection",
-  publisher: "Shravs Saree Collection",
-  alternates: {
-    canonical: "/",
-  },
-  robots: {
-    index: true,
-    follow: true,
-    googleBot: {
-      index: true,
-      follow: true,
-      "max-video-preview": -1,
-      "max-image-preview": "large",
-      "max-snippet": -1,
-    },
-  },
-  verification: {
-    google: "google4229f39518f79c9b",
-  },
-};
-
-// The share picture and the browser and home-screen icons are the logo from
-// the Studio (Storefront Settings → Brand), sized by Sanity's image CDN.
+/* Titles and descriptions come from the Studio (Wording: SEO); the store name from Storefront
+   Settings. Search engines may index only the live shop (previews: robots.ts and a noindex header). */
 export async function generateMetadata(): Promise<Metadata> {
-  const { logo } = await getSiteSettings();
-  const shareImages = logoShareImages(logo, "Shravs Saree Collection");
+  const settings = await getSiteSettings();
+  const { logo, storeName } = settings;
+  const t = (key: TextKey) => siteText(settings.text, key);
+  const title = t("seo.homeTitle");
+  const description = t("seo.homeDescription");
+  const shareImages = logoShareImages(logo, storeName);
   return {
-    ...SITE_METADATA,
+    metadataBase: new URL(SITE_URL),
+    title: { default: title, template: `%s · ${storeName}` },
+    description,
+    keywords: [
+      "sarees online",
+      "silk sarees",
+      "printed georgette sarees",
+      "anarkali gowns",
+      "designer sarees India",
+      "wedding sarees",
+      "festive wear sarees",
+      storeName,
+      "Sravs Boutique",
+    ],
+    authors: [{ name: storeName }],
+    creator: storeName,
+    publisher: storeName,
+    alternates: { canonical: "/" },
+    robots: IS_PRODUCTION_DEPLOY
+      ? {
+          index: true,
+          follow: true,
+          googleBot: { index: true, follow: true, "max-video-preview": -1, "max-image-preview": "large", "max-snippet": -1 },
+        }
+      : { index: false, follow: false },
+    verification: { google: "google4229f39518f79c9b" },
     openGraph: {
-      title: TITLE,
-      description:
-        "Discover handpicked silk sarees, floral georgettes, and embroidered anarkali gowns at Shravs Saree Collection. Premium ethnic drapes curated for every celebration.",
+      title,
+      description,
       url: SITE_URL,
-      siteName: "Shravs Saree Collection",
+      siteName: storeName,
       locale: "en_IN",
       type: "website",
       images: shareImages,
     },
     twitter: {
       card: "summary_large_image",
-      title: TITLE,
-      description:
-        "Discover handpicked silk sarees, floral georgettes, and embroidered anarkali gowns at Shravs Saree Collection.",
+      title,
+      description,
       images: shareImages.map((image) => image.url),
     },
     icons: logo
@@ -102,13 +85,13 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-const jsonLd = (logo: string) => ({
+const jsonLd = ({ logo, storeName, phoneLink, supportEmail }: SiteSettings) => ({
   "@context": "https://schema.org",
   "@graph": [
     {
       "@type": "Organization",
       "@id": `${SITE_URL}/#organization`,
-      name: "Shravs Saree Collection",
+      name: storeName,
       url: SITE_URL,
       ...(logo ? { logo } : {}),
       address: {
@@ -120,8 +103,8 @@ const jsonLd = (logo: string) => ({
       contactPoint: {
         "@type": "ContactPoint",
         contactType: "customer service",
-        telephone: STORE_PHONE_LINK.replace("tel:", ""),
-        email: STORE_EMAIL,
+        telephone: (phoneLink || STORE_PHONE_LINK).replace("tel:", ""),
+        email: supportEmail || STORE_EMAIL,
         areaServed: "IN",
         availableLanguage: ["en", "te", "hi"],
       },
@@ -130,7 +113,7 @@ const jsonLd = (logo: string) => ({
       "@type": "WebSite",
       "@id": `${SITE_URL}/#website`,
       url: SITE_URL,
-      name: "Shravs Saree Collection",
+      name: storeName,
       publisher: {
         "@id": `${SITE_URL}/#organization`,
       },
@@ -144,13 +127,16 @@ const jsonLd = (logo: string) => ({
 });
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
-  const { logo } = await getSiteSettings();
+  const settings = await getSiteSettings();
   return (
-    <html lang="en" className={`${playfairDisplay.variable} ${inter.variable} h-full`}>
+    // The theme script sets data-theme on <html> before React hydrates - an expected mismatch.
+    <html lang="en" className={`${playfairDisplay.variable} ${inter.variable} h-full`} suppressHydrationWarning>
       <head>
+        {/* The theme button's saved pick (components/theme-switcher.tsx) - dev site and local runs only */}
+        {dataset !== "production" && <script dangerouslySetInnerHTML={{ __html: SET_THEME_SCRIPT }} />}
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd(logo)) }}
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd(settings)).replace(/</g, "\\u003c") }}
         />
       </head>
       <body className="flex flex-col overflow-x-hidden bg-cream text-ink antialiased">

@@ -3,22 +3,12 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useRef, useState } from "react";
-import { ShoppingBag, Search, Menu, X, Package, MessageCircle, Heart } from "lucide-react";
+import { ShoppingBag, Search, Menu, X, MessageCircle, Heart } from "lucide-react";
 import { useWishlistStore } from "@/store/wishlist-store";
 import { useCartStore, cartCount } from "@/store/cart-store";
 import { useMounted } from "@/lib/use-mounted";
 import { buildWhatsAppLink, generalInquiryMessage } from "@/lib/whatsapp";
-import { useSiteSettings } from "@/components/site-settings";
-
-const NAV_LINKS = [
-  { href: "/", label: "Home" },
-  { href: "/shop", label: "Collections" },
-  { href: "/shop?tag=new", label: "New Arrivals" },
-  { href: "/shop?sort=rating", label: "Best Sellers" },
-  { href: "/orders/my", label: "My Orders" },
-  { href: "/wishlist", label: "Wishlist" },
-  { href: "/contact-us", label: "Contact" },
-];
+import { useSiteSettings, useText } from "@/components/site-settings";
 
 // The marquee slides by exactly one of its three copies per loop, so each
 // copy has to be at least as wide as the strip: a short list of messages
@@ -38,6 +28,9 @@ const ICON_BUTTON =
 
 export function SiteHeader() {
   const settings = useSiteSettings();
+  const t = useText();
+  // Storefront Settings → Menu & Footer Links (lib/site-links.ts when empty)
+  const NAV_LINKS = settings.menuLinks;
   const STORE_NAME = settings.storeName;
   const announcements = settings.announcements;
   const marqueeRepeats = Math.max(1, Math.ceil(MARQUEE_MIN_PER_COPY / Math.max(1, announcements.length)));
@@ -79,7 +72,7 @@ export function SiteHeader() {
     <Link href="/wishlist" aria-label="View saved wishlist" className={ICON_BUTTON}>
       <Heart className="h-5 w-5" />
       {wishCount > 0 && (
-        <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-signal px-1 text-[10px] font-semibold text-cream">
+        <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-gold px-1 text-[10px] font-semibold text-band">
           {wishCount}
         </span>
       )}
@@ -96,7 +89,7 @@ export function SiteHeader() {
     <>
       {/* Scrolls away with the page; only the bar below stays pinned. */}
       {barOpen && announcements.length > 0 && (
-        <div className="flex items-center justify-between gap-1 overflow-hidden bg-signal px-2 py-0.5 text-band-fg md:gap-3 md:px-4 md:py-1.5">
+        <div className="flex items-center justify-between gap-1 overflow-hidden bg-signal-dark px-4 py-0.5 text-band-fg md:gap-3 md:py-1.5">
           <div className="relative flex min-w-0 flex-1 items-center overflow-hidden">
             <div className="marquee-track flex">
               {Array.from({ length: 3 }).map((_, copy) => (
@@ -117,6 +110,13 @@ export function SiteHeader() {
             </div>
           </div>
           <div className="ml-1 flex flex-shrink-0 items-center gap-0.5 md:gap-2">
+            {/* Track Order lives here, as a quiet link, as on Mayuri (also in the footer and on the order page) */}
+            <Link
+              href="/orders/track"
+              className="whitespace-nowrap px-1 text-[9px] font-medium text-band-fg/80 underline-offset-4 transition-colors hover:text-band-fg hover:underline md:px-2 md:text-sm"
+            >
+              {t("header.trackOrder")}
+            </Link>
             {settings.whatsappNumber && (
               <a
                 href={buildWhatsAppLink(settings.whatsappNumber, settings.whatsappDefaultMessage || generalInquiryMessage(STORE_NAME))}
@@ -126,7 +126,7 @@ export function SiteHeader() {
                 className="flex items-center gap-0.5 whitespace-nowrap rounded-full border border-champagne px-1.5 py-0.5 text-[9px] font-semibold text-champagne shadow-sm transition-colors hover:bg-champagne hover:text-band md:gap-1 md:px-3 md:py-1.5 md:text-sm"
               >
                 <MessageCircle className="h-2.5 w-2.5 md:h-4 md:w-4" />
-                <span className="hidden sm:inline">WhatsApp</span>
+                <span className="hidden sm:inline">{t("header.whatsapp")}</span>
               </a>
             )}
             <button
@@ -142,10 +142,10 @@ export function SiteHeader() {
       )}
 
       <header className="sticky top-0 z-30 w-full border-b border-gold/30 bg-band text-band-fg">
-        <div className="w-full px-3 lg:px-4 xl:px-6">
+        <div className="w-full px-4">
           {/* lg and up: logo, then the links and Track button, then icons. */}
-          <div className="hidden min-h-[70px] items-center justify-between px-3 py-2.5 lg:flex">
-            <Link href="/" aria-label={STORE_NAME} className="ml-2 flex-shrink-0">
+          <div className="hidden min-h-[70px] items-center justify-between py-2.5 lg:flex">
+            <Link href="/" aria-label={STORE_NAME} className="flex-shrink-0">
               <span className="relative block h-14 w-14 overflow-hidden rounded-full ring-1 ring-gold/70">
                 {settings.logo && <Image src={settings.logo} alt={STORE_NAME} fill sizes="56px" className="object-cover" preload />}
               </span>
@@ -154,7 +154,7 @@ export function SiteHeader() {
               <nav className="flex items-center gap-7 xl:gap-9">
                 {NAV_LINKS.map((link) => (
                   <Link
-                    key={link.href}
+                    key={`${link.href}-${link.label}`}
                     href={link.href}
                     onClick={guardNavClick}
                     className="whitespace-nowrap text-sm font-semibold uppercase tracking-wide transition-colors hover:text-band-accent"
@@ -163,14 +163,6 @@ export function SiteHeader() {
                   </Link>
                 ))}
               </nav>
-              <Link
-                href="/orders/track"
-                onClick={guardNavClick}
-                className="flex h-9 items-center gap-1.5 rounded-md border-2 border-gold px-4 text-sm font-semibold text-gold transition-colors hover:bg-gold hover:text-band"
-              >
-                <Package className="h-4 w-4" />
-                Track
-              </Link>
             </div>
             <div className="flex flex-shrink-0 items-center gap-2">
               {searchLink}
@@ -204,9 +196,9 @@ export function SiteHeader() {
 
         {mobileOpen && (
           <nav className="border-t border-band-line px-4 pb-4 pt-2 text-sm font-semibold uppercase tracking-wide lg:hidden">
-            {[...NAV_LINKS, { href: "/orders/track", label: "Track Order" }].map((link) => (
+            {NAV_LINKS.map((link) => (
               <Link
-                key={link.href}
+                key={`${link.href}-${link.label}`}
                 href={link.href}
                 onClick={guardNavClick}
                 className="block rounded-md px-2 py-3 transition-colors hover:bg-band-hover hover:text-band-accent"

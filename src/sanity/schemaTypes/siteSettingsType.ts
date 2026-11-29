@@ -1,4 +1,46 @@
-import { defineField, defineType } from "sanity";
+import { defineArrayMember, defineField, defineType } from "sanity";
+import {
+  FOOTER_CONTACT_TITLE,
+  FOOTER_POLICY_LINKS,
+  FOOTER_POLICY_TITLE,
+  FOOTER_QUICK_LINKS,
+  FOOTER_QUICK_TITLE,
+  MENU_LINKS,
+  describeLinks,
+  type SiteLink,
+} from "../../lib/site-links";
+
+/* A menu or footer link: a page of the shop ("/shop?tag=new") or a full web address */
+const linkList = (name: string, title: string, builtIn: SiteLink[]) =>
+  defineField({
+    name,
+    title,
+    type: "array",
+    group: "links",
+    description: `Drag to reorder. Empty: ${describeLinks(builtIn)}.`,
+    of: [
+      defineArrayMember({
+        type: "object",
+        name: "siteLink",
+        fields: [
+          defineField({ name: "label", title: "Label", type: "string", validation: (rule) => rule.required() }),
+          defineField({
+            name: "href",
+            title: "Link",
+            type: "string",
+            description: 'A page of the shop, e.g. /shop?tag=new or /contact-us, or a full address starting with https://',
+            validation: (rule) =>
+              rule
+                .required()
+                .custom((href) =>
+                  !href || /^(\/|https:\/\/|mailto:|tel:)/.test(href) ? true : 'Start with "/" for a page of the shop, or "https://"'
+                ),
+          }),
+        ],
+        preview: { select: { title: "label", subtitle: "href" } },
+      }),
+    ],
+  });
 
 /* Shravs Saree Collection - storefront settings, following VSN Vastraa's:
    brand, contact details, footer, and how orders are delivered. One document
@@ -11,6 +53,7 @@ export const siteSettingsType = defineType({
     { name: "brand", title: "Brand", default: true },
     { name: "contact", title: "Contact" },
     { name: "footer", title: "Footer & Social" },
+    { name: "links", title: "Menu & Footer Links" },
     { name: "delivery", title: "Shipping & Delivery" },
   ],
   fields: [
@@ -67,6 +110,32 @@ export const siteSettingsType = defineType({
     defineField({ name: "instagramUrl", title: "Instagram URL", type: "url", group: "footer" }),
     defineField({ name: "facebookUrl", title: "Facebook URL", type: "url", group: "footer" }),
     defineField({ name: "youtubeUrl", title: "YouTube URL", type: "url", group: "footer" }),
+
+    /* ── Menu & Footer Links ── */
+    linkList("menuLinks", "Header Menu", MENU_LINKS),
+    defineField({
+      name: "footerQuickTitle",
+      title: "Footer: First Column Heading",
+      type: "string",
+      group: "links",
+      description: `Empty: "${FOOTER_QUICK_TITLE}"`,
+    }),
+    linkList("footerQuickLinks", "Footer: First Column Links", FOOTER_QUICK_LINKS),
+    defineField({
+      name: "footerPolicyTitle",
+      title: "Footer: Second Column Heading",
+      type: "string",
+      group: "links",
+      description: `Empty: "${FOOTER_POLICY_TITLE}"`,
+    }),
+    linkList("footerPolicyLinks", "Footer: Second Column Links", FOOTER_POLICY_LINKS),
+    defineField({
+      name: "footerContactTitle",
+      title: "Footer: Contact Column Heading",
+      type: "string",
+      group: "links",
+      description: `Empty: "${FOOTER_CONTACT_TITLE}"`,
+    }),
 
     /* ── Shipping & Delivery ── */
     defineField({

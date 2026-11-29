@@ -3,8 +3,11 @@
 import { defineConfig } from "sanity";
 import { structureTool } from "sanity/structure";
 import { visionTool } from "@sanity/vision";
+import { presentationTool, defineDocuments } from "sanity/presentation";
 import { DashboardIcon } from "@sanity/icons/Dashboard";
 import { PackageIcon } from "@sanity/icons/Package";
+import { CogIcon } from "@sanity/icons/Cog";
+import { SetupTool } from "@/sanity/studio/setup-tool";
 import { schemaTypes, SINGLETON_TYPES } from "@/sanity/schemaTypes";
 import { structure } from "@/sanity/studio/structure";
 import { OrdersTool } from "@/sanity/studio/orders-tool";
@@ -21,6 +24,21 @@ import { dataset as SITE_DATASET, projectId } from "@/sanity/env";
    what local development and the dev site show). The live site's Studio
    offers both; any other Studio only Test, so dev work can never change the
    live shop. */
+
+/* Presentation: edit beside the site and see unpublished changes there, to you only (as on VSN
+   Vastraa). Opening a product page brings up its document. Needs SANITY_API_READ_TOKEN on the site. */
+const livePreview = presentationTool({
+  previewUrl: {
+    origin: typeof location === "undefined" ? undefined : location.origin,
+    previewMode: { enable: "/api/draft-mode/enable", disable: "/api/draft-mode/disable" },
+  },
+  resolve: {
+    mainDocuments: defineDocuments([
+      { route: "/", filter: `_id == "homePage"` },
+      { route: "/product/:slug", filter: `_type == "product" && slug.current == $slug` },
+    ]),
+  },
+});
 
 const workspace = (options: { name: string; title: string; subtitle: string; dataset: string }) =>
   defineConfig({
@@ -39,6 +57,7 @@ const workspace = (options: { name: string; title: string; subtitle: string; dat
       { name: "orders", title: "Orders", icon: PackageIcon, component: OrdersTool },
       uploadsTool,
       ...prev,
+      { name: "setup", title: "Setup", icon: CogIcon, component: SetupTool },
     ],
     form: {
       image: {
@@ -55,6 +74,8 @@ const workspace = (options: { name: string; title: string; subtitle: string; dat
             : S.document(),
       }),
       visionTool(),
+      // Live preview beside the editor, of the site itself - only for the dataset this site shows.
+      ...(options.dataset === SITE_DATASET ? [livePreview] : []),
     ],
     schema: {
       types: schemaTypes,

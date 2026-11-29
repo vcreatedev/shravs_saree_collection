@@ -1,10 +1,24 @@
+import { draftMode } from "next/headers";
 import { client } from "@/sanity/client";
 import { dataset } from "@/sanity/env";
 import { STORE_EMAIL, STORE_LOCATION, STORE_PHONE, WHATSAPP_NUMBER } from "./contact";
+import { resolveHomeLayout, type HomeSection, type StudioHomeSection } from "./home-layout";
+import {
+  FOOTER_CONTACT_TITLE,
+  FOOTER_POLICY_LINKS,
+  FOOTER_POLICY_TITLE,
+  FOOTER_QUICK_LINKS,
+  FOOTER_QUICK_TITLE,
+  MENU_LINKS,
+  type SiteLink,
+} from "./site-links";
+import { SITE_TEXT, TEXT_GROUPS, textDocId, textField, type SiteTextValues } from "./site-text";
+import { testPrice } from "./test-mode";
 import type { Category, Product, ProductFilters, ProductSort } from "@/types";
 
 /* The storefront's products, collections and page content, all read from
-   Sanity (published versions only).
+   Sanity (published versions only, except for an editor previewing from the
+   Studio's Presentation tab, who sees drafts).
 
    The live site keeps what it fetched until something is published: Sanity's
    webhook calls /api/revalidate, which marks this tag outdated, and each page
@@ -17,12 +31,33 @@ const CACHE =
     ? { next: { revalidate: false as const, tags: [CONTENT_TAG] } }
     : { next: { revalidate: 60, tags: [CONTENT_TAG] } };
 
+/* Pages read Sanity's API, not its CDN: right after a publish the CDN can
+   still hold the old copy, and a page rebuilt from it would keep showing it
+   until the next publish. Pages are cached above, so Sanity is only asked
+   when one is rebuilt. As on VSN Vastraa. */
+const FRESH = { useCdn: false };
+
+/* Preview (app/api/draft-mode): drafts, fetched fresh for that editor only */
+const PREVIEW = { token: process.env.SANITY_API_READ_TOKEN, useCdn: false, perspective: "drafts" as const };
+
+async function isPreview(): Promise<boolean> {
+  try {
+    return (await draftMode()).isEnabled;
+  } catch {
+    return false; // outside a request (sitemap, build-time page lists)
+  }
+}
+
 /* The dev site and local development read the live shop's content and lay
    their own dataset over it, so the dev dataset only stores what was added or
    changed on dev and nothing on dev can alter the live shop. The live site
    reads only live. */
 async function fetchContent<T>(query: string, params: Record<string, unknown> = {}): Promise<T> {
-  const fetchFrom = (from: string) => client.withConfig({ dataset: from }).fetch<T>(query, params, CACHE);
+  const preview = await isPreview();
+  const fetchFrom = (from: string) =>
+    client
+      .withConfig({ dataset: from, ...(preview ? PREVIEW : FRESH) })
+      .fetch<T>(query, params, preview ? { cache: "no-store" } : CACHE);
   if (dataset === "production") return fetchFrom("production");
   const [live, dev] = await Promise.all([fetchFrom("production"), fetchFrom(dataset)]);
   return overlay(live, dev) as T;
@@ -115,6 +150,7 @@ function toProduct(raw: RawProduct): Product {
   const pieces = sizes.length > 0 ? sizes.reduce((sum, s) => sum + Math.max(0, s.stock), 0) : raw.stockQuantity;
   return {
     ...raw,
+    price: testPrice ?? raw.price,
     images: (raw.images ?? []).filter(Boolean),
     variants: raw.variants ?? [],
     sizes: sizes.map((s) => ({ ...s, stock: Math.max(0, s.stock) })),
@@ -256,6 +292,14 @@ export function getHeroSlides(): Promise<HeroSlide[]> {
   );
 }
 
+/** The homepage's sections in the Studio's order (Homepage Layout), with their headings. */
+export async function getHomeLayout(): Promise<HomeSection[]> {
+  const layout = await fetchContent<StudioHomeSection[] | null>(
+    `*[_id == "homePage"][0].sections[]{ kind, hidden, eyebrow, heading, subtitle, linkLabel }`
+  );
+  return resolveHomeLayout(layout);
+}
+
 /* ── Site settings and shared sections ── */
 
 export type TrustBadge = { title: string; subtitle: string; icon: string };
@@ -282,6 +326,14 @@ export type SiteSettings = {
   courierChoice: "recommended" | "cheapest" | "fastest" | "rated";
   announcements: string[];
   trustBadges: TrustBadge[];
+  menuLinks: SiteLink[];
+  footerQuickTitle: string;
+  footerQuickLinks: SiteLink[];
+  footerPolicyTitle: string;
+  footerPolicyLinks: SiteLink[];
+  footerContactTitle: string;
+  /** Site Text from the Studio, by key (lib/site-text.ts); missing keys show the site's own wording. */
+  text: SiteTextValues;
 };
 
 /** Used when a setting hasn't been filled in in the Studio yet. */
@@ -306,9 +358,19 @@ const DEFAULT_SETTINGS: SiteSettings = {
   courierChoice: "recommended",
   announcements: [],
   trustBadges: [],
+  menuLinks: MENU_LINKS,
+  footerQuickTitle: FOOTER_QUICK_TITLE,
+  footerQuickLinks: FOOTER_QUICK_LINKS,
+  footerPolicyTitle: FOOTER_POLICY_TITLE,
+  footerPolicyLinks: FOOTER_POLICY_LINKS,
+  footerContactTitle: FOOTER_CONTACT_TITLE,
+  text: {},
 };
 
-type RawSettings = Partial<Record<keyof SiteSettings, unknown>>;
+type RawSettings = Partial<Record<keyof SiteSettings | "siteText", unknown>>;
+
+/* Site Text, one entry per page (lib/site-text.ts), laid over the older single entry */
+const SITE_TEXT_QUERY = `{...*[_id == "siteText"][0], ${TEXT_GROUPS.map((g) => `...*[_id == "${textDocId(g.name)}"][0]`).join(", ")}}`;
 
 export async function getSiteSettings(): Promise<SiteSettings> {
   const raw = await fetchContent<RawSettings | null>(
@@ -316,18 +378,32 @@ export async function getSiteSettings(): Promise<SiteSettings> {
       ...*[_id == "siteSettings"][0]{
         storeName, tagline, "logo": logo.asset->url, whatsappNumber, whatsappDefaultMessage, displayPhone, supportEmail,
         location, supportHours, footerAbout, instagramUrl, facebookUrl, youtubeUrl,
-        shippingFee, freeShippingThreshold, autoBookShipment, courierChoice
+        shippingFee, freeShippingThreshold, autoBookShipment, courierChoice,
+        "menuLinks": menuLinks[defined(label) && defined(href)]{ label, href },
+        footerQuickTitle, "footerQuickLinks": footerQuickLinks[defined(label) && defined(href)]{ label, href },
+        footerPolicyTitle, "footerPolicyLinks": footerPolicyLinks[defined(label) && defined(href)]{ label, href },
+        footerContactTitle
       },
       "announcements": *[_id == "marqueeSection"][0].items,
-      "trustBadges": *[_id == "trustBadgesSection"][0].badges[]{ "title": coalesce(title, ""), "subtitle": coalesce(subtitle, ""), "icon": coalesce(icon, "sparkles") }
+      "trustBadges": *[_id == "trustBadgesSection"][0].badges[]{ "title": coalesce(title, ""), "subtitle": coalesce(subtitle, ""), "icon": coalesce(icon, "sparkles") },
+      "siteText": ${SITE_TEXT_QUERY}
     }`
   );
+  const { siteText, ...values } = raw ?? {};
   const settings = { ...DEFAULT_SETTINGS };
-  for (const [key, value] of Object.entries(raw ?? {})) {
-    if (value !== null && value !== undefined && value !== "") {
+  for (const [key, value] of Object.entries(values)) {
+    if (value !== null && value !== undefined && value !== "" && !(Array.isArray(value) && !value.length)) {
       (settings as Record<string, unknown>)[key] = value;
     }
   }
+  /* Site Text's fields are named after the keys, with "__" for the dots (lib/site-text.ts) */
+  const text: SiteTextValues = {};
+  for (const key of Object.keys(SITE_TEXT)) {
+    const value = (siteText as Record<string, unknown> | null | undefined)?.[textField(key)];
+    if (typeof value === "string" && value.trim()) text[key] = value;
+  }
+  settings.text = text;
+  if (testPrice) settings.freeShippingThreshold = 0;
   const phoneDigits = settings.displayPhone.replace(/[^\d+]/g, "");
   settings.phoneLink = phoneDigits ? `tel:${phoneDigits}` : "";
   return settings;
@@ -374,8 +450,10 @@ export type InstagramSection = {
   heading: string;
   handle: string;
   profileUrl: string;
-  /** Instagram reel or post links; the videos stream from Instagram. */
+  /** Instagram reel or post links, or YouTube links; the videos stream from there. */
   reels: string[];
+  /** "one": starting a video stops the one already playing; "many": several can play at once. */
+  playback: "one" | "many";
   photos: { url: string; alt: string; postUrl: string }[];
 };
 
@@ -385,6 +463,7 @@ export function getInstagramSection(): Promise<InstagramSection | null> {
       "eyebrow": coalesce(eyebrow, ""), "heading": coalesce(heading, ""), "handle": coalesce(handle, ""),
       "profileUrl": coalesce(profileUrl, ""),
       "reels": coalesce(reels, []),
+      "playback": coalesce(playback, "one"),
       "photos": coalesce(photos[defined(asset)]{ "url": asset->url, "alt": coalesce(alt, ""), "postUrl": coalesce(postUrl, "") }, [])
     }`
   );

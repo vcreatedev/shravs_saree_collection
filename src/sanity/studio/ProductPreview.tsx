@@ -26,7 +26,7 @@ export type ProductPreviewProps = {
   focus?: PreviewFocus;
 };
 
-const GREEN = "#8b1645";
+const GREEN = "#64132f";
 const GOLD = "#c99a3b";
 const SERIF = "'Playfair Display', Georgia, serif";
 const SANS = "Inter, system-ui, sans-serif";

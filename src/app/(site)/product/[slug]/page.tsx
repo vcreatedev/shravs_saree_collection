@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SITE_URL } from "@/lib/site-url";
 import { notFound } from "next/navigation";
 import {
   getProductBySlug,
@@ -16,10 +17,6 @@ import { SimilarProductsFor } from "@/components/shop/similar-products";
 // and at least every 5 minutes as a safety net.
 export const revalidate = 300;
 
-const SITE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL && !process.env.NEXT_PUBLIC_SITE_URL.includes("localhost")
-    ? process.env.NEXT_PUBLIC_SITE_URL
-    : "https://www.sravsboutique.com";
 
 // Prerenders every product as static HTML at build time, so even a first-ever
 // visit is served straight from the CDN - new products just render on-demand
@@ -50,12 +47,13 @@ export async function generateMetadata({
   }
 
   const canonicalUrl = `${SITE_URL}/product/${product.slug}`;
-  const { logo } = await getSiteSettings();
+  const { logo, storeName } = await getSiteSettings();
   const mainImage = product.images[0] || (logo && squareImage(logo, 800, "jpg"));
-  const title = product.metaTitle || `${product.name} | Buy Online | Shravs Saree Collection`;
+  // The layout adds the store name after the title, so it isn't repeated here.
+  const title = product.metaTitle || `${product.name} | Buy Online`;
   const rawDesc = (product.metaDescription || product.description).replace(/\s+/g, " ").trim();
   const description =
-    rawDesc.length > 155 ? `${rawDesc.slice(0, 152).trim()}...` : rawDesc || `Buy ${product.name} online at Shravs Saree Collection.`;
+    rawDesc.length > 155 ? `${rawDesc.slice(0, 152).trim()}...` : rawDesc || `Buy ${product.name} online at ${storeName}.`;
 
   return {
     title,
@@ -100,7 +98,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   // a collection (and so has no ?from=): Best Sellers first, then New.
   const ownCollection = product.isBestSeller ? "bestsellers" : product.isNew ? "new" : null;
   const images = product.images;
-  const { logo } = await getSiteSettings();
+  const { logo, storeName } = await getSiteSettings();
 
   const productSchema = {
     "@context": "https://schema.org",
@@ -112,7 +110,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     category: product.category?.name,
     brand: {
       "@type": "Brand",
-      name: "Shravs Saree Collection",
+      name: storeName,
     },
     offers: {
       "@type": "Offer",
@@ -164,7 +162,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   return (
     // One centred 1400px column for the details and Similar Products alike,
     // so both line up and the row's side gaps match.
-    <div className="mx-auto w-full max-w-[1400px] px-3 pb-6 pt-10 sm:px-4 lg:pb-8">
+    <div className="mx-auto w-full max-w-[1400px] px-4 py-10 lg:py-12">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: jsonLd(productSchema) }}

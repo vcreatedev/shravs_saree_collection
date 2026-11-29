@@ -5,8 +5,9 @@ import { useState } from "react";
 import toast from "react-hot-toast";
 import { Download, Package } from "lucide-react";
 import { formatPrice } from "@/lib/utils";
-import { STATUS_LABEL } from "@/lib/order-status";
+import { statusText } from "@/lib/site-text";
 import type { OrderStatus } from "@/types";
+import { useText } from "@/components/site-settings";
 
 /** One order as the list shows it (app/api/orders/my). */
 type OrderSummary = {
@@ -20,6 +21,7 @@ type OrderSummary = {
 
 
 export default function MyOrdersPage() {
+  const t = useText();
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [loading, setLoading] = useState(false);
@@ -36,34 +38,34 @@ export default function MyOrdersPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        toast.error(data.error || "Something went wrong.");
+        toast.error(data.error || t("msg.genericError"));
         setLoading(false);
         return;
       }
       setOrders(data.orders);
       if (data.orders.length === 0) {
-        toast("No orders found with that email and phone.", { icon: "🔍" });
+        toast(t("msg.noOrders"), { icon: "🔍" });
       }
     } catch {
-      toast.error("Network error, please try again.");
+      toast.error(t("msg.networkError"));
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <div className="mx-auto max-w-2xl px-5 py-20">
-      <p className="text-xs font-semibold uppercase tracking-wide text-signal">My orders</p>
-      <h1 className="mt-2 font-display text-3xl font-bold">Your order history</h1>
+    <div className="mx-auto max-w-2xl px-4 py-10 lg:py-12">
+      <p className="text-xs font-semibold uppercase tracking-wide text-signal">{t("myOrders.eyebrow")}</p>
+      <h1 className="mt-2 font-display text-3xl font-bold">{t("myOrders.title")}</h1>
       <p className="mt-2 text-sm text-ink-soft">
-        Enter the email and phone number you used at checkout to see all your past orders.
+        {t("myOrders.intro")}
       </p>
 
       <form onSubmit={handleSubmit} className="mt-8 flex flex-col gap-4 sm:flex-row">
         <input
           required
           type="email"
-          placeholder="Email address"
+          placeholder={t("myOrders.email")}
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           className="flex-1 rounded-lg border hairline bg-paper px-4 py-3 text-sm focus:border-signal focus:outline-none"
@@ -71,7 +73,7 @@ export default function MyOrdersPage() {
         <input
           required
           type="tel"
-          placeholder="Phone number"
+          placeholder={t("myOrders.phone")}
           value={phone}
           onChange={(e) => setPhone(e.target.value)}
           className="flex-1 rounded-lg border hairline bg-paper px-4 py-3 text-sm focus:border-signal focus:outline-none"
@@ -81,7 +83,7 @@ export default function MyOrdersPage() {
           disabled={loading}
           className="rounded-full bg-ink px-6 py-3 text-sm font-semibold uppercase tracking-wide text-cream transition-colors hover:bg-signal disabled:opacity-60"
         >
-          {loading ? "Searching…" : "Find orders"}
+          {loading ? t("myOrders.searching") : t("myOrders.find")}
         </button>
       </form>
 
@@ -105,7 +107,7 @@ export default function MyOrdersPage() {
                       year: "numeric",
                     })}{" "}
                     · {order.items.length} item{order.items.length === 1 ? "" : "s"} ·{" "}
-                    {STATUS_LABEL[order.status] ?? order.status}
+                    {statusText(t, order.status)}
                   </p>
                 </div>
               </div>
@@ -126,9 +128,9 @@ export default function MyOrdersPage() {
 
       {orders && orders.length === 0 && (
         <div className="mt-10 rounded-xl border hairline bg-paper py-16 text-center">
-          <p className="text-lg font-semibold">No orders found</p>
+          <p className="text-lg font-semibold">{t("myOrders.none")}</p>
           <p className="mt-2 text-sm text-ink-soft">
-            Double-check the email and phone number you used at checkout.
+            {t("myOrders.hint")}
           </p>
         </div>
       )}

@@ -3,10 +3,12 @@
 import { LoaderCircle, Search } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
+import { useText } from "@/components/site-settings";
 
 const DEBOUNCE_MS = 350;
 
 export function SearchBox() {
+  const t = useText();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -71,7 +73,7 @@ export function SearchBox() {
         onChange={(e) => handleChange(e.target.value)}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
-        placeholder="Search products…"
+        placeholder={t("shop.searchPlaceholder")}
         className="h-10 w-full rounded-md border border-line bg-cream pl-10 pr-3 text-sm placeholder:text-ink-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal focus-visible:ring-offset-2"
       />
     </form>

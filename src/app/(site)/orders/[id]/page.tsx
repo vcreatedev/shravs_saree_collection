@@ -5,9 +5,9 @@ import { CheckCircle2, Truck, FileText, ArrowRight } from "lucide-react";
 import { getOrderById } from "@/lib/orders";
 import { formatPrice } from "@/lib/utils";
 import { getSiteSettings } from "@/lib/catalog";
+import { fillText, siteText, statusText, type TextKey } from "@/lib/site-text";
 import { OrderActions } from "@/components/order-actions";
 import { PostPurchaseActions } from "@/components/post-purchase-actions";
-import { STATUS_LABEL } from "@/lib/order-status";
 import type { OrderStatus } from "@/types";
 
 export const dynamic = "force-dynamic";
@@ -25,6 +25,9 @@ export default async function OrderDetailsPage({
   const { id } = await params;
   const { new: isNew } = await searchParams;
   const [order, settings] = await Promise.all([getOrderById(id), getSiteSettings()]);
+  const t = (key: TextKey) => siteText(settings.text, key);
+  // The customer's email sits in bold inside the sentence, where the wording has "{email}"
+  const [emailedBefore, emailedAfter = ""] = t("order.emailed").split("{email}");
 
   if (!order || order.paymentStatus === "PENDING") notFound();
 
@@ -33,7 +36,7 @@ export default async function OrderDetailsPage({
   const history = [...(shipment?.history ?? [])].reverse();
 
   return (
-    <div className="mx-auto max-w-3xl px-5 py-12 sm:px-8">
+    <div className="mx-auto max-w-3xl px-4 py-10 lg:py-12">
       {isNew && <PostPurchaseActions order={order} />}
 
       {/* Official Retail Invoice Banner (Matching VSN Vastraa) */}
@@ -48,23 +51,24 @@ export default async function OrderDetailsPage({
 
         <div className="mx-auto mb-2 inline-flex items-center gap-2 rounded-full bg-forest/10 px-4 py-1 text-xs font-bold uppercase tracking-wider text-forest border border-forest/20">
           <CheckCircle2 className="h-4 w-4" />
-          {isNew ? "Order Placed with Love · Payment Confirmed" : "Official Retail Invoice Generated"}
+          {isNew ? t("order.placedBadge") : t("order.invoiceBadge")}
         </div>
 
         <h1 className="mt-2 font-display text-2xl sm:text-3xl font-bold text-ink">
-          {isNew ? "Thank You for Your Order!" : `Order #${order.orderNumber}`}
+          {isNew ? t("order.thanks") : fillText(t("order.title"), { number: order.orderNumber })}
         </h1>
         <p className="mt-1 text-sm font-medium text-ink-soft">
-          Payment Confirmed & Verified · {formatPrice(order.total)}
+          {t("order.confirmed")} · {formatPrice(order.total)}
         </p>
 
         <div className="mx-auto mt-4 max-w-xl rounded-xl border border-line bg-cream/60 p-4 text-xs sm:text-sm leading-relaxed text-ink-soft">
           <div className="flex items-center justify-center gap-1.5 font-semibold text-ink mb-1">
             <FileText className="h-4 w-4 text-signal" />
-            <span>Official Invoice Generated</span>
+            <span>{t("order.invoiceReady")}</span>
           </div>
-          Your official purchase invoice with itemized line items and boutique verification seal has been generated and dispatched to{" "}
-          <strong className="text-ink">{order.customer.email}</strong> along with your order confirmation.
+          {emailedBefore}
+          <strong className="text-ink">{order.customer.email}</strong>
+          {emailedAfter}
         </div>
 
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
@@ -73,13 +77,20 @@ export default async function OrderDetailsPage({
             download={`Invoice-${order.orderNumber}.pdf`}
             className="inline-flex items-center gap-2 rounded-full bg-signal px-6 py-3 text-xs font-semibold uppercase tracking-wider text-cream shadow transition-colors hover:bg-ink"
           >
-            <span>⬇ Download Invoice (PDF)</span>
+            <span>{t("order.download")}</span>
           </a>
+          <Link
+            href={`/orders/track?order=${encodeURIComponent(order.orderNumber)}`}
+            className="inline-flex items-center gap-1.5 rounded-full border border-signal bg-paper px-6 py-3 text-xs font-semibold uppercase tracking-wider text-signal transition-colors hover:bg-signal hover:text-cream"
+          >
+            <Truck className="h-3.5 w-3.5" />
+            <span>{t("order.track")}</span>
+          </Link>
           <Link
             href="/shop"
             className="inline-flex items-center gap-1.5 rounded-full border border-gold/60 bg-paper px-6 py-3 text-xs font-semibold uppercase tracking-wider text-ink transition-colors hover:bg-gold/10"
           >
-            <span>Continue Shopping</span>
+            <span>{t("order.continue")}</span>
             <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
@@ -89,20 +100,20 @@ export default async function OrderDetailsPage({
       <div className="mb-8 rounded-xl border hairline bg-paper p-6 shadow-sm">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pb-4 border-b hairline">
           <div>
-            <span className="block text-[11px] font-bold uppercase tracking-wider text-gold">Order Reference</span>
+            <span className="block text-[11px] font-bold uppercase tracking-wider text-gold">{t("order.reference")}</span>
             <strong className="font-mono text-sm sm:text-base text-ink">#{order.orderNumber}</strong>
           </div>
           <div>
-            <span className="block text-[11px] font-bold uppercase tracking-wider text-gold">Razorpay Payment ID</span>
+            <span className="block text-[11px] font-bold uppercase tracking-wider text-gold">{t("order.paymentId")}</span>
             <strong className="font-mono text-sm sm:text-base text-signal">
-              {order.payment.razorpayPaymentId || "Verified Online"}
+              {order.payment.razorpayPaymentId || t("order.verifiedOnline")}
             </strong>
           </div>
         </div>
 
         <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <span className="block text-[11px] font-bold uppercase tracking-wider text-gold">Delivering To</span>
+            <span className="block text-[11px] font-bold uppercase tracking-wider text-gold">{t("order.deliveringTo")}</span>
             <p className="mt-1 text-xs sm:text-sm text-ink leading-relaxed">
               <strong>{order.customer.name}</strong> ({order.customer.phone})
               <br />
@@ -114,9 +125,9 @@ export default async function OrderDetailsPage({
             </p>
           </div>
           <div>
-            <span className="block text-[11px] font-bold uppercase tracking-wider text-gold">Boutique Atelier Note</span>
+            <span className="block text-[11px] font-bold uppercase tracking-wider text-gold">{t("order.noteTitle")}</span>
             <p className="mt-1 text-xs sm:text-sm text-ink-soft leading-relaxed">
-              Your payment has been securely verified via Razorpay. Our boutique is preparing your handpicked heirloom drape with utmost care for insured dispatch.
+              {t("order.note")}
             </p>
           </div>
         </div>
@@ -127,10 +138,10 @@ export default async function OrderDetailsPage({
         <section className="mt-8 rounded-xl border hairline bg-paper p-5 sm:p-6 shadow-sm">
           <div className="flex items-center justify-between">
             <h2 className="flex items-center gap-2 text-sm font-semibold">
-              <Truck className="h-4 w-4 text-gold" strokeWidth={1.75} /> Delivery Journey
+              <Truck className="h-4 w-4 text-gold" strokeWidth={1.75} /> {t("order.journey")}
             </h2>
             <span className="rounded-full border border-gold/40 bg-gold/10 px-3 py-1 text-[11px] font-semibold text-ink">
-              {STATUS_LABEL[order.status] ?? order.status}
+              {statusText(t, order.status)}
             </span>
           </div>
 
@@ -138,7 +149,7 @@ export default async function OrderDetailsPage({
             {STEPS.map((step, i) => (
               <li key={step} className="flex flex-col items-center gap-2">
                 <span className={`h-1.5 w-full rounded-full transition-colors ${i <= reached ? "bg-signal" : "bg-line"}`} />
-                <span className={i <= reached ? "font-semibold text-ink" : "text-ink-soft"}>{STATUS_LABEL[step]}</span>
+                <span className={i <= reached ? "font-semibold text-ink" : "text-ink-soft"}>{statusText(t, step)}</span>
               </li>
             ))}
           </ol>
@@ -146,13 +157,13 @@ export default async function OrderDetailsPage({
           {shipment?.awb ? (
             <div className="mt-6 rounded-lg border border-line bg-cream/40 p-4 text-xs sm:text-sm leading-relaxed">
               <p>
-                Courier Partner: <strong>{shipment.courierName || "Express Courier"}</strong>
+                {t("order.courier")} <strong>{shipment.courierName || "Express Courier"}</strong>
                 <br />
-                Tracking Number (AWB): <strong className="font-mono text-signal">{shipment.awb}</strong>
+                {t("order.awb")} <strong className="font-mono text-signal">{shipment.awb}</strong>
                 {shipment.etd && order.status !== "DELIVERED" && (
                   <>
                     <br />
-                    Expected Delivery: <strong>{shipment.etd}</strong>
+                    {t("order.expected")} <strong>{shipment.etd}</strong>
                   </>
                 )}
               </p>
@@ -164,15 +175,14 @@ export default async function OrderDetailsPage({
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 font-semibold text-signal underline hover:text-ink"
                   >
-                    Track parcel with courier partner &rarr;
+                    {t("order.trackCourier")}
                   </a>
                 </div>
               )}
             </div>
           ) : (
             <p className="mt-5 text-xs sm:text-sm text-ink-soft">
-              We&apos;re preparing your order. Its courier and tracking number will appear here, and in an email, once it
-              ships.
+              {t("order.preparing")}
             </p>
           )}
 
@@ -193,7 +203,7 @@ export default async function OrderDetailsPage({
 
       {/* Ordered Items List */}
       <div className="mt-10">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-soft">Ordered Drapes</h2>
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-soft">{t("order.items")}</h2>
         <ul className="mt-4 divide-y hairline border-y hairline">
           {order.items.map((item) => (
             <li key={item._key} className="flex gap-4 py-4">
@@ -209,7 +219,7 @@ export default async function OrderDetailsPage({
                       <span>{[item.color, item.size].filter(Boolean).join(" / ")}</span>
                     )}
                   </div>
-                  <p className="mt-1 text-xs text-ink-soft">Qty: {item.quantity}</p>
+                  <p className="mt-1 text-xs text-ink-soft">{t("order.qty")} {item.quantity}</p>
                 </div>
                 <p className="text-sm font-semibold text-ink">{formatPrice(item.price * item.quantity)}</p>
               </div>
@@ -219,15 +229,15 @@ export default async function OrderDetailsPage({
 
         <div className="mt-6 ml-auto max-w-xs space-y-2 text-sm">
           <div className="flex justify-between text-ink-soft">
-            <span>Subtotal</span>
+            <span>{t("order.subtotal")}</span>
             <span>{formatPrice(order.subtotal)}</span>
           </div>
           <div className="flex justify-between text-ink-soft">
-            <span>Insured Shipping</span>
-            <span>{order.shipping === 0 ? "Free" : formatPrice(order.shipping)}</span>
+            <span>{t("order.shipping")}</span>
+            <span>{order.shipping === 0 ? t("order.free") : formatPrice(order.shipping)}</span>
           </div>
           <div className="flex justify-between border-t hairline pt-2 text-lg font-semibold text-ink">
-            <span>Total Paid</span>
+            <span>{t("order.total")}</span>
             <span className="text-signal">{formatPrice(order.total)}</span>
           </div>
         </div>

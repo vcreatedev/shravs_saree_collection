@@ -139,8 +139,44 @@ export function OrdersTool() {
   // would act on the wrong orders, so disable them.
   const canAct = dataset === SITE_DATASET;
 
+  // The day's numbers at the top, following VSN Vastraa's Orders: paid orders
+  // only, since unpaid ones are checkouts that never finished.
+  const stats = useMemo(() => {
+    const paid = (orders ?? []).filter((o) => o.paymentStatus === "PAID" || o.paymentStatus === "REFUNDED");
+    return [
+      { label: "Total Orders", value: String(paid.length) },
+      {
+        label: "Revenue",
+        value: formatINR(
+          paid
+            .filter((o) => o.paymentStatus === "PAID" && !["CANCELLED", "RETURNED"].includes(o.status))
+            .reduce((sum, o) => sum + (Number(o.total) || 0), 0)
+        ),
+      },
+      { label: "Awaiting Approval", value: String(paid.filter((o) => o.status === "CONFIRMED").length) },
+      { label: "Awaiting Dispatch", value: String(paid.filter((o) => o.status === "READY_TO_SHIP").length) },
+      { label: "Delivered", value: String(paid.filter((o) => o.status === "DELIVERED").length) },
+    ];
+  }, [orders]);
+
   return (
     <Card height="fill" overflow="auto">
+      {orders && (
+        <Grid gridTemplateColumns={[2, 3, 5]} gap={3} padding={3} style={{ borderBottom: "1px solid var(--card-border-color)" }}>
+          {stats.map((card) => (
+            <Card key={card.label} padding={3} radius={2} border>
+              <Stack gap={2}>
+                <Label size={0} muted>
+                  {card.label}
+                </Label>
+                <Text size={3} weight="semibold">
+                  {card.value}
+                </Text>
+              </Stack>
+            </Card>
+          ))}
+        </Grid>
+      )}
       <Grid gridTemplateColumns={[1, 1, 2]} height="fill" style={{ minHeight: "100vh" }}>
         {/* Left: filters, search, orders list */}
         <Card borderRight style={{ display: "flex", flexDirection: "column" }}>
@@ -308,9 +344,10 @@ function OrderDetail({ order, canAct, onChanged }: { order: StudioOrder; canAct:
   async function handleApproveShiprocket(courierId?: number) {
     setBusy("Booking courier");
     try {
+      const token = client.config().token;
       const res = await fetch("/api/orders/ship", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         body: JSON.stringify({ orderId: order.id, courierId }),
       });
       const data = await res.json();
@@ -331,10 +368,11 @@ function OrderDetail({ order, canAct, onChanged }: { order: StudioOrder; canAct:
     if (reason === null) return;
     setBusy("Rejecting");
     try {
+      const token = client.config().token;
       const res = await fetch("/api/orders/reject", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ orderId: order.id }),
+        headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({ orderId: order.id, reason }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to reject order");

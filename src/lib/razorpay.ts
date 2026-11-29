@@ -2,6 +2,11 @@ import "server-only";
 import Razorpay from "razorpay";
 import crypto from "crypto";
 
+/** Both Razorpay keys are set (checkout refuses to start without them) */
+export function isRazorpayConfigured(): boolean {
+  return Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET);
+}
+
 export function getRazorpayClient() {
   return new Razorpay({
     key_id: process.env.RAZORPAY_KEY_ID || "",

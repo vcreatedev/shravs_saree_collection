@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { findOrdersByContact } from "@/lib/orders";
+import { rateLimit } from "@/lib/rate-limit";
 
 const bodySchema = z.object({
   email: z.string().email(),
@@ -8,6 +9,8 @@ const bodySchema = z.object({
 });
 
 export async function POST(request: Request) {
+  const limited = rateLimit(request, { name: "orders-my", max: 10 });
+  if (limited) return limited;
   let body;
   try {
     body = bodySchema.parse(await request.json());

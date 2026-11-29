@@ -1,13 +1,10 @@
 import type { Metadata } from "next";
+import { SITE_URL } from "@/lib/site-url";
 import { getCategories, getProducts, getSiteSettings } from "@/lib/catalog";
+import { siteText } from "@/lib/site-text";
 import { logoShareImages } from "@/sanity/image";
 import { CollectionView } from "@/components/shop/collection-view";
 import type { ProductFilters } from "@/types";
-
-const SITE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL && !process.env.NEXT_PUBLIC_SITE_URL.includes("localhost")
-    ? process.env.NEXT_PUBLIC_SITE_URL
-    : "https://www.sravsboutique.com";
 
 type SearchParams = { [key: string]: string | string[] | undefined };
 
@@ -20,29 +17,28 @@ export async function generateMetadata({
   const categorySlug = Array.isArray(resolved.category) ? resolved.category[0] : resolved.category;
   const tag = Array.isArray(resolved.tag) ? resolved.tag[0] : resolved.tag;
 
-  let title = "Shop All Sarees & Ethnic Wear | Shravs Saree Collection";
-  let description =
-    "Browse our handpicked collection of silk sarees, printed georgettes, and embroidered anarkali gowns. Premium Indian ethnic drapes with secure payments and pan-India shipping.";
+  // Titles and descriptions: Studio → Wording: SEO; the layout adds the store name after each title.
+  const settings = await getSiteSettings();
+  const { logo, storeName } = settings;
+  let title = siteText(settings.text, "seo.shopTitle");
+  let description = siteText(settings.text, "seo.shopDescription");
   let canonical = `${SITE_URL}/shop`;
 
   if (categorySlug) {
     const categories = await getCategories();
     const cat = categories.find((c) => c.slug === categorySlug);
     if (cat) {
-      title = `${cat.name} Online — Handpicked Collection | Shravs Saree Collection`;
+      title = `${cat.name} Online — Handpicked Collection`;
       description =
         cat.description ||
-        `Explore handpicked ${cat.name.toLowerCase()} at Shravs Saree Collection. Premium fabrics and timeless craftsmanship for festive and wedding celebrations.`;
+        `Explore handpicked ${cat.name.toLowerCase()} at ${storeName}. Premium fabrics and timeless craftsmanship for festive and wedding celebrations.`;
       canonical = `${SITE_URL}/shop?category=${cat.slug}`;
     }
   } else if (tag === "new") {
-    title = "New Arrivals — Latest Saree Designs & Ethnic Wear | Shravs Saree Collection";
-    description =
-      "Discover the latest arrivals in silk sarees, georgette prints, and designer festive wear at Shravs Saree Collection.";
+    title = siteText(settings.text, "seo.newTitle");
+    description = siteText(settings.text, "seo.newDescription");
     canonical = `${SITE_URL}/shop?tag=new`;
   }
-
-  const { logo } = await getSiteSettings();
 
   return {
     title,
@@ -55,7 +51,7 @@ export async function generateMetadata({
       description,
       url: canonical,
       type: "website",
-      images: logoShareImages(logo, "Shravs Saree Collection"),
+      images: logoShareImages(logo, storeName),
     },
     twitter: {
       card: "summary_large_image",
@@ -87,7 +83,7 @@ export default async function ShopPage({
   const [products, categories] = await Promise.all([getProducts(filters), getCategories()]);
 
   return (
-    <div className="w-full px-4 py-8">
+    <div className="w-full px-4 py-10 lg:py-12">
       <h1 className="sr-only">Collections</h1>
       <CollectionView products={products} categories={categories.map((c) => ({ slug: c.slug, name: c.name }))} />
     </div>

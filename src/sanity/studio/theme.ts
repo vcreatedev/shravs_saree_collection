@@ -18,16 +18,16 @@ const theme = buildLegacyTheme({
   "--gray": "#947044",
   "--gray-base": "#947044",
 
-  "--brand-primary": "#8b1645",
-  "--focus-color": "#8b1645",
+  "--brand-primary": "#64132f",
+  "--focus-color": "#64132f",
 
   "--default-button-color": "#947044",
-  "--default-button-primary-color": "#8b1645",
+  "--default-button-primary-color": "#64132f",
   "--default-button-success-color": "#15803d",
   "--default-button-warning-color": "#c99a3b",
   "--default-button-danger-color": "#c0392b",
 
-  "--state-info-color": "#8b1645",
+  "--state-info-color": "#64132f",
   "--state-success-color": "#15803d",
   "--state-warning-color": "#c99a3b",
   "--state-danger-color": "#c0392b",

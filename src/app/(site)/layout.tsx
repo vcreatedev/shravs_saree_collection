@@ -7,9 +7,13 @@ import { SiteSettingsProvider } from "@/components/site-settings";
 import { SmoothScroll } from "@/components/smooth-scroll";
 import { SplashScreen } from "@/components/splash-screen";
 import { getSiteSettings } from "@/lib/catalog";
+import { draftMode } from "next/headers";
+import { VisualEditing } from "next-sanity/visual-editing";
+import { ThemeSwitcher } from "@/components/theme-switcher";
+import { dataset } from "@/sanity/env";
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
-  const settings = await getSiteSettings();
+  const [settings, { isEnabled: preview }] = await Promise.all([getSiteSettings(), draftMode()]);
   return (
     <SiteSettingsProvider settings={settings}>
       <SplashScreen />
@@ -20,6 +24,10 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       <WhatsAppButton />
       <BottomNav />
       <CartDrawer />
+      {/* Compare the current theme with the earlier ones - dev site and local runs only */}
+      {dataset !== "production" && <ThemeSwitcher />}
+      {/* Previewing from the Studio's Presentation tab: the page refreshes as drafts change */}
+      {preview && <VisualEditing />}
     </SiteSettingsProvider>
   );
 }

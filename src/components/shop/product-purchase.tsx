@@ -3,17 +3,20 @@
 import Image from "next/image";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Star, Truck, RotateCcw, ShieldCheck, MessageCircle, Minus, Plus, Heart, CirclePlay } from "lucide-react";
+import { Star, Truck, ShieldCheck, MessageCircle, Minus, Plus, Heart, CirclePlay } from "lucide-react";
 import toast from "react-hot-toast";
 import { useCartStore } from "@/store/cart-store";
 import { useWishlistStore } from "@/store/wishlist-store";
 import { formatPrice } from "@/lib/utils";
 import { buildWhatsAppLink, productInquiryMessage } from "@/lib/whatsapp";
-import { useSiteSettings } from "@/components/site-settings";
+import { useSiteSettings, useText } from "@/components/site-settings";
+import { fillText } from "@/lib/site-text";
+import { APP_URL } from "@/lib/site-url";
 import { DeliveryCheck } from "./delivery-check";
 import type { Product } from "@/types";
 
 export function ProductPurchase({ product }: { product: Product }) {
+  const t = useText();
   const settings = useSiteSettings();
   const { variants, sizes } = product;
 
@@ -53,9 +56,9 @@ export function ProductPurchase({ product }: { product: Product }) {
   function handleToggleWishlist() {
     const added = toggleWishlist(product);
     if (added) {
-      toast.success(`Saved ${product.name} to wishlist`);
+      toast.success(fillText(t("msg.savedToWishlist"), { name: product.name }));
     } else {
-      toast("Removed from wishlist", { icon: "🤍" });
+      toast(t("msg.removedWishlist"), { icon: "🤍" });
     }
   }
 
@@ -88,7 +91,7 @@ export function ProductPurchase({ product }: { product: Product }) {
     setBusy(true);
     addItem(buildLine());
     openCart();
-    toast.success(`Added ${product.name} to bag`);
+    toast.success(fillText(t("msg.addedToBag"), { name: product.name }));
     setTimeout(() => setBusy(false), 600);
   }
 
@@ -100,12 +103,11 @@ export function ProductPurchase({ product }: { product: Product }) {
     router.push("/checkout");
   }
 
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "";
   const whatsappHref = buildWhatsAppLink(
     settings.whatsappNumber,
-    productInquiryMessage(`${product.name}${product.code ? ` (${product.code})` : ""}`, `${siteUrl}/product/${product.slug}`)
+    productInquiryMessage(`${product.name}${product.code ? ` (${product.code})` : ""}`, `${APP_URL}/product/${product.slug}`)
   );
-  const badges = [product.isNew && "New", product.isBestSeller && "Best Seller"].filter(Boolean) as string[];
+  const badges = [product.isNew && t("shop.newBadge"), product.isBestSeller && t("shop.bestSeller")].filter(Boolean) as string[];
 
   return (
     <>
@@ -229,21 +231,27 @@ export function ProductPurchase({ product }: { product: Product }) {
           )}
 
           <div className="flex items-center gap-4">
-            <div className="flex items-center gap-3 rounded-full border hairline px-3 py-2">
-              <button onClick={() => setQuantity((q) => Math.max(1, q - 1))} aria-label="Decrease quantity" className="hover:text-signal">
+            <div className="flex items-center gap-1 rounded-full border hairline px-1 py-0.5">
+              <button
+                onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                aria-label="Decrease quantity"
+                className="flex h-8 w-8 items-center justify-center hover:text-signal"
+              >
                 <Minus className="h-4 w-4" />
               </button>
               <span className="w-5 text-center text-sm">{quantity}</span>
               <button
                 onClick={() => setQuantity((q) => Math.min(availableStock, q + 1))}
                 aria-label="Increase quantity"
-                className="hover:text-signal"
+                className="flex h-8 w-8 items-center justify-center hover:text-signal"
               >
                 <Plus className="h-4 w-4" />
               </button>
             </div>
             <p className="text-xs text-ink-soft">
-              {outOfStock ? "Sold out" : `${availableStock} in stock${size ? ` in size ${size.size}` : ""}`}
+              {outOfStock
+                ? t("shop.soldOut")
+                : `${fillText(t("product.inStock"), { count: availableStock })}${size ? ` ${fillText(t("product.inSize"), { size: size.size })}` : ""}`}
             </p>
           </div>
 
@@ -253,14 +261,14 @@ export function ProductPurchase({ product }: { product: Product }) {
               disabled={outOfStock || busy}
               className="flex-1 w-full rounded-full border-2 border-ink py-3.5 text-sm font-semibold uppercase tracking-wide transition-colors hover:bg-ink hover:text-cream disabled:cursor-not-allowed disabled:opacity-40"
             >
-              {outOfStock ? "Sold out" : "Add to bag"}
+              {outOfStock ? t("shop.soldOut") : t("product.addToBag")}
             </button>
             <button
               onClick={handleBuyNow}
               disabled={outOfStock || busy}
               className="flex-1 w-full rounded-full bg-signal py-3.5 text-sm font-semibold uppercase tracking-wide text-paper transition-colors hover:bg-signal-dark disabled:cursor-not-allowed disabled:opacity-40"
             >
-              Buy it now
+              {t("product.buyNow")}
             </button>
             <button
               type="button"
@@ -315,18 +323,14 @@ export function ProductPurchase({ product }: { product: Product }) {
           </dl>
         )}
 
-        <div className="mt-8 grid grid-cols-3 gap-4 border-t hairline pt-6 text-center text-xs text-ink-soft">
+        <div className="mt-8 grid grid-cols-2 gap-4 border-t hairline pt-6 text-center text-xs text-ink-soft">
           <div className="flex flex-col items-center gap-2">
             <Truck className="h-5 w-5" strokeWidth={1.5} />
-            Fast shipping
-          </div>
-          <div className="flex flex-col items-center gap-2">
-            <RotateCcw className="h-5 w-5" strokeWidth={1.5} />
-            7-day returns
+            {t("product.fastShipping")}
           </div>
           <div className="flex flex-col items-center gap-2">
             <ShieldCheck className="h-5 w-5" strokeWidth={1.5} />
-            Secure checkout
+            {t("product.secure")}
           </div>
         </div>
       </div>

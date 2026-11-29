@@ -1,7 +1,7 @@
 import { formatPrice } from "./utils";
 import type { Order } from "@/types";
 
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "").replace(/\/$/, "");
+import { APP_URL as SITE_URL } from "./site-url";
 
 /** A link that opens a WhatsApp chat with the store, message pre-filled. */
 export function buildWhatsAppLink(number: string, message: string): string {

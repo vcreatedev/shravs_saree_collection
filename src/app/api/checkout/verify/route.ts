@@ -3,6 +3,7 @@ import { z } from "zod";
 import { confirmOrderPayment, getOrderById } from "@/lib/orders";
 import { paymentMethodFor, verifyRazorpaySignature } from "@/lib/razorpay";
 import { afterPayment } from "@/lib/fulfilment";
+import { rateLimit } from "@/lib/rate-limit";
 
 const bodySchema = z.object({
   orderId: z.string(),
@@ -15,6 +16,8 @@ const bodySchema = z.object({
    (/api/razorpay/webhook) reports the same payment on its own, in case the
    browser never gets here; whichever arrives first confirms the order. */
 export async function POST(request: Request) {
+  const limited = rateLimit(request, { name: "checkout-verify", max: 20 });
+  if (limited) return limited;
   let body;
   try {
     body = bodySchema.parse(await request.json());

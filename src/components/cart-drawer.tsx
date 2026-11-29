@@ -8,8 +8,10 @@ import { useCartStore, cartSubtotal } from "@/store/cart-store";
 import { formatPrice } from "@/lib/utils";
 import { useMounted } from "@/lib/use-mounted";
 import { setPageScrollLocked } from "@/lib/scroll-lock";
+import { useText } from "@/components/site-settings";
 
 export function CartDrawer() {
+  const t = useText();
   const isOpen = useCartStore((s) => s.isOpen);
   const close = useCartStore((s) => s.close);
   const items = useCartStore((s) => s.items);
@@ -75,7 +77,7 @@ export function CartDrawer() {
         {/* Header */}
         <div className="flex items-center justify-between border-b border-gold/20 px-6 py-5 bg-[#FAF9F6] flex-shrink-0">
           <div className="flex items-baseline gap-2">
-            <h2 className="font-display text-2xl font-semibold text-wine tracking-tight">Your Bag</h2>
+            <h2 className="font-display text-2xl font-semibold text-signal tracking-tight">{t("bag.title")}</h2>
             <span className="font-serif text-sm font-semibold text-gold tracking-wide">({totalCount})</span>
           </div>
           <button
@@ -83,7 +85,7 @@ export function CartDrawer() {
             onClick={close}
             aria-label="Close cart drawer"
             type="button"
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-wine/15 text-wine transition-all hover:bg-wine/10 hover:rotate-90"
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-signal/15 text-signal transition-all hover:bg-signal/10 hover:rotate-90"
           >
             <X className="h-4 w-4" />
           </button>
@@ -92,26 +94,26 @@ export function CartDrawer() {
         {/* Free Shipping & Authenticity Proposition Strip */}
         <div className="flex items-center justify-center gap-2 border-b border-gold/20 bg-gradient-to-r from-[#F0E8D9] via-[#F9F5EE] to-[#F0E8D9] px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-[#5C4113] flex-shrink-0">
           <Sparkles className="h-3.5 w-3.5 text-gold flex-shrink-0" />
-          <span>Free Express Delivery Across India • Silk Mark Assured</span>
+          <span>{t("bag.strip")}</span>
         </div>
 
         {/* Body / Scrollable Items */}
         <div data-lenis-prevent className="flex-1 overflow-y-auto px-6 py-4">
           {items.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center gap-3 px-4 py-12 text-center">
-              <div className="flex h-14 w-14 items-center justify-center rounded-full bg-wine/5 text-wine/70">
+              <div className="flex h-14 w-14 items-center justify-center rounded-full bg-signal/5 text-signal/70">
                 <ShoppingBag className="h-7 w-7" />
               </div>
-              <h3 className="font-display text-xl font-semibold text-ink">Your bag is empty</h3>
+              <h3 className="font-display text-xl font-semibold text-ink">{t("bag.emptyTitle")}</h3>
               <p className="text-sm text-ink-soft max-w-xs">
-                Explore our curated handloom sarees, heritage weaves, and seasonal arrivals.
+                {t("bag.emptyText")}
               </p>
               <Link
                 href="/shop"
                 onClick={close}
-                className="mt-3 inline-flex items-center gap-2 rounded-full bg-wine px-6 py-3 text-xs font-bold uppercase tracking-wider text-[#fff8ec] hover:bg-burgundy transition-colors shadow-sm"
+                className="mt-3 inline-flex items-center gap-2 rounded-full bg-signal px-6 py-3 text-xs font-bold uppercase tracking-wider text-[#fff8ec] hover:bg-signal-dark transition-colors shadow-sm"
               >
-                <span>Browse Sarees</span>
+                <span>{t("bag.browse")}</span>
                 <ArrowRight className="h-4 w-4" />
               </Link>
             </div>
@@ -139,7 +141,7 @@ export function CartDrawer() {
                         <Link
                           href={`/product/${item.slug}`}
                           onClick={close}
-                          className="font-serif text-sm font-semibold text-ink line-clamp-2 hover:text-wine transition-colors"
+                          className="font-serif text-sm font-semibold text-ink line-clamp-2 hover:text-signal transition-colors"
                         >
                           {item.name}
                         </Link>
@@ -166,7 +168,7 @@ export function CartDrawer() {
                       <div className="inline-flex items-center rounded-full border border-gold/40 bg-white px-2 py-0.5 shadow-sm">
                         <button
                           onClick={() => updateQuantity(item.productId, item.quantity - 1, item.color, item.size)}
-                          className="p-1 text-ink-soft hover:text-wine transition-colors"
+                          className="p-1 text-ink-soft hover:text-signal transition-colors"
                           aria-label="Decrease quantity"
                           type="button"
                         >
@@ -175,7 +177,7 @@ export function CartDrawer() {
                         <span className="w-6 text-center text-xs font-semibold text-ink">{item.quantity}</span>
                         <button
                           onClick={() => updateQuantity(item.productId, item.quantity + 1, item.color, item.size)}
-                          className="p-1 text-ink-soft hover:text-wine transition-colors"
+                          className="p-1 text-ink-soft hover:text-signal transition-colors"
                           aria-label="Increase quantity"
                           type="button"
                           disabled={item.quantity >= 10}
@@ -185,7 +187,7 @@ export function CartDrawer() {
                       </div>
 
                       {/* Line Price */}
-                      <p className="font-serif text-sm font-bold text-wine">
+                      <p className="font-serif text-sm font-bold text-signal">
                         {formatPrice(item.price * item.quantity)}
                       </p>
                     </div>
@@ -200,19 +202,19 @@ export function CartDrawer() {
         {items.length > 0 && (
           <div className="border-t border-gold/20 bg-[#FAF9F6] px-6 py-5 flex-shrink-0 shadow-[0_-10px_20px_rgba(0,0,0,0.03)]">
             <div className="mb-1 flex items-center justify-between text-sm">
-              <span className="font-serif text-ink-soft">Subtotal</span>
-              <span className="font-serif text-lg font-bold text-wine">{formatPrice(subtotal)}</span>
+              <span className="font-serif text-ink-soft">{t("bag.subtotal")}</span>
+              <span className="font-serif text-lg font-bold text-signal">{formatPrice(subtotal)}</span>
             </div>
             <p className="text-[11.5px] text-ink-soft/75">
-              Free Express Shipping Across India • Taxes Included
+              {t("bag.shippingNote")}
             </p>
 
             <Link
               href="/checkout"
               onClick={close}
-              className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-wine py-3.5 text-center text-xs font-bold uppercase tracking-widest text-[#fff8ec] hover:bg-burgundy transition-all shadow-md active:scale-[0.99]"
+              className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-signal py-3.5 text-center text-xs font-bold uppercase tracking-widest text-[#fff8ec] hover:bg-signal-dark transition-all shadow-md active:scale-[0.99]"
             >
-              <span>Proceed to Checkout</span>
+              <span>{t("bag.checkout")}</span>
               <ArrowRight className="h-4 w-4" />
             </Link>
 
@@ -220,9 +222,9 @@ export function CartDrawer() {
               <Link
                 href="/shop"
                 onClick={close}
-                className="text-xs font-medium text-ink-soft hover:text-wine transition-colors"
+                className="text-xs font-medium text-ink-soft hover:text-signal transition-colors"
               >
-                Continue Shopping
+                {t("bag.continue")}
               </Link>
             </div>
           </div>

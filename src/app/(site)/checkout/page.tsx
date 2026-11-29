@@ -9,7 +9,8 @@ import toast from "react-hot-toast";
 import { useCartStore, cartSubtotal } from "@/store/cart-store";
 import { formatPrice } from "@/lib/utils";
 import { useMounted } from "@/lib/use-mounted";
-import { useSiteSettings } from "@/components/site-settings";
+import { useSiteSettings, useText } from "@/components/site-settings";
+import { fillText } from "@/lib/site-text";
 import type { CheckoutAddress } from "@/types";
 
 type Delivery =
@@ -27,6 +28,7 @@ const emptyAddress: CheckoutAddress = {
 };
 
 export default function CheckoutPage() {
+  const t = useText();
   const items = useCartStore((s) => s.items);
   const clear = useCartStore((s) => s.clear);
   const router = useRouter();
@@ -68,7 +70,7 @@ export default function CheckoutPage() {
     e.preventDefault();
     if (items.length === 0 || submitting) return;
     if (delivery.status === "unserviceable") {
-      toast.error(`Sorry, we can't deliver to pincode ${address.pincode} yet.`);
+      toast.error(fillText(t("msg.noDelivery"), { pincode: address.pincode }));
       return;
     }
     setSubmitting(true);
@@ -82,13 +84,13 @@ export default function CheckoutPage() {
       const data = await res.json();
 
       if (!res.ok) {
-        toast.error(data.error || "Something went wrong.");
+        toast.error(data.error || t("msg.genericError"));
         setSubmitting(false);
         return;
       }
 
       if (!window.Razorpay) {
-        toast.error("Payment gateway is still loading. Please try again in a moment.");
+        toast.error(t("msg.gatewayLoading"));
         setSubmitting(false);
         return;
       }
@@ -105,7 +107,7 @@ export default function CheckoutPage() {
           email: data.email,
           contact: data.phone,
         },
-        theme: { color: "#8b1645" },
+        theme: { color: "#64132f" },
         handler: async (response) => {
           const verifyRes = await fetch("/api/checkout/verify", {
             method: "POST",
@@ -137,23 +139,23 @@ export default function CheckoutPage() {
               localStorage.setItem("shravs_recent_order_ref", String(orderId));
             } catch {}
 
-            toast.success("✓ Payment verified! Your invoice is downloading.");
+            toast.success(t("checkout.paid"));
             router.push(`/orders/${verifyData.orderId}?new=1`);
           } else {
-            toast.error(verifyData.error || "Payment verification failed.");
+            toast.error(verifyData.error || t("msg.verifyFailed"));
             setSubmitting(false);
           }
         },
         modal: {
           ondismiss: () => {
-            toast("Payment cancelled.", { icon: "⚠️" });
+            toast(t("checkout.cancelled"), { icon: "⚠️" });
             setSubmitting(false);
           },
         },
       });
       rzp.open();
     } catch {
-      toast.error("Network error. Please try again.");
+      toast.error(t("msg.networkError"));
       setSubmitting(false);
     }
   }
@@ -162,33 +164,33 @@ export default function CheckoutPage() {
 
   if (items.length === 0) {
     return (
-      <div className="mx-auto max-w-lg px-5 py-24 text-center">
-        <h1 className="font-display text-2xl font-bold">Your bag is empty</h1>
+      <div className="mx-auto max-w-lg px-4 py-16 text-center">
+        <h1 className="font-display text-2xl font-bold">{t("checkout.emptyTitle")}</h1>
         <Link
           href="/shop"
           className="mt-6 inline-block rounded-full bg-ink px-6 py-3 text-sm font-medium text-cream hover:bg-signal"
         >
-          Continue shopping
+          {t("checkout.continue")}
         </Link>
       </div>
     );
   }
 
   return (
-    <div className="mx-auto max-w-6xl px-5 py-10 sm:px-8">
+    <div className="mx-auto max-w-6xl px-4 py-10 lg:py-12">
       <Script src="https://checkout.razorpay.com/v1/checkout.js" strategy="afterInteractive" />
-      <h1 className="font-display text-3xl font-bold">Checkout</h1>
+      <h1 className="font-display text-3xl font-bold">{t("checkout.title")}</h1>
 
       <div className="mt-8 grid gap-12 lg:grid-cols-[1fr_380px]">
         <form onSubmit={handleSubmit} className="space-y-6">
           <div>
             <h2 className="text-xs font-semibold uppercase tracking-wide text-ink-soft">
-              Shipping details
+              {t("checkout.shipping")}
             </h2>
             <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
               <input
                 required
-                placeholder="Full name"
+                placeholder={t("checkout.name")}
                 value={address.customerName}
                 onChange={(e) => updateField("customerName", e.target.value)}
                 className="col-span-2 w-full rounded-lg border hairline bg-paper px-4 py-3 text-sm focus:border-signal focus:outline-none"
@@ -196,7 +198,7 @@ export default function CheckoutPage() {
               <input
                 required
                 type="email"
-                placeholder="Email"
+                placeholder={t("checkout.email")}
                 value={address.email}
                 onChange={(e) => updateField("email", e.target.value)}
                 className="w-full rounded-lg border hairline bg-paper px-4 py-3 text-sm focus:border-signal focus:outline-none"
@@ -204,28 +206,28 @@ export default function CheckoutPage() {
               <input
                 required
                 type="tel"
-                placeholder="Phone number"
+                placeholder={t("checkout.phone")}
                 value={address.phone}
                 onChange={(e) => updateField("phone", e.target.value)}
                 className="w-full rounded-lg border hairline bg-paper px-4 py-3 text-sm focus:border-signal focus:outline-none"
               />
               <input
                 required
-                placeholder="Address"
+                placeholder={t("checkout.address")}
                 value={address.address}
                 onChange={(e) => updateField("address", e.target.value)}
                 className="col-span-2 w-full rounded-lg border hairline bg-paper px-4 py-3 text-sm focus:border-signal focus:outline-none"
               />
               <input
                 required
-                placeholder="City"
+                placeholder={t("checkout.city")}
                 value={address.city}
                 onChange={(e) => updateField("city", e.target.value)}
                 className="w-full rounded-lg border hairline bg-paper px-4 py-3 text-sm focus:border-signal focus:outline-none"
               />
               <input
                 required
-                placeholder="State"
+                placeholder={t("checkout.state")}
                 value={address.state}
                 onChange={(e) => updateField("state", e.target.value)}
                 className="w-full rounded-lg border hairline bg-paper px-4 py-3 text-sm focus:border-signal focus:outline-none"
@@ -236,7 +238,7 @@ export default function CheckoutPage() {
                   inputMode="numeric"
                   pattern="\d{6}"
                   title="A 6-digit pincode"
-                  placeholder="Pincode"
+                  placeholder={t("checkout.pincode")}
                   value={address.pincode}
                   onChange={(e) => updatePincode(e.target.value)}
                   className="w-full rounded-lg border hairline bg-paper px-4 py-3 text-sm focus:border-signal focus:outline-none"
@@ -246,10 +248,10 @@ export default function CheckoutPage() {
                     aria-live="polite"
                     className={`mt-1.5 text-xs ${delivery.status === "unserviceable" ? "text-signal" : "text-forest"}`}
                   >
-                    {delivery.status === "checking" && "Checking delivery…"}
-                    {delivery.status === "unserviceable" && "Sorry, we can't deliver to this pincode yet."}
+                    {delivery.status === "checking" && t("checkout.checking")}
+                    {delivery.status === "unserviceable" && t("checkout.noDelivery")}
                     {delivery.status === "serviceable" &&
-                      (delivery.days ? `Delivers in about ${delivery.days + 1} days.` : "We deliver here.")}
+                      (delivery.days ? fillText(t("checkout.deliversIn"), { days: delivery.days + 1 }) : t("checkout.deliversHere"))}
                   </p>
                 )}
               </div>
@@ -258,12 +260,12 @@ export default function CheckoutPage() {
 
           <div>
             <h2 className="text-xs font-semibold uppercase tracking-wide text-ink-soft">
-              Payment method
+              {t("checkout.payment")}
             </h2>
             <div className="mt-4 flex items-center gap-3 rounded-lg border-2 border-ink p-4">
               <div>
-                <p className="text-sm font-medium">Pay online (Razorpay)</p>
-                <p className="text-xs text-ink-soft">Cards, UPI, netbanking & wallets</p>
+                <p className="text-sm font-medium">{t("checkout.payOnline")}</p>
+                <p className="text-xs text-ink-soft">{t("checkout.payOnlineNote")}</p>
               </div>
             </div>
           </div>
@@ -273,12 +275,12 @@ export default function CheckoutPage() {
             disabled={submitting}
             className="w-full rounded-full bg-signal py-4 text-sm font-semibold uppercase tracking-wide text-paper transition-colors hover:bg-signal-dark disabled:opacity-60"
           >
-            {submitting ? "Processing…" : `Pay ${formatPrice(total)}`}
+            {submitting ? t("checkout.processing") : fillText(t("checkout.pay"), { amount: formatPrice(total) })}
           </button>
         </form>
 
         <div className="h-max rounded-2xl border hairline bg-paper p-6">
-          <h2 className="text-lg font-semibold">Order summary</h2>
+          <h2 className="text-lg font-semibold">{t("checkout.summary")}</h2>
           <ul className="mt-4 space-y-4">
             {items.map((item) => (
               <li key={`${item.productId}-${item.color}-${item.size}`} className="flex min-w-0 gap-3">
@@ -299,15 +301,15 @@ export default function CheckoutPage() {
           </ul>
           <div className="mt-6 space-y-2 border-t hairline pt-4 text-sm">
             <div className="flex justify-between text-ink-soft">
-              <span>Subtotal</span>
+              <span>{t("checkout.subtotal")}</span>
               <span>{formatPrice(subtotal)}</span>
             </div>
             <div className="flex justify-between text-ink-soft">
-              <span>Shipping</span>
-              <span>{shipping === 0 ? "Free" : formatPrice(shipping)}</span>
+              <span>{t("checkout.shippingFee")}</span>
+              <span>{shipping === 0 ? t("checkout.free") : formatPrice(shipping)}</span>
             </div>
             <div className="flex justify-between border-t hairline pt-2 text-lg font-semibold">
-              <span>Total</span>
+              <span>{t("checkout.total")}</span>
               <span>{formatPrice(total)}</span>
             </div>
           </div>

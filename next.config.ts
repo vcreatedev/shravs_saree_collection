@@ -16,6 +16,28 @@ const nextConfig: NextConfig = {
     deviceSizes: [640, 828, 1200, 1920],
     imageSizes: [64, 96, 128],
   },
+  // Basic hardening, as on Mayuri: only this site may frame its pages (the
+  // Studio's Presentation preview at /admin is same-origin), no MIME sniffing,
+  // and no full URLs leaked to other sites.
+  async headers() {
+    // Preview (dev) deployments and local runs: search engines stay out (robots.ts says the same).
+    const noindex =
+      process.env.VERCEL_ENV === "production"
+        ? []
+        : [{ source: "/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] }];
+    return [
+      ...noindex,
+      {
+        source: "/:path*",
+        headers: [
+          { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        ],
+      },
+    ];
+  },
   async redirects() {
     return [
       {

@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { ShoppingBag, Star, Heart } from "lucide-react";
 import { formatPrice } from "@/lib/utils";
+import { useText } from "@/components/site-settings";
+import { fillText } from "@/lib/site-text";
 import type { Product } from "@/types";
 import { useCartStore } from "@/store/cart-store";
 import { useWishlistStore } from "@/store/wishlist-store";
@@ -31,6 +33,7 @@ const BADGE_CLASS = "absolute left-3 top-3 z-10 inline-flex items-center rounded
  * photo) without leaving the page, ignoring repeat taps for a moment. The
  * button sits inside the card's link, so the click stops there. */
 export function useQuickAdd(product: Product, image: string) {
+  const t = useText();
   const addItem = useCartStore((s) => s.addItem);
   const openCart = useCartStore((s) => s.open);
   const [busy, setBusy] = useState(false);
@@ -50,7 +53,7 @@ export function useQuickAdd(product: Product, image: string) {
       stock: product.stock,
     });
     openCart();
-    toast.success(`Added ${product.name} to bag`);
+    toast.success(fillText(t("msg.addedToBag"), { name: product.name }));
     setTimeout(() => setBusy(false), 600);
   }
 
@@ -68,6 +71,7 @@ export function ProductCard({
   badge?: CardBadge;
   from?: ProductCollection | null;
 }) {
+  const t = useText();
   const images = product.images;
   const hoverImage = product.hoverImage ?? images[1];
   const { busy, quickAdd } = useQuickAdd(product, images[0] ?? "");
@@ -83,9 +87,9 @@ export function ProductCard({
     e.stopPropagation();
     const added = toggleWishlist(product);
     if (added) {
-      toast.success(`Saved to wishlist`);
+      toast.success(t("msg.saved"));
     } else {
-      toast("Removed from wishlist", { icon: "🤍" });
+      toast(t("msg.removedWishlist"), { icon: "🤍" });
     }
   }
 
@@ -116,9 +120,9 @@ export function ProductCard({
           )}
 
           {product.stock === 0 ? (
-            <span className={`${BADGE_CLASS} bg-ink/80 text-cream`}>Sold out</span>
+            <span className={`${BADGE_CLASS} bg-ink/80 text-cream`}>{t("shop.soldOut")}</span>
           ) : badge?.type === "new" ? (
-            <span className={`${BADGE_CLASS} bg-signal text-band-fg`}>NEW</span>
+            <span className={`${BADGE_CLASS} bg-signal text-band-fg`}>{t("shop.newBadge")}</span>
           ) : badge?.type === "rank" ? (
             <span className={`${BADGE_CLASS} bg-gold text-band`}>
               <Star className="mr-1 h-3 w-3 fill-current" />#{badge.rank}

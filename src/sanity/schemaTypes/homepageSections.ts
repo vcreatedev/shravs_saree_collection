@@ -27,7 +27,7 @@ export const instagramSectionType = defineType({
       type: "array",
       of: [{ type: "url" }],
       description:
-        "Paste Instagram reel links, e.g. https://www.instagram.com/reel/DezFAv9TNwY/ — only the link is stored, the video is streamed from Instagram.",
+        "Paste Instagram reel links (e.g. https://www.instagram.com/reel/DezFAv9TNwY/) or YouTube links (Shorts or videos) — only the link is stored, the video is streamed from Instagram or YouTube.",
       validation: (rule) =>
         rule.custom((urls) => {
           for (const url of Array.isArray(urls) ? urls : []) {
@@ -39,6 +39,20 @@ export const instagramSectionType = defineType({
           }
           return true;
         }),
+    }),
+    defineField({
+      name: "playback",
+      title: "Playback",
+      type: "string",
+      description: "What happens when a shopper starts a video while another is playing.",
+      options: {
+        list: [
+          { title: "Only one at a time (starting a video stops the others)", value: "one" },
+          { title: "Several can play together", value: "many" },
+        ],
+        layout: "radio",
+      },
+      initialValue: "one",
     }),
     defineField({
       name: "photos",

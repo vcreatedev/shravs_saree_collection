@@ -127,7 +127,7 @@ export function OverviewTool() {
                     style={{
                       width: "100%",
                       height: `${Math.max(2, (day.total / stats.peak) * 110)}px`,
-                      background: "#8b1645",
+                      background: "#64132f",
                       borderRadius: 3,
                       opacity: day.total ? 1 : 0.25,
                     }}

@@ -10,7 +10,16 @@ type CategoryTile = Pick<Category, "id" | "name" | "slug" | "image">;
  * photos with the category name beneath, drifting endlessly like the product
  * rows. Shared by the real homepage and the admin preview so both always
  * render it identically. */
-export function CategoryTiles({ categories }: { categories: CategoryTile[] }) {
+export function CategoryTiles({
+  categories,
+  title = "Shop by Category",
+  subtitle = "Explore our handpicked sarees and ethnic wear, for every occasion.",
+}: {
+  categories: CategoryTile[];
+  /** Homepage Layout headings; the site default otherwise */
+  title?: string;
+  subtitle?: string;
+}) {
   if (categories.length === 0) return null;
 
   return (
@@ -18,8 +27,8 @@ export function CategoryTiles({ categories }: { categories: CategoryTile[] }) {
       <div className={SECTION_INNER_CLASS}>
         <SectionHeading
           serif
-          title="Shop by Category"
-          subtitle="Explore our handpicked sarees and ethnic wear, for every occasion."
+          title={title}
+          subtitle={subtitle}
         />
         <Rail label="Categories" gapClassName="gap-6 pr-6 md:gap-8 md:pr-8">
           {categories.map((cat) => (

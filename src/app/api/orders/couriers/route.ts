@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server";
 import { getAvailableCouriers } from "@/lib/shiprocket";
+import { rateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
+  const limited = rateLimit(req, { name: "orders-couriers", max: 30 });
+  if (limited) return limited;
   const { searchParams } = new URL(req.url);
   const pincode = searchParams.get("pincode") || "";
   const pieces = Number(searchParams.get("pieces")) || 1;
