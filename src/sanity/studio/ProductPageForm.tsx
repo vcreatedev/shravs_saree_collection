@@ -1,11 +1,12 @@
-import { Fragment, useMemo, useRef, type ReactNode } from "react";
-import { ObjectInputMember, type FieldMember, type ObjectInputProps, type ObjectMember } from "sanity";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ObjectInputMember, useClient, type FieldMember, type ObjectInputProps, type ObjectMember } from "sanity";
 import { Card, Flex, Stack, Text } from "@sanity/ui";
 
 /* The product form laid out like the product page a shopper sees, as on Mayuri: the photos on the left;
    on the right, top to bottom as on the page, the collection, name, code, labels, rating, price,
-   description, colour options, sizes, stock and video; below, the Details list, then what the page
-   doesn't show (courier parcel, Google snippet). Each box says where it shows. An empty box shows a
+   description, colour options, sizes, stock and video; below, the Details list, then the courier parcel
+   (not on the page). Sizes show only for a collection that has sizes (ready-to-wear), Blouse piece only
+   for one that doesn't (sarees). Each box says where it shows. An empty box shows a
    skeleton of what it becomes on the page (a click on it goes to its field); boxes are numbered in the
    order to fill them, and the top counts the essentials done. The fields themselves are the usual ones
    (the collection's autofill, the photo uploader, the checks, Publish). Sanity UI cards, so it reads the
@@ -42,10 +43,9 @@ const lines = (...widths: string[]) => (
 const LEFT: Slot[] = [
   {
     id: "photos",
-    fields: ["images", "hoverImage"],
-    hint: "The photos, on the left of the page. The first is the main photo, also on the product card; the hover photo shows when a shopper points at the card.",
+    fields: ["images"],
+    hint: 'The photos, on the left of the page. The ★ Main photo comes first, also on the product card ("Make main" on any other photo); the next one shows when a shopper points at the card.',
     essential: true,
-    filledBy: ["images"],
     skeleton: (
       <div className="sp-sk-photos">
         <span className="sp-sk sp-sk-hero">
@@ -62,23 +62,22 @@ const RIGHT: Slot[] = [
   {
     id: "category",
     fields: ["category"],
-    hint: 'The small line above the name, e.g. "SILK SAREES". Picking it fills the empty fabric and details boxes with that collection\'s defaults.',
+    hint: 'The small line above the name, e.g. "SILK SAREES". Picking it fills the empty details, and the sizes for ready-to-wear.',
     essential: true,
     skeleton: bar(120, 12),
   },
   { id: "name", fields: ["title"], hint: "The big title.", essential: true, skeleton: bar("72%", 30) },
   {
     id: "code",
-    fields: ["productCode", "slug"],
-    hint: 'Under the title: "Code: SRV-001", also on invoices, shipping labels and WhatsApp questions. The web address is made from the title (Generate).',
+    fields: ["productCode"],
+    hint: 'Under the title: "Code: SRV-001", also on invoices, shipping labels and WhatsApp questions. Filled in with the next free code. The web address is made from the title when you publish.',
     essential: true,
-    filledBy: ["productCode"],
     skeleton: bar(110, 10),
   },
   {
     id: "labels",
-    fields: ["isNewArrival", "isBestSeller", "isFeatured"],
-    hint: "The NEW and BEST SELLER labels on the photo and above the price. Featured comes first when shoppers sort by Featured.",
+    fields: ["isNewArrival", "isBestSeller"],
+    hint: "The NEW and BEST SELLER labels on the photo and above the price.",
   },
   { id: "rating", fields: ["rating", "reviews"], hint: "The stars and review count under the code.", skeleton: row(bar(84, 14), bar(40, 12)) },
   {
@@ -100,7 +99,7 @@ const RIGHT: Slot[] = [
   {
     id: "sizes",
     fields: ["sizes"],
-    hint: "Blouses, frocks and dresses: the size buttons, each with its own stock. Leave empty for sarees.",
+    hint: "The size buttons, each with its own stock. Filled in from the collection: set each size's stock, remove the ones you don't have.",
     skeleton: row(...["S", "M", "L", "XL"].map((s) => <span key={s} className="sp-sk" style={{ width: 40, height: 30 }} />)),
   },
   {
@@ -116,19 +115,14 @@ const RIGHT: Slot[] = [
 const BELOW: Slot[] = [
   {
     id: "details",
-    fields: ["fabric", "craft", "color", "blousePiece", "length", "washCare", "occasion"],
+    fields: ["fabric", "craft", "color", "blousePiece", "washCare", "occasion"],
     hint: 'The "Details" list under Add to bag. Empty ones are left out. Filled from the collection\'s defaults when you pick it.',
     skeleton: lines("70%", "62%", "66%", "54%"),
   },
   {
     id: "shipping",
     fields: ["weightKg", "packageCm"],
-    hint: "Not shown on the page: what the courier charges by, for one packed piece.",
-  },
-  {
-    id: "seo",
-    fields: ["metaTitle", "metaDescription"],
-    hint: "Not shown on the page: the title and snippet in Google results and shared links. Left empty, they use the name and description.",
+    hint: "Not shown on the page: what the courier charges by, for one packed piece. Already filled in; change it for a heavy or bulky piece.",
   },
 ];
 
@@ -145,6 +139,23 @@ const isEmpty = (v: unknown) =>
 export function ProductPageForm(props: ObjectInputProps) {
   const value = (props.value ?? {}) as Record<string, unknown>;
   const slotRefs = useRef<Record<string, HTMLDivElement | null>>({});
+
+  // The picked collection's sizes: with sizes it is ready-to-wear (Sizes box, no Blouse piece)
+  const client = useClient({ apiVersion: "2026-02-01" });
+  const catRef = (value.category as { _ref?: string } | undefined)?._ref;
+  const [cat, setCat] = useState<{ ref: string; sizes: string[] } | null>(null);
+  useEffect(() => {
+    if (!catRef) return;
+    let live = true;
+    client
+      .fetch<string[] | null>('*[_id in [$id, "drafts." + $id]][0].sizes', { id: catRef })
+      .then((sizes) => live && setCat({ ref: catRef, sizes: sizes ?? [] }), () => {});
+    return () => {
+      live = false;
+    };
+  }, [client, catRef]);
+  const readyToWear = cat !== null && cat.ref === catRef && cat.sizes.length > 0;
+  const hide = new Set([...(readyToWear || !isEmpty(value.sizes) ? [] : ["sizes"]), ...(readyToWear ? ["blousePiece"] : [])]);
 
   // Each field once, wherever its fieldset puts it; any field no box names still shows, at the end.
   const { byName, rest } = useMemo(() => {
@@ -179,7 +190,8 @@ export function ProductPageForm(props: ObjectInputProps) {
 
   const filled = (s: Slot) => (s.filledBy ?? s.fields).some((f) => !isEmpty(value[f]));
   const essentialsDone = ESSENTIALS.filter(filled).length;
-  const number = (id: string) => ALL.findIndex((s) => s.id === id) + 1;
+  const shown = ALL.filter((s) => s.fields.some((f) => !hide.has(f) && byName.has(f)));
+  const number = (id: string) => shown.findIndex((s) => s.id === id) + 1;
 
   const goTo = (id: string) => {
     const box = slotRefs.current[id];
@@ -190,7 +202,10 @@ export function ProductPageForm(props: ObjectInputProps) {
   };
 
   const slot = (s: Slot) => {
-    const members = s.fields.map((f) => byName.get(f)).filter((m): m is FieldMember => Boolean(m));
+    const members = s.fields
+      .filter((f) => !hide.has(f))
+      .map((f) => byName.get(f))
+      .filter((m): m is FieldMember => Boolean(m));
     if (!members.length) return null;
     const isFilled = filled(s);
     return (

@@ -3,8 +3,9 @@ import { getPublishedId, useClient, useDocumentOperation, useFormValue, type Ref
 import { productDefaultsFor } from "@/lib/product-defaults";
 
 /* The product's Collection field: choosing a collection fills the product's empty details (fabric,
-   blouse piece, length, care, occasion, description) with that collection's default text.
-   Anything already filled in is left exactly as it is. */
+   blouse piece, care, occasion, description) with that collection's default text, and a product with
+   no sizes yet gets the collection's sizes (stock 0 each, to be set). Anything already filled in is
+   left exactly as it is. */
 export function CategoryDefaultsInput(props: ReferenceInputProps) {
   const client = useClient({ apiVersion: "2026-02-01" });
   const id = getPublishedId(String(useFormValue(["_id"]) || ""));
@@ -16,12 +17,16 @@ export function CategoryDefaultsInput(props: ReferenceInputProps) {
     if (!ref || ref === previous.current) return;
     previous.current = ref;
     client
-      .fetch<{ slug?: string; defaults?: Record<string, string> } | null>('*[_id == $id][0]{"slug": slug.current, defaults}', {
-        id: ref,
-      })
+      .fetch<{ slug?: string; defaults?: Record<string, string>; sizes?: string[] } | null>(
+        '*[_id in [$id, "drafts." + $id]][0]{"slug": slug.current, defaults, sizes}',
+        { id: ref }
+      )
       .then((category) => {
-        const defaults = productDefaultsFor(category);
-        if (Object.keys(defaults).length) patch.execute([{ setIfMissing: defaults }]);
+        const fill: Record<string, unknown> = { ...productDefaultsFor(category) };
+        if (category?.sizes?.length) {
+          fill.sizes = category.sizes.map((size) => ({ _type: "sizeOption", _key: crypto.randomUUID().slice(0, 12), size, stockQuantity: 0 }));
+        }
+        if (Object.keys(fill).length) patch.execute([{ setIfMissing: fill }]);
       })
       .catch(() => {});
   }, [client, patch, ref]);

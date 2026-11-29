@@ -100,7 +100,6 @@ const PRODUCT_PROJECTION = `{
   price,
   "compareAtPrice": originalPrice,
   "images": images[].asset->url,
-  "hoverImage": hoverImage.asset->url,
   "videoUrl": coalesce(videoUrl, null),
   color,
   "optionName": coalesce(optionName, "Color"),
@@ -112,9 +111,7 @@ const PRODUCT_PROJECTION = `{
   "reviewCount": coalesce(reviews, 0),
   "isNew": coalesce(isNewArrival, false),
   "isBestSeller": coalesce(isBestSeller, false),
-  "isFeatured": coalesce(isFeatured, false),
-  fabric, craft, blousePiece, length, washCare, occasion,
-  metaTitle, metaDescription,
+  fabric, craft, blousePiece, washCare, occasion,
   "category": category->{ "id": _id, "name": title, "slug": slug.current, "image": image.asset->url },
   "createdAt": _createdAt
 }`;
@@ -129,7 +126,6 @@ type RawProduct = Omit<Product, "stock" | "details" | "variants" | "sizes" | "im
   fabric?: string | null;
   craft?: string | null;
   blousePiece?: string | null;
-  length?: string | null;
   washCare?: string | null;
   occasion?: string | null;
 };
@@ -139,7 +135,6 @@ const DETAIL_LABELS = [
   ["craft", "Work"],
   ["color", "Colour"],
   ["blousePiece", "Blouse piece"],
-  ["length", "Length"],
   ["occasion", "Occasion"],
   ["washCare", "Care"],
 ] as const;
@@ -169,11 +164,11 @@ async function fetchProducts(query: string, params: Record<string, unknown> = {}
   return raw.map(toProduct);
 }
 
-/** How each collections sort orders the catalog. "featured" puts the products
- * marked Featured first, and "rating" (Best Sellers) the ones marked Best
+/** How each collections sort orders the catalog. "featured" puts Best Sellers
+ * and then New Arrivals first, and "rating" (Best Sellers) the ones marked Best
  * Seller, each then newest or best rated first. */
 const ORDER: Record<ProductSort, string> = {
-  featured: "isFeatured desc, _createdAt desc",
+  featured: "isBestSeller desc, isNewArrival desc, _createdAt desc",
   "price-asc": "price asc",
   "price-desc": "price desc",
   newest: "_createdAt desc",

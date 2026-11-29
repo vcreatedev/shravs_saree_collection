@@ -73,7 +73,7 @@ export function ProductCard({
 }) {
   const t = useText();
   const images = product.images;
-  const hoverImage = product.hoverImage ?? images[1];
+  const hoverImage = images[1];
   const { busy, quickAdd } = useQuickAdd(product, images[0] ?? "");
   const compareAt =
     product.compareAtPrice && product.compareAtPrice > product.price ? product.compareAtPrice : null;

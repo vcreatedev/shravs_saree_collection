@@ -16,6 +16,7 @@ import { uploadsTool, uploadsAssetSource } from "@/sanity/studio/uploads";
 import { ShopNavbar } from "@/sanity/studio/navbar";
 import { ProductPreviewView } from "@/sanity/studio/ProductPreviewView";
 import { StoreLogo } from "@/sanity/studio/store-logo";
+import { SLUG_FROM_TITLE, withSlugFromTitle } from "@/sanity/studio/publish-action";
 import { studioTheme } from "@/sanity/studio/theme";
 import { dataset as SITE_DATASET, projectId } from "@/sanity/env";
 
@@ -86,7 +87,9 @@ const workspace = (options: { name: string; title: string; subtitle: string; dat
       actions: (prev, { schemaType }) =>
         SINGLETON_TYPES.includes(schemaType)
           ? prev.filter(({ action }) => action && ["publish", "discardChanges", "restore"].includes(action))
-          : prev,
+          : SLUG_FROM_TITLE.includes(schemaType)
+            ? prev.map((a) => (a.action === "publish" ? withSlugFromTitle(a) : a))
+            : prev,
     },
   });
 

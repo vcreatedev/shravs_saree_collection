@@ -1,13 +1,20 @@
 import { defineArrayMember, defineField, defineType, getPublishedId } from "sanity";
-import { codeKey } from "../../lib/product-code";
+import { codeKey, nextProductCode } from "../../lib/product-code";
+import { CHOICES } from "../../lib/product-defaults";
 import { PhotosInput } from "../studio/uploads";
 import { CategoryDefaultsInput } from "../studio/CategoryDefaultsInput";
 import { ColourInput } from "../studio/ColourInput";
 import { ProductPageForm } from "../studio/ProductPageForm";
+import { choiceInput } from "../studio/ChoiceInput";
 
-/* Shravs Saree Collection - product schema, following VSN Vastraa's, with
-   sizes (blouses, frocks and dresses come in sizes) and parcel details for
-   the courier partners. */
+/* Shravs Saree Collection - product schema: only what the product page shows, plus the courier's
+   parcel details. A new product starts with the next free code; picking the collection fills in its
+   details and sizes; the web address is made from the title on Publish (studio/publish-action). */
+
+/** A dropdown for a detail, offering the usual choices and whatever other products already have */
+const pick = (what: string, field: keyof typeof CHOICES, used: string = field) =>
+  choiceInput({ what, list: CHOICES[field], used });
+
 export const productType = defineType({
   name: "product",
   title: "Saree / Product",
@@ -15,30 +22,25 @@ export const productType = defineType({
   // One page laid out like the product page, with a skeleton for each empty box (studio/ProductPageForm),
   // as on Mayuri - in place of tabs, which would hide most fields from it.
   components: { input: ProductPageForm },
+  initialValue: async (_params, { getClient }) => ({
+    productCode: nextProductCode(await getClient({ apiVersion: "2026-02-01" }).fetch<string[]>(`*[_type == "product"].productCode`)),
+  }),
   fields: [
     /* ── 1. Overview ── */
     defineField({
       name: "title",
       title: "Product Title",
       type: "string",
-     
+      placeholder: "e.g. Wine Chevron Silk Saree",
       validation: (rule) => rule.required().error("Product title is required"),
     }),
-    defineField({
-      name: "slug",
-      title: "Storefront Slug",
-      type: "slug",
-     
-      description: 'Unique URL handle (click "Generate" after typing the title)',
-      options: { source: "title", maxLength: 96 },
-      validation: (rule) => rule.required().error("Slug is required for the product page URL"),
-    }),
+    // The web address: made from the title on Publish, and kept after that so links keep working.
+    defineField({ name: "slug", title: "Storefront Slug", type: "slug", hidden: true, options: { source: "title", maxLength: 96 } }),
     defineField({
       name: "productCode",
       title: "Product Code (SKU)",
       type: "string",
-     
-      description: "Unique code shown on invoices, shipping labels and WhatsApp questions (e.g. SRV-001)",
+      description: "Filled in with the next free code. Shown on invoices, shipping labels and WhatsApp questions.",
       validation: (rule) => [
         rule.required().error("Product code is required"),
         /* refuses a code another product (draft or published) already has,
@@ -61,26 +63,18 @@ export const productType = defineType({
       name: "category",
       title: "Collection / Category",
       type: "reference",
-     
-      description: "Choosing a collection fills the empty details with that collection's default text (set under each collection's New Product Defaults).",
+      description: "Picking it fills in the empty details, and the sizes for collections that have them.",
       to: [{ type: "category" }],
       components: { input: CategoryDefaultsInput },
       validation: (rule) => rule.required().error("Please select a category"),
     }),
-    defineField({
-      name: "description",
-      title: "Description",
-      type: "text",
-     
-      rows: 4,
-    }),
+    defineField({ name: "description", title: "Description", type: "text", rows: 4 }),
 
     /* ── 2. Pricing & Stock ── */
     defineField({
       name: "price",
       title: "Selling Price (INR ₹)",
       type: "number",
-     
       description: "Price charged to the customer, e.g. 3499",
       validation: (rule) => rule.required().positive().error("Price must be a positive number"),
     }),
@@ -88,14 +82,12 @@ export const productType = defineType({
       name: "originalPrice",
       title: "MRP / Strike-through Price (INR ₹)",
       type: "number",
-     
       description: "Shown crossed out next to the price, with the % saved worked out automatically",
     }),
     defineField({
       name: "inStock",
       title: "Available to Buy",
       type: "boolean",
-     
       initialValue: true,
       description: 'Turn off to show it as "Sold out" whatever the stock count says',
     }),
@@ -103,23 +95,29 @@ export const productType = defineType({
       name: "stockQuantity",
       title: "Stock Quantity",
       type: "number",
-     
       initialValue: 5,
-      description: "Pieces in stock. Goes down by itself as orders are paid. Ignored when sizes are listed below.",
+      description: "Pieces in stock. Goes down by itself as orders are paid.",
+      // With sizes, each size keeps its own stock instead
+      hidden: ({ document }) => ((document?.sizes as unknown[] | undefined)?.length ?? 0) > 0,
       validation: (rule) => rule.min(0).integer(),
     }),
     defineField({
       name: "sizes",
       title: "Sizes",
       type: "array",
-     
-      description: "For blouses, frocks and dresses. Leave empty for sarees. Each size keeps its own stock.",
+      description: "Filled in from the collection. Set each size's stock; remove the sizes you don't have.",
       of: [
         defineArrayMember({
           type: "object",
           name: "sizeOption",
           fields: [
-            defineField({ name: "size", title: "Size", type: "string", validation: (rule) => rule.required() }),
+            defineField({
+              name: "size",
+              title: "Size",
+              type: "string",
+              components: { input: pick("a size", "size", "sizes[].size") },
+              validation: (rule) => rule.required(),
+            }),
             defineField({
               name: "stockQuantity",
               title: "Stock",
@@ -136,31 +134,32 @@ export const productType = defineType({
       ],
     }),
 
-    /* ── 3. Fabric & Details ── */
-    defineField({ name: "fabric", title: "Fabric", type: "string", description: "e.g. Pure Georgette, Soft Silk" }),
-    defineField({ name: "craft", title: "Work / Craft", type: "string", description: "e.g. Zari Border, Embroidered Yoke" }),
-    defineField({ name: "color", title: "Color / Shade", type: "string", description: "e.g. Wine, Rose Print" }),
-    defineField({ name: "blousePiece", title: "Blouse Piece", type: "string", description: "e.g. Unstitched matching blouse piece included" }),
-    defineField({ name: "length", title: "Length / Dimensions", type: "string", description: "e.g. 5.5 m saree + 0.8 m blouse" }),
-    defineField({ name: "washCare", title: "Wash Care", type: "string", description: "e.g. Dry clean only" }),
-    defineField({ name: "occasion", title: "Occasion", type: "string", description: "e.g. Festive, Wedding Guest" }),
+    /* ── 3. Details ── */
+    defineField({ name: "fabric", title: "Fabric", type: "string", components: { input: pick("a fabric", "fabric") } }),
+    defineField({ name: "craft", title: "Work / Craft", type: "string", components: { input: pick("the work", "craft") } }),
+    defineField({ name: "color", title: "Colour / Shade", type: "string", components: { input: pick("a colour", "color") } }),
+    defineField({
+      name: "blousePiece",
+      title: "Blouse Piece",
+      type: "string",
+      components: { input: pick("the blouse piece", "blousePiece") },
+    }),
+    defineField({ name: "washCare", title: "Wash Care", type: "string", components: { input: pick("the care", "washCare") } }),
+    defineField({ name: "occasion", title: "Occasion", type: "string", components: { input: pick("an occasion", "occasion") } }),
 
     /* ── 4. Photos & Options ── */
     defineField({
       name: "images",
       title: "Product Photos",
       type: "array",
-     
-      description: "The first photo is the main one on cards and the product page. Use 'Add from Uploads' to pick several photos at once.",
+      description: "The ★ Main photo is shown first, on cards and the product page; the next one shows when a shopper points at the card.",
       components: { input: PhotosInput },
       options: { layout: "grid" },
       of: [
         defineArrayMember({
           type: "image",
           options: { hotspot: true },
-          fields: [
-            defineField({ name: "alt", title: "Alt Text", type: "string", description: "e.g. Full drape view" }),
-          ],
+          fields: [defineField({ name: "alt", title: "Alt Text", type: "string", description: "e.g. Full drape view" })],
         }),
       ],
       validation: (rule) => rule.min(1).error("At least one product photo is required"),
@@ -169,9 +168,7 @@ export const productType = defineType({
       name: "videoUrl",
       title: "Social Media Video / Reel Link (HTTPS only)",
       type: "url",
-     
-      description:
-        "Direct HTTPS link to an Instagram Reel, YouTube Short/Video, or Facebook Reel showing this saree (e.g. https://www.instagram.com/reel/...). Video files are not uploaded to the database — stream directly from social platforms.",
+      description: "An Instagram Reel or YouTube link showing this piece, e.g. https://www.instagram.com/reel/...",
       validation: (rule) =>
         rule.custom((url) => {
           if (!url) return true;
@@ -185,26 +182,17 @@ export const productType = defineType({
         }),
     }),
     defineField({
-      name: "hoverImage",
-      title: "Hover Photo",
-      type: "image",
-     
-      options: { hotspot: true },
-      description: "Shown when a shopper hovers the product card. Defaults to the second product photo.",
-    }),
-    defineField({
       name: "optionName",
       title: "Option Label",
       type: "string",
-     
       initialValue: "Color",
-      description: 'What the options below are called on the product page, e.g. "Color" or "Design".',
+      description: "The word above the options on the product page.",
+      components: { input: pick("a label", "optionName") },
     }),
     defineField({
       name: "variants",
       title: "Colour / Option Variants",
       type: "array",
-     
       description:
         "Each shade this piece comes in, in the order shoppers see them (drag to reorder): one photo each, shown when the shopper picks it. Pick the Swatch Colour to match the photo.",
       of: [
@@ -212,7 +200,13 @@ export const productType = defineType({
           type: "object",
           name: "variant",
           fields: [
-            defineField({ name: "name", title: "Option Name", type: "string", validation: (rule) => rule.required() }),
+            defineField({
+              name: "name",
+              title: "Option Name",
+              type: "string",
+              components: { input: pick("an option", "color", "variants[].name") },
+              validation: (rule) => rule.required(),
+            }),
             defineField({ name: "image", title: "Photo", type: "image", options: { hotspot: true }, validation: (rule) => rule.required() }),
             defineField({
               name: "hex",
@@ -236,12 +230,11 @@ export const productType = defineType({
       ],
     }),
 
-    /* ── 5. Badges & Promotion ── */
+    /* ── 5. Badges ── */
     defineField({
       name: "isNewArrival",
       title: "New Arrival",
       type: "boolean",
-     
       initialValue: true,
       description: 'Listed in New Collections and New Arrivals with a "NEW" badge',
     }),
@@ -249,24 +242,15 @@ export const productType = defineType({
       name: "isBestSeller",
       title: "Best Seller",
       type: "boolean",
-     
       initialValue: false,
       description: "Listed first in Best Sellers, with its rank",
-    }),
-    defineField({
-      name: "isFeatured",
-      title: "Featured",
-      type: "boolean",
-     
-      initialValue: false,
-      description: 'Comes first when shoppers sort the collections by "Featured"',
     }),
     defineField({
       name: "rating",
       title: "Average Customer Rating",
       type: "number",
-     
       initialValue: 4.8,
+      options: { list: [5, 4.9, 4.8, 4.7, 4.6, 4.5, 4.2, 4] },
       validation: (rule) => rule.min(1).max(5),
     }),
     defineField({ name: "reviews", title: "Customer Reviews Count", type: "number", initialValue: 0 }),
@@ -276,39 +260,23 @@ export const productType = defineType({
       name: "weightKg",
       title: "Packed Weight (kg)",
       type: "number",
-     
       initialValue: 0.5,
-      description: "Couriers price by weight. Packed weight of one piece, e.g. 0.5",
+      description: "Couriers price by weight: one packed piece.",
+      options: {
+        list: [0.25, 0.5, 0.75, 1, 1.5, 2].map((kg) => ({ title: `${kg} kg`, value: kg })),
+      },
       validation: (rule) => rule.min(0.05),
     }),
     defineField({
       name: "packageCm",
       title: "Packed Size (cm)",
       type: "object",
-     
       options: { columns: 3 },
       fields: [
         defineField({ name: "length", title: "Length", type: "number", initialValue: 30 }),
         defineField({ name: "breadth", title: "Breadth", type: "number", initialValue: 25 }),
         defineField({ name: "height", title: "Height", type: "number", initialValue: 5 }),
       ],
-    }),
-
-    /* ── 7. SEO & Social ── */
-    defineField({
-      name: "metaTitle",
-      title: "Meta Title",
-      type: "string",
-     
-      description: "Search engine title (defaults to the product title)",
-    }),
-    defineField({
-      name: "metaDescription",
-      title: "Meta Description",
-      type: "text",
-     
-      rows: 3,
-      description: "Google search snippet, 150-160 characters",
     }),
   ],
   preview: {

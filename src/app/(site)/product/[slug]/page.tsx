@@ -50,8 +50,8 @@ export async function generateMetadata({
   const { logo, storeName } = await getSiteSettings();
   const mainImage = product.images[0] || (logo && squareImage(logo, 800, "jpg"));
   // The layout adds the store name after the title, so it isn't repeated here.
-  const title = product.metaTitle || `${product.name} | Buy Online`;
-  const rawDesc = (product.metaDescription || product.description).replace(/\s+/g, " ").trim();
+  const title = `${product.name} | Buy Online`;
+  const rawDesc = product.description.replace(/\s+/g, " ").trim();
   const description =
     rawDesc.length > 155 ? `${rawDesc.slice(0, 152).trim()}...` : rawDesc || `Buy ${product.name} online at ${storeName}.`;
 

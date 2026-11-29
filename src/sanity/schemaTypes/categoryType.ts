@@ -1,27 +1,28 @@
 import { defineField, defineType } from "sanity";
+import { ALL_SIZES, CHOICES } from "../../lib/product-defaults";
+import { choiceInput } from "../studio/ChoiceInput";
 
-/* Shravs Saree Collection - collection / category, following VSN Vastraa's. */
+/* Shravs Saree Collection - collection / category. A new one starts at the end of the list; its web
+   address is made from the title on Publish (studio/publish-action). Its Sizes and New Product
+   Defaults are what a new product in it starts with. */
 export const categoryType = defineType({
   name: "category",
   title: "Collection / Category",
   type: "document",
+  initialValue: async (_params, { getClient }) => {
+    const last = await getClient({ apiVersion: "2026-02-01" }).fetch<number | null>(`math::max(*[_type == "category"].orderRank)`);
+    return { orderRank: (last ?? -1) + 1 };
+  },
   fields: [
     defineField({
       name: "title",
       title: "Collection Title",
       type: "string",
-      description: "e.g. Sarees, Silk Sarees, Anarkali & Gowns",
+      placeholder: "e.g. Silk Sarees",
       validation: (rule) => rule.required().error("Category title is required"),
     }),
-    defineField({
-      name: "slug",
-      title: "Collection URL Slug",
-      type: "slug",
-      options: { source: "title", maxLength: 96 },
-      validation: (rule) => rule.required().error("Slug is required"),
-    }),
-    defineField({ name: "subtitle", title: "Subtitle", type: "string" }),
-    defineField({ name: "description", title: "Description", type: "text", rows: 3 }),
+    // The web address (/shop?category=…): made from the title on Publish, then kept so links keep working.
+    defineField({ name: "slug", title: "Collection URL Slug", type: "slug", hidden: true, options: { source: "title", maxLength: 96 } }),
     defineField({
       name: "image",
       title: "Cover Photo",
@@ -29,11 +30,20 @@ export const categoryType = defineType({
       options: { hotspot: true },
       description: "The round photo in Shop by Category",
     }),
+    defineField({ name: "description", title: "Description", type: "text", rows: 3, description: "Shown at the top of the collection's page" }),
+    defineField({
+      name: "sizes",
+      title: "Sizes",
+      type: "array",
+      of: [{ type: "string" }],
+      options: { list: ALL_SIZES, layout: "grid" },
+      description:
+        "For ready-to-wear (gowns, dresses, frocks, blouses…): tick the sizes it comes in, and a new product here starts with them. Leave empty for sarees.",
+    }),
     defineField({
       name: "orderRank",
       title: "Display Order",
       type: "number",
-      initialValue: 0,
       description: "Lower numbers come first in Shop by Category and the collections filter",
     }),
     defineField({
@@ -41,18 +51,29 @@ export const categoryType = defineType({
       title: "New Product Defaults",
       type: "object",
       description:
-        "Text a new product in this collection starts with (Create product in Uploads, and the product form when this collection is picked). Empty fields use the built-in wording for the collection.",
+        "What a new product in this collection starts with (Create product in Uploads, and the product form when this collection is picked). Empty ones use the built-in wording for the collection.",
       options: { collapsible: true, collapsed: true },
       fields: [
-        defineField({ name: "fabric", title: "Fabric", type: "string" }),
-        defineField({ name: "craft", title: "Work / Craft", type: "string" }),
-        defineField({ name: "blousePiece", title: "Blouse Piece", type: "string" }),
-        defineField({ name: "length", title: "Length / Set", type: "string" }),
-        defineField({ name: "washCare", title: "Wash Care", type: "string" }),
-        defineField({ name: "occasion", title: "Occasion", type: "string" }),
+        defineField({ name: "fabric", title: "Fabric", type: "string", components: { input: choiceInput({ what: "a fabric", list: CHOICES.fabric, used: "fabric" }) } }),
+        defineField({ name: "craft", title: "Work / Craft", type: "string", components: { input: choiceInput({ what: "the work", list: CHOICES.craft, used: "craft" }) } }),
+        defineField({
+          name: "blousePiece",
+          title: "Blouse Piece",
+          type: "string",
+          components: { input: choiceInput({ what: "the blouse piece", list: CHOICES.blousePiece, used: "blousePiece" }) },
+        }),
+        defineField({ name: "washCare", title: "Wash Care", type: "string", components: { input: choiceInput({ what: "the care", list: CHOICES.washCare, used: "washCare" }) } }),
+        defineField({ name: "occasion", title: "Occasion", type: "string", components: { input: choiceInput({ what: "an occasion", list: CHOICES.occasion, used: "occasion" }) } }),
         defineField({ name: "description", title: "Description", type: "text", rows: 3 }),
       ],
     }),
   ],
-  preview: { select: { title: "title", subtitle: "subtitle", media: "image" } },
+  preview: {
+    select: { title: "title", sizes: "sizes", media: "image" },
+    prepare: ({ title, sizes, media }) => ({
+      title,
+      subtitle: (sizes as string[] | undefined)?.length ? `Sizes: ${(sizes as string[]).join(", ")}` : "No sizes",
+      media,
+    }),
+  },
 });

@@ -60,6 +60,19 @@ export const structure: StructureResolver = (S) =>
   S.list()
     .title("Shravs Saree Collection")
     .items([
+      // As on Mayuri: new products, collections and slides waiting to be published, and unpublished edits
+      S.listItem()
+        .id("drafts")
+        .title("Drafts: not published yet")
+        .child(
+          S.documentList()
+            .apiVersion("2026-02-01")
+            .title("Drafts: not published yet")
+            .filter('_id in path("drafts.**") && _type in ["product", "category", "heroBanner"]')
+            .defaultOrdering([{ field: "_updatedAt", direction: "desc" }])
+        ),
+      S.divider(),
+
       page(S, "page-home", "Homepage", [
         singleton(S, "Layout: order, show/hide & headings", "homePage"),
         S.divider(),

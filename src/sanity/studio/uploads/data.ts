@@ -273,7 +273,6 @@ export type NewProductPayload = {
   craft?: string;
   color?: string;
   blousePiece?: string;
-  length?: string;
   washCare?: string;
   occasion?: string;
   description?: string;
@@ -281,7 +280,6 @@ export type NewProductPayload = {
   stockQuantity?: number;
   isNewArrival?: boolean;
   isBestSeller?: boolean;
-  isFeatured?: boolean;
   videoUrl?: string;
   /** the product's photos in gallery order; the first is the main photo */
   photoIds: string[];
@@ -343,13 +341,12 @@ export async function createProductFromPhotos(client: SanityClient, data: NewPro
     inStock: data.inStock !== false,
     stockQuantity: Number(data.stockQuantity ?? 1),
     ...Object.fromEntries(
-      (["fabric", "craft", "color", "blousePiece", "length", "washCare", "occasion", "description", "videoUrl"] as const)
+      (["fabric", "craft", "color", "blousePiece", "washCare", "occasion", "description", "videoUrl"] as const)
         .map((k) => [k, text(data[k])])
         .filter(([, v]) => v)
     ),
     isNewArrival: data.isNewArrival !== false,
     isBestSeller: Boolean(data.isBestSeller),
-    isFeatured: Boolean(data.isFeatured),
     images: data.photoIds.map((id, i) => imageRef(id, `${title} - View ${i + 1}`)),
     ...(colours.length
       ? {

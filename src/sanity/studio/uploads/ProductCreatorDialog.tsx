@@ -54,7 +54,6 @@ const EMPTY_DETAILS: Details = {
   fabric: "",
   craft: "",
   blousePiece: "",
-  length: "",
   washCare: "",
   occasion: "",
   description: "",
@@ -63,7 +62,6 @@ const DETAIL_LABELS: [keyof Details, string, string][] = [
   ["fabric", "Fabric", "e.g. Pure Georgette, Soft Silk"],
   ["craft", "Weave / Craft", "e.g. Zari Border, Floral Embroidery"],
   ["blousePiece", "Blouse Piece", "e.g. Unstitched blouse piece included"],
-  ["length", "Length / Set", "e.g. 5.5 m saree + 0.8 m blouse piece"],
   ["washCare", "Wash Care", "e.g. Dry clean only"],
   ["occasion", "Occasion", "e.g. Festive days, weddings"],
 ];
@@ -287,7 +285,6 @@ export function ProductCreatorDialog({ open, onClose, photos, client, onSuccess,
   const [stockQuantity, setStockQuantity] = useState("1");
   const [isNewArrival, setIsNewArrival] = useState(true);
   const [isBestSeller, setIsBestSeller] = useState(false);
-  const [isFeatured, setIsFeatured] = useState(false);
 
   /* photos added with "+" after the dialog opened, and where they go (the gallery or a colour) */
   const [added, setAdded] = useState<Photo[]>([]);
@@ -473,7 +470,6 @@ export function ProductCreatorDialog({ open, onClose, photos, client, onSuccess,
         stockQuantity: stockQuantity === "" ? 1 : Number(stockQuantity),
         isNewArrival,
         isBestSeller,
-        isFeatured,
         photoIds: gallery,
         colours: colours.map((c) => ({ name: c.name, inStock: c.inStock, photoId: c.photoId!, hex: c.hex || undefined })),
       });
@@ -916,7 +912,6 @@ export function ProductCreatorDialog({ open, onClose, photos, client, onSuccess,
                       ["in-stock", "In stock, ready to ship", inStock, setInStock],
                       ["new-arrival", "New Arrival", isNewArrival, setIsNewArrival],
                       ["best-seller", "Best Seller", isBestSeller, setIsBestSeller],
-                      ["featured", "Featured", isFeatured, setIsFeatured],
                     ] as const
                   ).map(([id, label, value, set]) => (
                     <Flex key={id} gap={2} align="center">

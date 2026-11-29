@@ -20,7 +20,6 @@ type ProductDoc = {
   fabric?: string;
   craft?: string;
   blousePiece?: string;
-  length?: string;
   washCare?: string;
   occasion?: string;
   description?: string;
@@ -77,7 +76,6 @@ export function ProductPreviewView({ document }: { document: { displayed: Produc
             { label: "Fabric", value: doc.fabric },
             { label: "Weave / Craft", value: doc.craft },
             { label: "Blouse Piece", value: doc.blousePiece },
-            { label: "Length / Set", value: doc.length },
             { label: "Wash Care", value: doc.washCare },
             { label: "Occasion", value: doc.occasion },
           ]}
