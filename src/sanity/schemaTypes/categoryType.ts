@@ -1,10 +1,9 @@
 import { defineField, defineType } from "sanity";
-import { ALL_SIZES, CHOICES } from "../../lib/product-defaults";
-import { choiceInput } from "../studio/ChoiceInput";
+import { SizeChipsInput } from "../studio/ChoiceInput";
 
-/* Shravs Saree Collection - collection / category. A new one starts at the end of the list; its web
-   address is made from the title on Publish (studio/publish-action). Its Sizes and New Product
-   Defaults are what a new product in it starts with. */
+/* Shravs Saree Collection - collection / category: a name, a cover photo and, for ready-to-wear, its
+   sizes. A new one goes at the end of the list; its web address is made from the title on Publish
+   (studio/publish-action). */
 export const categoryType = defineType({
   name: "category",
   title: "Collection / Category",
@@ -30,43 +29,26 @@ export const categoryType = defineType({
       options: { hotspot: true },
       description: "The round photo in Shop by Category",
     }),
-    defineField({ name: "description", title: "Description", type: "text", rows: 3, description: "Shown at the top of the collection's page" }),
     defineField({
       name: "sizes",
       title: "Sizes",
       type: "array",
       of: [{ type: "string" }],
-      // Titles given, or Sanity shows "1-2 Y" as "1 2 Y"
-      options: { list: ALL_SIZES.map((size) => ({ title: size, value: size })), layout: "grid" },
-      description:
-        "For ready-to-wear (gowns, dresses, frocks, blouses…): tick the sizes it comes in, and a new product here starts with them. Leave empty for sarees.",
+      description: "Ready-to-wear: tap the sizes it comes in, and new products here start with them. None for sarees.",
+      components: { input: SizeChipsInput },
+    }),
+    defineField({
+      name: "description",
+      title: "Description (optional)",
+      type: "text",
+      rows: 2,
+      description: "Shown at the top of the collection's page",
     }),
     defineField({
       name: "orderRank",
       title: "Display Order",
       type: "number",
-      description: "Lower numbers come first in Shop by Category and the collections filter",
-    }),
-    defineField({
-      name: "defaults",
-      title: "New Product Defaults",
-      type: "object",
-      description:
-        "What a new product in this collection starts with (Create product in Uploads, and the product form when this collection is picked). Empty ones use the built-in wording for the collection.",
-      options: { collapsible: true, collapsed: true },
-      fields: [
-        defineField({ name: "fabric", title: "Fabric", type: "string", components: { input: choiceInput({ what: "a fabric", list: CHOICES.fabric, used: "fabric" }) } }),
-        defineField({ name: "craft", title: "Work / Craft", type: "string", components: { input: choiceInput({ what: "the work", list: CHOICES.craft, used: "craft" }) } }),
-        defineField({
-          name: "blousePiece",
-          title: "Blouse Piece",
-          type: "string",
-          components: { input: choiceInput({ what: "the blouse piece", list: CHOICES.blousePiece, used: "blousePiece" }) },
-        }),
-        defineField({ name: "washCare", title: "Wash Care", type: "string", components: { input: choiceInput({ what: "the care", list: CHOICES.washCare, used: "washCare" }) } }),
-        defineField({ name: "occasion", title: "Occasion", type: "string", components: { input: choiceInput({ what: "an occasion", list: CHOICES.occasion, used: "occasion" }) } }),
-        defineField({ name: "description", title: "Description", type: "text", rows: 3 }),
-      ],
+      description: "Filled in. Lower numbers come first in Shop by Category.",
     }),
   ],
   preview: {

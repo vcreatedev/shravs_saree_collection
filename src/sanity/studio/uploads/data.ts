@@ -232,13 +232,9 @@ export type CategoryOption = {
   _id: string;
   title: string;
   slug: string;
-  /** the collection's own "New product defaults" (lib/productDefaults.js adds the built-in ones) */
-  defaults?: Record<string, string>;
 };
 export const loadCategories = (client: SanityClient) =>
-  client.fetch<CategoryOption[]>(
-    `*[_type == "category"] | order(orderRank asc, title asc) { _id, title, "slug": slug.current, defaults }`
-  );
+  client.fetch<CategoryOption[]>(`*[_type == "category"] | order(orderRank asc, title asc) { _id, title, "slug": slug.current }`);
 
 export type ProductOption = {
   _id: string;

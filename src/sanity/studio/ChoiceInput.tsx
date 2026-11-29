@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { set, unset, useClient, type StringInputProps } from "sanity";
-import { Button, Flex, Select, Text, TextInput } from "@sanity/ui";
+import { set, unset, useClient, type ArrayOfPrimitivesInputProps, type StringInputProps } from "sanity";
+import { Button, Flex, Select, Stack, Text, TextInput } from "@sanity/ui";
+import { ALL_SIZES, SIZE_GROUPS } from "../../lib/product-defaults";
 
 /* A dropdown for a text field, as on Mayuri: pick one of the choices, or "+ Add new or edit…" to type
  * one that isn't listed (starting from the current one). The choices are the given list, plus
@@ -90,6 +91,42 @@ export function choiceInput({ what, list = [], used, query }: { what: string; li
     );
   }
   return ChoiceInput;
+}
+
+/** A collection's sizes as chips to tap on and off, in rows (Clothing, Blouse, Kids), kept in size order. */
+export function SizeChipsInput(props: ArrayOfPrimitivesInputProps) {
+  const value = (props.value ?? []) as string[];
+  const toggle = (size: string) => {
+    const next = ALL_SIZES.filter((s) => (s === size ? !value.includes(s) : value.includes(s)));
+    props.onChange(next.length ? set(next) : unset());
+  };
+  return (
+    <Stack gap={3}>
+      {SIZE_GROUPS.map(([group, sizes]) => (
+        <Flex key={group} gap={2} wrap="wrap" align="center">
+          <Text size={1} muted style={{ width: 64 }}>
+            {group}
+          </Text>
+          {sizes.map((size) => {
+            const on = value.includes(size);
+            return (
+              <Button
+                key={size}
+                text={size}
+                fontSize={1}
+                padding={2}
+                mode={on ? "default" : "ghost"}
+                tone={on ? "primary" : "default"}
+                aria-pressed={on}
+                disabled={props.readOnly}
+                onClick={() => toggle(size)}
+              />
+            );
+          })}
+        </Flex>
+      ))}
+    </Stack>
+  );
 }
 
 /** The pages a button or photo can link to: the shop, every collection and every product. */

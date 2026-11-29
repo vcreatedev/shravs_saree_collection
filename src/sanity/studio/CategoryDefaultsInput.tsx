@@ -2,8 +2,8 @@ import { useEffect, useRef } from "react";
 import { getPublishedId, useClient, useDocumentOperation, useFormValue, type ReferenceInputProps } from "sanity";
 import { productDefaultsFor } from "@/lib/product-defaults";
 
-/* The product's Collection field: choosing a collection fills the product's empty details (fabric,
-   blouse piece, care, occasion, description) with that collection's default text, and a product with
+/* The product's Collection field: choosing a collection fills the product's empty details (blouse
+   piece, care, occasion, description) with that collection's usual wording, and a product with
    no sizes yet gets the collection's sizes (stock 0 each, to be set). Anything already filled in is
    left exactly as it is. */
 export function CategoryDefaultsInput(props: ReferenceInputProps) {
@@ -17,8 +17,8 @@ export function CategoryDefaultsInput(props: ReferenceInputProps) {
     if (!ref || ref === previous.current) return;
     previous.current = ref;
     client
-      .fetch<{ slug?: string; defaults?: Record<string, string>; sizes?: string[] } | null>(
-        '*[_id in [$id, "drafts." + $id]][0]{"slug": slug.current, defaults, sizes}',
+      .fetch<{ slug?: string; sizes?: string[] } | null>(
+        '*[_id in [$id, "drafts." + $id]][0]{"slug": slug.current, sizes}',
         { id: ref }
       )
       .then((category) => {

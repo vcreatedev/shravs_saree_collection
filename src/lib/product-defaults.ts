@@ -1,6 +1,6 @@
-/* Starting text for a new product's details, by collection. A collection's own "New product
-   defaults" in the Studio (category schema) take precedence over these. Fabric is left to the
-   editor: it differs piece to piece and must never be guessed. */
+/* Starting text for a new product's details, by collection; a collection not listed (a new one)
+   starts empty and the product form's dropdowns fill it. Fabric is left to the editor: it differs
+   piece to piece and must never be guessed. */
 
 export const PRODUCT_DEFAULT_FIELDS = ["fabric", "craft", "blousePiece", "washCare", "occasion", "description"] as const;
 export type ProductDefaultField = (typeof PRODUCT_DEFAULT_FIELDS)[number];
@@ -61,17 +61,9 @@ const BY_COLLECTION: Record<string, Defaults> = {
   },
 };
 
-/* The details a new product in this collection starts with: the collection's own Studio defaults
-   over the built-in ones; fields neither fills are left out */
-export function productDefaultsFor(category?: { slug?: string; defaults?: Defaults } | null): Defaults {
-  const own = category?.defaults ?? {};
-  const builtIn = BY_COLLECTION[category?.slug ?? ""] ?? {};
-  const out: Defaults = {};
-  for (const field of PRODUCT_DEFAULT_FIELDS) {
-    const value = own[field] || builtIn[field];
-    if (value) out[field] = value;
-  }
-  return out;
+/** The details a new product in this collection starts with */
+export function productDefaultsFor(category?: { slug?: string } | null): Defaults {
+  return { ...BY_COLLECTION[category?.slug ?? ""] };
 }
 
 /* ── Dropdown choices in the Studio (studio/ChoiceInput) ──
@@ -82,6 +74,12 @@ const ADULT_SIZES = ["XS", "S", "M", "L", "XL", "XXL", "3XL"];
 const BLOUSE_SIZES = ["32", "34", "36", "38", "40", "42", "44"];
 const KIDS_SIZES = ["1-2 Y", "2-3 Y", "3-4 Y", "4-5 Y", "5-6 Y", "6-7 Y", "7-8 Y", "8-9 Y", "9-10 Y", "10-12 Y"];
 export const ALL_SIZES = [...ADULT_SIZES, "Free Size", ...BLOUSE_SIZES, ...KIDS_SIZES];
+/** The collection form's size chips, in rows */
+export const SIZE_GROUPS: [string, string[]][] = [
+  ["Clothing", [...ADULT_SIZES, "Free Size"]],
+  ["Blouse", BLOUSE_SIZES],
+  ["Kids", KIDS_SIZES],
+];
 
 /** The sizes each ready-to-wear collection comes in; sarees have none. Written into those collections
  *  once; from then on each collection's own Sizes ticks (category schema) are what counts. */
