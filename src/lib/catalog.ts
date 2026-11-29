@@ -107,8 +107,6 @@ const PRODUCT_PROJECTION = `{
   "sizes": sizes[]{ "key": _key, size, "stock": coalesce(stockQuantity, 0) },
   "available": coalesce(inStock, true),
   "stockQuantity": coalesce(stockQuantity, 0),
-  "rating": coalesce(rating, 0),
-  "reviewCount": coalesce(reviews, 0),
   "isNew": coalesce(isNewArrival, false),
   "isBestSeller": coalesce(isBestSeller, false),
   fabric, craft, blousePiece, washCare, occasion,
@@ -165,8 +163,8 @@ async function fetchProducts(query: string, params: Record<string, unknown> = {}
 }
 
 /** How each collections sort orders the catalog. "featured" puts Best Sellers
- * and then New Arrivals first, and "rating" (Best Sellers) the ones marked Best
- * Seller, each then newest or best rated first. */
+ * and then New Arrivals first; "rating" (the Best Sellers sort, a name kept for
+ * existing ?sort=rating links) the ones marked Best Seller, each then newest. */
 const ORDER: Record<ProductSort, string> = {
   featured: "isBestSeller desc, isNewArrival desc, _createdAt desc",
   "price-asc": "price asc",
@@ -174,7 +172,7 @@ const ORDER: Record<ProductSort, string> = {
   newest: "_createdAt desc",
   "name-asc": "lower(title) asc",
   "name-desc": "lower(title) desc",
-  rating: "isBestSeller desc, rating desc, _createdAt desc",
+  rating: "isBestSeller desc, _createdAt desc",
 };
 
 export async function getProducts(filters: ProductFilters): Promise<Product[]> {
@@ -222,10 +220,10 @@ export function getNewArrivals(): Promise<Product[]> {
 }
 
 /** Up to 8 products for the homepage's Best Sellers: those marked Best
- * Seller first, then the best rated. */
-export function getBestRatedProducts(): Promise<Product[]> {
+ * Seller first, then the newest. */
+export function getBestSellers(): Promise<Product[]> {
   return fetchProducts(
-    `*[_type == "product" && defined(slug.current)] | order(isBestSeller desc, rating desc, _createdAt desc) [0...8] ${PRODUCT_PROJECTION}`
+    `*[_type == "product" && defined(slug.current)] | order(isBestSeller desc, _createdAt desc) [0...8] ${PRODUCT_PROJECTION}`
   );
 }
 

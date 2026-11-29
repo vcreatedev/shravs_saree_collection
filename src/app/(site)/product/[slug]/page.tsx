@@ -6,7 +6,7 @@ import {
   getRelatedProducts,
   getAllProductSlugs,
   getNewArrivals,
-  getBestRatedProducts,
+  getBestSellers,
   getSiteSettings,
 } from "@/lib/catalog";
 import { squareImage } from "@/sanity/image";
@@ -90,7 +90,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const [related, newArrivals, bestSellers] = await Promise.all([
     getRelatedProducts(product.category.id, product.id),
     getNewArrivals(),
-    getBestRatedProducts(),
+    getBestSellers(),
   ]);
   const others = (list: typeof related) => list.filter((p) => p.id !== product.id);
 
@@ -123,15 +123,6 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       availability: product.stock > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
       itemCondition: "https://schema.org/NewCondition",
     },
-    ...(product.reviewCount > 0
-      ? {
-          aggregateRating: {
-            "@type": "AggregateRating",
-            ratingValue: Number(product.rating.toFixed(1)),
-            reviewCount: product.reviewCount,
-          },
-        }
-      : {}),
   };
 
   const breadcrumbSchema = {

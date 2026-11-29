@@ -1,7 +1,7 @@
 import { Fragment } from "react";
 import {
   getCategories,
-  getBestRatedProducts,
+  getBestSellers,
   getNewArrivals,
   getHeroSlides,
   getHomeLayout,
@@ -21,7 +21,7 @@ export const revalidate = 300;
 export default async function Home() {
   const [layout, bestRated, newArrivals, categories, heroSlides, instagram, settings] = await Promise.all([
     getHomeLayout(),
-    getBestRatedProducts(),
+    getBestSellers(),
     getNewArrivals(),
     getCategories(),
     getHeroSlides(),

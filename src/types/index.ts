@@ -63,8 +63,6 @@ export type Product = {
   stock: number;
   inStock?: boolean;
   featured?: boolean;
-  rating: number;
-  reviewCount: number;
   isNew: boolean;
   isBestSeller: boolean;
   details: { label: string; value: string }[];

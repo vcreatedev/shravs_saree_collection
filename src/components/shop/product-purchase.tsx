@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Star, Truck, ShieldCheck, MessageCircle, Minus, Plus, Heart, CirclePlay } from "lucide-react";
+import { Truck, ShieldCheck, MessageCircle, Minus, Plus, Heart, CirclePlay } from "lucide-react";
 import toast from "react-hot-toast";
 import { useCartStore } from "@/store/cart-store";
 import { useWishlistStore } from "@/store/wishlist-store";
@@ -152,13 +152,6 @@ export function ProductPurchase({ product }: { product: Product }) {
         {product.code && <p className="mt-1 text-xs text-ink-soft">Code: {product.code}</p>}
 
         <div className="mt-3 flex flex-wrap items-center gap-4">
-          {product.rating > 0 && (
-            <div className="flex items-center gap-1 text-sm">
-              <Star className="h-4 w-4 fill-gold text-gold" />
-              <span className="font-medium">{product.rating.toFixed(1)}</span>
-              {product.reviewCount > 0 && <span className="text-ink-soft">({product.reviewCount} reviews)</span>}
-            </div>
-          )}
           {badges.length > 0 && (
             <div className="flex flex-wrap gap-2">
               {badges.map((t) => (

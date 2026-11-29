@@ -3,7 +3,7 @@ import { ObjectInputMember, useClient, type FieldMember, type ObjectInputProps, 
 import { Card, Flex, Stack, Text } from "@sanity/ui";
 
 /* The product form laid out like the product page a shopper sees, as on Mayuri: the photos on the left;
-   on the right, top to bottom as on the page, the collection, name, code, labels, rating, price,
+   on the right, top to bottom as on the page, the collection, name, code, labels, price,
    description, colour options, sizes, stock and video; below, the Details list, then the courier parcel
    (not on the page). Sizes show only for a collection that has sizes (ready-to-wear), Blouse piece only
    for one that doesn't (sarees). Each box says where it shows. An empty box shows a
@@ -79,7 +79,6 @@ const RIGHT: Slot[] = [
     fields: ["isNewArrival", "isBestSeller"],
     hint: "The NEW and BEST SELLER labels on the photo and above the price.",
   },
-  { id: "rating", fields: ["rating", "reviews"], hint: "The stars and review count under the code.", skeleton: row(bar(84, 14), bar(40, 12)) },
   {
     id: "price",
     fields: ["price", "originalPrice"],

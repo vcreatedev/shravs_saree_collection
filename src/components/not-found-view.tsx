@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, Mail, MessageCircle, Search, Truck } from "lucide-react";
-import { getBestRatedProducts, getCategories, getSiteSettings } from "@/lib/catalog";
+import { getBestSellers, getCategories, getSiteSettings } from "@/lib/catalog";
 import { siteText, type TextKey } from "@/lib/site-text";
 import { buildWhatsAppLink } from "@/lib/whatsapp";
 import { ProductCard } from "@/components/shop/product-card";
@@ -17,7 +17,7 @@ export async function NotFoundView({ withPicks = false }: { withPicks?: boolean 
   const [settings, categories, bestRated] = await Promise.all([
     getSiteSettings(),
     getCategories(),
-    withPicks ? getBestRatedProducts() : Promise.resolve([]),
+    withPicks ? getBestSellers() : Promise.resolve([]),
   ]);
   const t = (key: TextKey) => siteText(settings.text, key);
   const picks = bestRated.filter((p) => p.stock > 0).slice(0, 4);

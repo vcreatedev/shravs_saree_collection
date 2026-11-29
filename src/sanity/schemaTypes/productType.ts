@@ -237,15 +237,6 @@ export const productType = defineType({
       initialValue: false,
       description: "Listed first in Best Sellers, with its rank",
     }),
-    defineField({
-      name: "rating",
-      title: "Average Customer Rating",
-      type: "number",
-      initialValue: 4.8,
-      options: { list: [5, 4.9, 4.8, 4.7, 4.6, 4.5, 4.2, 4] },
-      validation: (rule) => rule.min(1).max(5),
-    }),
-    defineField({ name: "reviews", title: "Customer Reviews Count", type: "number", initialValue: 0 }),
 
     /* ── 6. Shipping ── */
     defineField({
