@@ -85,7 +85,8 @@ export async function GET(request: Request) {
       purpose: "Moves orders to Shipped, Out for delivery and Delivered, and emails the customer.",
       status: has("SHIPROCKET_WEBHOOK_TOKEN") ? "ok" : "missing",
       keys: keys("SHIPROCKET_WEBHOOK_TOKEN"),
-      detail: `Shiprocket → Settings → API → Webhooks: ${APP_URL}/api/delivery/updates, with this token.`,
+      // Shiprocket refuses webhook addresses containing "sr", so not sravsboutique.com.
+      detail: "Shiprocket → Settings → API → Webhooks: https://shravs-saree-collection.vercel.app/api/delivery/updates, with this token.",
     },
     {
       name: "Refresh on publish",

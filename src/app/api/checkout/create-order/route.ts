@@ -4,6 +4,7 @@ import { attachRazorpayOrder, createPendingOrder, OrderValidationError } from "@
 import { getRazorpayClient, isRazorpayConfigured } from "@/lib/razorpay";
 import { getCourierQuote, isShiprocketConfigured } from "@/lib/shiprocket";
 import { rateLimit } from "@/lib/rate-limit";
+import { hasWriteToken } from "@/sanity/write-client";
 
 const addressSchema = z.object({
   customerName: z.string().trim().min(2).max(120),
@@ -43,8 +44,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Please check your details and try again." }, { status: 400 });
   }
 
-  // Without Razorpay keys no order could ever be paid, so none is saved.
-  if (!isRazorpayConfigured()) {
+  // Without Razorpay keys no order could be paid, and without the Sanity write token none could be saved.
+  if (!isRazorpayConfigured() || !hasWriteToken) {
     return NextResponse.json(
       { error: "Online payments aren't switched on yet. Please message us on WhatsApp to place your order." },
       { status: 503 }

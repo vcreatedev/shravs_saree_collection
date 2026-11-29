@@ -76,7 +76,7 @@ Orders are private documents in Sanity: they can only be read with a token, neve
 |---|---|---|---|
 | Sanity | sanity.io/manage → API → Webhooks | `https://<site>/api/revalidate` | Dataset `production`, trigger on create, update and delete, filter `_type in ["product", "category", "heroBanner", "homePage", "siteSettings", "siteText", "marqueeSection", "trustBadgesSection", "instagramSection", "policyPage", "contactPage"]`, secret = `SANITY_REVALIDATE_SECRET` |
 | Razorpay | Dashboard → Account & Settings → Webhooks | `https://<site>/api/razorpay/webhook` | Events `payment.captured`, `order.paid`, `payment.failed`, secret = `RAZORPAY_WEBHOOK_SECRET` |
-| Shiprocket | Settings → API → Webhooks | `https://<site>/api/delivery/updates` | Token = `SHIPROCKET_WEBHOOK_TOKEN` |
+| Shiprocket | Settings → API → Webhooks | `https://shravs-saree-collection.vercel.app/api/delivery/updates` (not sravsboutique.com, see below) | Token = `SHIPROCKET_WEBHOOK_TOKEN` |
 
 Shiprocket's webhook form refuses URLs containing "shiprocket", "kartrocket", "sr" or "kr". If the store's domain contains one of these, use another address for the same deployment that doesn't (for example the project's `*.vercel.app` address).
 
