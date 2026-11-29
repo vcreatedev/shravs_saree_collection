@@ -206,7 +206,8 @@ export async function createShiprocketOrder(order: Order): Promise<{ srOrderId: 
 export async function assignCourier(shipmentId: string, courierId?: number): Promise<{ awb: string; courierName: string; courierId: number | null }> {
   const data = await request<{ awb_assign_status?: number; response?: { data?: Record<string, unknown> }; message?: string }>(
     "/courier/assign/awb",
-    { body: { shipment_id: shipmentId, ...(courierId ? { courier_id: courierId } : {}) } }
+    // A number, as Shiprocket documents it (and as the pickup and label calls send it)
+    { body: { shipment_id: Number(shipmentId), ...(courierId ? { courier_id: courierId } : {}) } }
   );
   const result = data.response?.data;
   if (!result?.awb_code) {
