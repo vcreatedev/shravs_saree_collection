@@ -129,13 +129,23 @@ export function SizeChipsInput(props: ArrayOfPrimitivesInputProps) {
   );
 }
 
-/** The pages a button or photo can link to: the shop, every collection and every product. */
+/** The pages a link can go to: the site's pages, every collection and every product. ("+ Add new or
+ *  edit" types any other, such as an https:// address.) */
 export const linkInput = choiceInput({
   what: "a page",
   query: `[
     { "title": "Home", "value": "/" },
     { "title": "Shop: all products", "value": "/shop" },
-    { "title": "Contact us", "value": "/contact-us" }
+    { "title": "Shop: New Arrivals", "value": "/shop?tag=new" },
+    { "title": "Shop: Best Sellers", "value": "/shop?sort=rating" },
+    { "title": "My Orders", "value": "/orders/my" },
+    { "title": "Track Order", "value": "/orders/track" },
+    { "title": "Wishlist", "value": "/wishlist" },
+    { "title": "Contact us", "value": "/contact-us" },
+    { "title": "Shipping Policy", "value": "/shipping-policy" },
+    { "title": "Returns & Refunds", "value": "/refund-policy" },
+    { "title": "Privacy Policy", "value": "/privacy-policy" },
+    { "title": "Terms and Conditions", "value": "/terms-and-conditions" }
   ] + (*[_type in ["category", "product"] && defined(slug.current) && !(_id in path("drafts.**"))]
     | order(_type asc, coalesce(orderRank, 0) asc, title asc) {
       "title": select(_type == "category" => "Collection: ", "Product: ") + title,

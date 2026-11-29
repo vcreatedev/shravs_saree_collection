@@ -8,7 +8,6 @@ export const MENU_LINKS: SiteLink[] = [
   { href: "/shop", label: "Collections" },
   { href: "/shop?tag=new", label: "New Arrivals" },
   { href: "/shop?sort=rating", label: "Best Sellers" },
-  { href: "/orders/my", label: "My Orders" },
   { href: "/wishlist", label: "Wishlist" },
   { href: "/contact-us", label: "Contact" },
 ];

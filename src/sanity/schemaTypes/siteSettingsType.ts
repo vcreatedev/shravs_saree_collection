@@ -1,4 +1,5 @@
 import { defineArrayMember, defineField, defineType } from "sanity";
+import { linkInput } from "../studio/ChoiceInput";
 import {
   FOOTER_CONTACT_TITLE,
   FOOTER_POLICY_LINKS,
@@ -29,7 +30,8 @@ const linkList = (name: string, title: string, builtIn: SiteLink[]) =>
             name: "href",
             title: "Link",
             type: "string",
-            description: 'A page of the shop, e.g. /shop?tag=new or /contact-us, or a full address starting with https://',
+            description: 'Pick a page of the shop, or "+ Add new or edit" for a full address starting with https://',
+            components: { input: linkInput },
             validation: (rule) =>
               rule
                 .required()
