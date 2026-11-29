@@ -3,8 +3,7 @@ import { SITE_URL } from "@/lib/site-url";
 import { getCategories, getProducts, getSiteSettings } from "@/lib/catalog";
 import { siteText } from "@/lib/site-text";
 import { logoShareImages } from "@/sanity/image";
-import { CollectionView } from "@/components/shop/collection-view";
-import type { ProductFilters } from "@/types";
+import { CollectionView, type ShopStart } from "@/components/shop/collection-view";
 
 type SearchParams = { [key: string]: string | string[] | undefined };
 
@@ -61,31 +60,35 @@ export async function generateMetadata({
   };
 }
 
-function parseFilters(searchParams: SearchParams): ProductFilters {
+function parseStart(searchParams: SearchParams): ShopStart {
   const get = (key: string) => {
     const v = searchParams[key];
     return Array.isArray(v) ? v[0] : v;
   };
-  return {
-    q: get("q"),
-    category: get("category"),
-    tag: get("tag"),
-    sort: (get("sort") as ProductFilters["sort"]) ?? "newest",
-  };
+  return { q: get("q"), category: get("category"), colour: get("colour") ?? get("color"), tag: get("tag"), sort: get("sort") };
 }
 
+/* Every product, filtered and sorted in the page itself (components/shop/collection-view), as on Mayuri;
+   a link's ?category=, ?colour=, ?q=, ?tag= and ?sort= only set where it starts. */
 export default async function ShopPage({
   searchParams,
 }: {
   searchParams: Promise<SearchParams>;
 }) {
-  const filters = parseFilters(await searchParams);
-  const [products, categories] = await Promise.all([getProducts(filters), getCategories()]);
+  const params = await searchParams;
+  const start = parseStart(params);
+  const [products, categories] = await Promise.all([getProducts({}), getCategories()]);
 
   return (
-    <div className="w-full px-4 py-10 lg:py-12">
+    <div className="w-full px-4 pb-10 lg:pb-12">
       <h1 className="sr-only">Collections</h1>
-      <CollectionView products={products} categories={categories.map((c) => ({ slug: c.slug, name: c.name }))} />
+      {/* A new link (another collection from the menu, say) starts the view afresh */}
+      <CollectionView
+        key={JSON.stringify(start)}
+        products={products}
+        categories={categories.map((c) => ({ slug: c.slug, name: c.name }))}
+        start={start}
+      />
     </div>
   );
 }

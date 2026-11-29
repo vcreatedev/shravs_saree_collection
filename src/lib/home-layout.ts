@@ -2,7 +2,7 @@
    Layout reorders and hides them and edits their headings; whatever it leaves empty uses these.
    Each section's own content is edited in its own entry (Hero Slides, Follow on Instagram, ...). */
 
-export type HomeSectionKind = "hero" | "newArrivals" | "bestSellers" | "categories" | "instagram";
+export type HomeSectionKind = "hero" | "newArrivals" | "bestSellers" | "categories" | "colours" | "instagram";
 
 export type HomeSection = {
   kind: HomeSectionKind;
@@ -36,6 +36,14 @@ export const HOME_SECTIONS: HomeSection[] = [
     heading: "Shop by Category",
     subtitle: "Explore our handpicked sarees and ethnic wear, for every occasion.",
   },
+  {
+    kind: "colours",
+    title: "Find your colour",
+    eyebrow: "Shop by colour",
+    heading: "Find your colour",
+    // {colour} is the colour picked
+    linkLabel: "Shop all {colour}",
+  },
   { kind: "instagram", title: "Follow on Instagram" },
 ];
 
@@ -45,6 +53,7 @@ export const HEADING_FIELDS: Record<HomeSectionKind, ("eyebrow" | "heading" | "s
   newArrivals: ["eyebrow", "heading", "linkLabel"],
   bestSellers: ["eyebrow", "heading", "linkLabel"],
   categories: ["heading", "subtitle"],
+  colours: ["eyebrow", "heading", "linkLabel"],
   instagram: [],
 };
 

@@ -6,9 +6,12 @@ import {
   getHeroSlides,
   getHomeLayout,
   getInstagramSection,
+  getProducts,
   getSiteSettings,
 } from "@/lib/catalog";
 import type { HomeSection } from "@/lib/home-layout";
+import { SHOP_COLOURS, coloursOf } from "@/lib/color-swatches";
+import { FindYourColour } from "@/components/shop/find-your-colour";
 import { HeroCarousel } from "@/components/shop/hero-carousel";
 import { CategoryTiles } from "@/components/shop/category-tiles";
 import { FollowInstagram } from "@/components/shop/follow-instagram";
@@ -19,7 +22,7 @@ import { ProductRailSection } from "@/components/shop/home-sections";
 export const revalidate = 300;
 
 export default async function Home() {
-  const [layout, bestRated, newArrivals, categories, heroSlides, instagram, settings] = await Promise.all([
+  const [layout, bestRated, newArrivals, categories, heroSlides, instagram, settings, all] = await Promise.all([
     getHomeLayout(),
     getBestSellers(),
     getNewArrivals(),
@@ -27,7 +30,14 @@ export default async function Home() {
     getHeroSlides(),
     getInstagramSection(),
     getSiteSettings(),
+    getProducts({}),
   ]);
+  // Find your colour: each colour the pieces in stock come in, with up to 4 of them (newest first)
+  const inStock = all.filter((p) => p.stock > 0);
+  const colourGroups = SHOP_COLOURS.map((colour) => ({
+    colour,
+    products: inStock.filter((p) => coloursOf(p).includes(colour.id)).slice(0, 4),
+  })).filter((g) => g.products.length > 0);
 
   /* Sections in the Studio's order (Homepage → Layout); headings it leaves empty use the
      site's own wording (lib/home-layout.ts). */
@@ -62,6 +72,10 @@ export default async function Home() {
         );
       case "categories":
         return <CategoryTiles categories={categories} title={section.heading} subtitle={section.subtitle} />;
+      case "colours":
+        return (
+          <FindYourColour eyebrow={section.eyebrow} heading={section.heading ?? ""} linkLabel={section.linkLabel ?? ""} groups={colourGroups} />
+        );
       case "instagram":
         return <FollowInstagram section={instagram} fallbackProfileUrl={settings.instagramUrl} />;
     }

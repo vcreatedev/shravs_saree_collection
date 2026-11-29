@@ -34,6 +34,29 @@ const COLOR_SWATCHES: Record<string, string> = {
 
 const FALLBACK_SWATCH = "#d4d4d8";
 
+export type ShopColour = { id: string; name: string; /** CSS background for its swatch */ bg: string };
+
+/** The shop's colours, as on Mayuri: the product form's Colour dropdown, the shop's Colour filter and the
+ *  homepage's Find your colour. A product is in a colour when its Colour or one of its options names it. */
+export const SHOP_COLOURS: ShopColour[] = (
+  [
+    ["Red", "#c8102e"], ["Maroon", "#7f1d1d"], ["Wine", "#722f37"], ["Pink", "#e75480"], ["Rose", "#d9738a"],
+    ["Peach", "#f4b183"], ["Orange", "#ea580c"], ["Mustard", "#d4a017"], ["Yellow", "#eab308"], ["Green", "#16a34a"],
+    ["Bottle Green", "#0b4f2c"], ["Mint", "#98d8b9"], ["Teal", "#0f766e"], ["Blue", "#2563eb"], ["Navy", "#1e3a5f"],
+    ["Sky Blue", "#7cc0ea"], ["Purple", "#7e22ce"], ["Violet", "#5b21b6"], ["Lavender", "#b57edc"], ["Black", "#17140f"],
+    ["White", "#ffffff"], ["Off White", "#f6f1e4"], ["Cream", "#f2e6c9"], ["Beige", "#e2d3b5"], ["Gold", "#b8862e"],
+    ["Silver", "#c0c0c0"], ["Grey", "#9ca3af"], ["Brown", "#7b4a2f"],
+    ["Multicolour", "conic-gradient(#c8102e, #eab308, #16a34a, #2563eb, #7e22ce, #c8102e)"],
+  ] as const
+).map(([name, bg]) => ({ id: name.toLowerCase().replace(/\s+/g, "-"), name, bg }));
+
+/** The shop colours a product comes in: its Colour and its options' names, matched by whole words
+ *  ("Rose Print" is Rose, "Off White" is also White). */
+export function coloursOf(product: { color: string | null; variants: { name: string }[] }): string[] {
+  const names = [product.color, ...product.variants.map((v) => v.name)].filter(Boolean).join(" | ").toLowerCase();
+  return SHOP_COLOURS.filter((c) => new RegExp(`\\b${c.name.toLowerCase()}\\b`).test(names)).map((c) => c.id);
+}
+
 /** Best-effort hex for a free-text color name; falls back to a neutral grey (e.g. for print/pattern names). */
 export function getSwatchColor(name: string): string {
   const key = name.trim().toLowerCase();

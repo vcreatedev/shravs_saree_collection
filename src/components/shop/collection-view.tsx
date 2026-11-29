@@ -1,217 +1,413 @@
 "use client";
 
-import Image from "next/image";
-import Link from "next/link";
-import { useState, useTransition } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ChevronDown, LayoutGrid, List } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ChevronDown, SlidersHorizontal, X } from "lucide-react";
 import type { ProductSort, Product } from "@/types";
-import { formatPrice } from "@/lib/utils";
-import { ProductCard, productHref, type ProductCollection } from "./product-card";
-import { SearchBox } from "./search-box";
+import { formatPrice, matchesWords } from "@/lib/utils";
+import { SHOP_COLOURS, coloursOf } from "@/lib/color-swatches";
+import { ALL_SIZES } from "@/lib/product-defaults";
+import { getSmoothScroller } from "@/lib/smooth-scroll";
+import { setPageScrollLocked } from "@/lib/scroll-lock";
+import { fillText, type TextKey } from "@/lib/site-text";
 import { useText } from "@/components/site-settings";
-import type { TextKey } from "@/lib/site-text";
+import { ProductCard, type ProductCollection } from "./product-card";
+import { ColourDot } from "./colour-dot";
 
 const SORT_OPTIONS: { value: ProductSort; label: TextKey }[] = [
   { value: "featured", label: "shop.sortFeatured" },
+  { value: "newest", label: "shop.sortNewest" },
   { value: "price-asc", label: "shop.sortPriceAsc" },
   { value: "price-desc", label: "shop.sortPriceDesc" },
-  { value: "newest", label: "shop.sortNewest" },
+  { value: "rating", label: "shop.sortBest" },
   { value: "name-asc", label: "shop.sortNameAsc" },
   { value: "name-desc", label: "shop.sortNameDesc" },
-  { value: "rating", label: "shop.sortBest" },
 ];
 const DEFAULT_SORT: ProductSort = "newest";
 
+const newest = (a: Product, b: Product) => b.createdAt.localeCompare(a.createdAt);
+const first = (key: "isBestSeller" | "isNew") => (a: Product, b: Product) => Number(b[key]) - Number(a[key]);
+const ORDER: Record<ProductSort, (a: Product, b: Product) => number> = {
+  featured: (a, b) => first("isBestSeller")(a, b) || first("isNew")(a, b) || newest(a, b),
+  newest,
+  "price-asc": (a, b) => a.price - b.price,
+  "price-desc": (a, b) => b.price - a.price,
+  rating: (a, b) => first("isBestSeller")(a, b) || newest(a, b),
+  "name-asc": (a, b) => a.name.localeCompare(b.name),
+  "name-desc": (a, b) => b.name.localeCompare(a.name),
+};
+
+const PRICES = [
+  { id: "under-2000", label: `Under ${formatPrice(2000)}`, test: (p: number) => p < 2000 },
+  { id: "2000-4000", label: `${formatPrice(2000)} to ${formatPrice(4000)}`, test: (p: number) => p >= 2000 && p <= 4000 },
+  { id: "4000-6000", label: `${formatPrice(4000)} to ${formatPrice(6000)}`, test: (p: number) => p > 4000 && p <= 6000 },
+  { id: "over-6000", label: `Over ${formatPrice(6000)}`, test: (p: number) => p > 6000 },
+];
+
 // Products shown at first, and added by each "Show more".
 const PAGE_SIZE = 24;
+// The bar's height (h-14), for the filter panel's place under it.
+const BAR_HEIGHT = 56;
 
-type Option = { value: string; label: string };
+type ListKey = "category" | "colour" | "fabric" | "size" | "price";
+type Filters = Record<ListKey, string[]> & { inStock: boolean; onSale: boolean };
+const EMPTY: Filters = { category: [], colour: [], fabric: [], size: [], price: [], inStock: false, onSale: false };
 
-function Select({
-  label,
-  value,
-  options,
-  onChange,
-  className,
-}: {
-  label: string;
-  value: string;
-  options: Option[];
-  onChange: (value: string) => void;
-  className: string;
-}) {
+export type ShopStart = { category?: string; colour?: string; q?: string; tag?: string; sort?: string };
+
+/** One collapsible group of the filters (native <details>: opens and closes without JavaScript). */
+function Group({ title, count, open, children }: { title: string; count: number; open?: boolean; children: ReactNode }) {
   return (
-    <div className={`relative flex-shrink-0 ${className}`}>
-      <select
-        aria-label={label}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="h-10 w-full appearance-none truncate rounded-md border border-line bg-cream pl-3 pr-9 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal focus-visible:ring-offset-2"
-      >
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-      <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 opacity-50" />
-    </div>
+    <details open={open} className="group/f border-b hairline py-1">
+      <summary className="flex cursor-pointer list-none items-center justify-between py-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+        <span>
+          {title}
+          {count > 0 && <span className="ml-2 rounded-full bg-signal px-1.5 py-0.5 text-[10px] text-cream">{count}</span>}
+        </span>
+        <ChevronDown className="h-4 w-4 text-ink-soft transition-transform duration-200 group-open/f:rotate-180" />
+      </summary>
+      <div className="pb-3">{children}</div>
+    </details>
   );
 }
 
-/** One product as a wide row for the list view: photo on the left, name,
- * a couple of lines of its description and the price on the right. */
-function ListRow({ product, from }: { product: Product; from: ProductCollection | null }) {
-  const images = product.images;
-  const compareAt =
-    product.compareAtPrice && product.compareAtPrice > product.price ? product.compareAtPrice : null;
-  const discount = compareAt ? Math.round(100 - (product.price / compareAt) * 100) : null;
-
+function Check({ label, checked, onChange }: { label: string; checked: boolean; onChange: () => void }) {
   return (
-    <Link
-      href={productHref(product.slug, from)}
-      className="flex items-stretch gap-4 overflow-hidden rounded-lg border border-line bg-paper shadow-md hover:shadow-xl"
-    >
-      <div className="relative h-40 w-40 flex-shrink-0 overflow-hidden bg-surface sm:h-48 sm:w-48 md:h-56 md:w-56">
-        {images[0] && <Image src={images[0]} alt={product.name} fill sizes="224px" className="object-cover" />}
-      </div>
-      <div className="flex flex-1 flex-col justify-center p-4">
-        <h3 className="mb-2 line-clamp-2 text-sm font-semibold leading-tight md:text-base">{product.name}</h3>
-        <p className="mb-3 line-clamp-2 text-xs text-ink-soft">{product.description}</p>
-        <div className="flex flex-wrap items-baseline gap-2">
-          <span className="text-base font-bold md:text-lg">{formatPrice(product.price)}</span>
-          {compareAt && <span className="text-xs text-ink-soft line-through">{formatPrice(compareAt)}</span>}
-          {discount && (
-            <span className="rounded-full bg-surface px-1.5 text-[10px] font-medium">{discount}% OFF</span>
-          )}
-        </div>
-      </div>
-    </Link>
+    <label className="flex cursor-pointer items-center gap-2.5 py-1.5 text-sm text-ink">
+      <input type="checkbox" checked={checked} onChange={onChange} className="h-4 w-4 accent-[var(--color-signal)]" />
+      {label}
+    </label>
   );
 }
 
-/** The collections page: one bar of search, category and sort (kept in the
- * URL, so a filtered view can be shared or bookmarked) with the result
- * count and a grid/list switch, over the products - the first PAGE_SIZE,
- * then more with each "Show more". */
+/** The collections page, as on Mayuri: a bar that stays under the header (filters, the count, sort) while
+ *  the products scroll below it; beside the products on computers the filters (collection, colour as
+ *  swatches, fabric, size, price, availability), on phones the same in a sheet from the bottom. The
+ *  chosen filters show as chips above the products. A link can start it filtered: ?category=, ?colour=
+ *  (Find your colour), ?q= (the search's "View all"), ?tag=new, ?sort=. */
 export function CollectionView({
   products,
   categories,
+  start,
 }: {
   products: Product[];
   categories: { slug: string; name: string }[];
+  start: ShopStart;
 }) {
   const t = useText();
-  const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const [isPending, startTransition] = useTransition();
-  const [view, setView] = useState<"grid" | "list">("grid");
+  const [filters, setFilters] = useState<Filters>(() => ({
+    ...EMPTY,
+    category: categories.some((c) => c.slug === start.category) ? [start.category!] : [],
+    colour: SHOP_COLOURS.some((c) => c.id === start.colour) ? [start.colour!] : [],
+  }));
+  const [q, setQ] = useState(start.q?.trim() ?? "");
+  const [sort, setSort] = useState<ProductSort>(() =>
+    SORT_OPTIONS.some((o) => o.value === start.sort) ? (start.sort as ProductSort) : DEFAULT_SORT
+  );
+  const [panel, setPanel] = useState(true);
+  const [sheet, setSheet] = useState(false);
   const [shown, setShown] = useState(PAGE_SIZE);
+  const newFirst = start.tag?.toLowerCase() === "new";
+  // The Best Sellers and New Arrivals views pass that collection on to the product page, for its Similar Products.
+  const from: ProductCollection | null = sort === "rating" ? "bestsellers" : newFirst ? "new" : null;
 
-  // New results (a search, a category, a sort) start again from the top.
-  const resultsKey = searchParams.toString();
-  const [shownFor, setShownFor] = useState(resultsKey);
-  if (shownFor !== resultsKey) {
-    setShownFor(resultsKey);
+  // The bar sits right under the sticky header, whatever its height on this screen.
+  const [headerHeight, setHeaderHeight] = useState(0);
+  useEffect(() => {
+    const header = document.querySelector("header");
+    if (!header) return;
+    const observer = new ResizeObserver(() => setHeaderHeight(header.offsetHeight));
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, []);
+
+  // The phone sheet: the page behind stays put, Escape closes it.
+  useEffect(() => {
+    if (!sheet) return;
+    setPageScrollLocked(true);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setSheet(false);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      setPageScrollLocked(false);
+    };
+  }, [sheet]);
+
+  // The choices, from the products themselves
+  const colourIds = new Map(products.map((p) => [p.id, coloursOf(p)]));
+  const colourOptions = SHOP_COLOURS.filter((c) => products.some((p) => colourIds.get(p.id)?.includes(c.id)));
+  const fabricOptions = [...new Set(products.flatMap((p) => (p.fabric ? [p.fabric] : [])))].sort();
+  const sizeOptions = ALL_SIZES.filter((s) => products.some((p) => p.sizes.some((x) => x.size === s)));
+
+  const f = filters;
+  const result = products
+    .filter(
+      (p) =>
+        (!q || matchesWords([p.name, p.code, p.category.name, p.color, p.fabric, p.description, ...p.details.map((d) => d.value)].filter(Boolean).join(" "), q)) &&
+        (!f.category.length || f.category.includes(p.category.slug)) &&
+        (!f.colour.length || f.colour.some((c) => colourIds.get(p.id)?.includes(c))) &&
+        (!f.fabric.length || f.fabric.includes(p.fabric ?? "")) &&
+        (!f.size.length || p.sizes.some((s) => s.stock > 0 && f.size.includes(s.size))) &&
+        (!f.price.length || f.price.some((id) => PRICES.find((x) => x.id === id)?.test(p.price))) &&
+        (!f.inStock || p.stock > 0) &&
+        (!f.onSale || (p.compareAtPrice ?? 0) > p.price)
+    )
+    .sort((a, b) => (newFirst ? first("isNew")(a, b) : 0) || ORDER[sort](a, b));
+
+  /* A change while the shopper is down in the products: back to the top of the products first, so the
+     page doesn't drop to the footer as the list gets shorter. The bar stays where it is. */
+  const top = useRef<HTMLDivElement>(null);
+  const toResults = () => {
     setShown(PAGE_SIZE);
-  }
+    const el = top.current;
+    if (!el) return;
+    const y = Math.max(0, el.getBoundingClientRect().top + window.scrollY - headerHeight - BAR_HEIGHT - 16);
+    if (window.scrollY <= y + 1) return;
+    const lenis = getSmoothScroller();
+    if (lenis) lenis.scrollTo(y, { immediate: true, force: true });
+    else window.scrollTo(0, y);
+  };
+  const toggle = (key: ListKey, value: string) => {
+    toResults();
+    setFilters((cur) => ({ ...cur, [key]: cur[key].includes(value) ? cur[key].filter((v) => v !== value) : [...cur[key], value] }));
+  };
+  const flag = (key: "inStock" | "onSale") => {
+    toResults();
+    setFilters((cur) => ({ ...cur, [key]: !cur[key] }));
+  };
+  const clearAll = () => {
+    toResults();
+    setFilters(EMPTY);
+    setQ("");
+  };
 
-  const categoryParam = searchParams.get("category") ?? "";
-  const category = categories.some((c) => c.slug === categoryParam) ? categoryParam : "";
-  const sortParam = searchParams.get("sort");
-  const sort = SORT_OPTIONS.some((o) => o.value === sortParam) ? (sortParam as ProductSort) : DEFAULT_SORT;
-  // The Best Sellers and New Arrivals views pass that collection on to the
-  // product page, for its Similar Products.
-  const from: ProductCollection | null =
-    sort === "rating" ? "bestsellers" : searchParams.get("tag")?.toLowerCase() === "new" ? "new" : null;
+  type Chip = { key: string; label: string; list?: ListKey; value?: string; flag?: "inStock" | "onSale" };
+  const chips: Chip[] = [
+    ...(q ? [{ key: "q", label: `“${q}”` }] : []),
+    ...(["category", "colour", "fabric", "size", "price"] as const).flatMap((list) =>
+      f[list].map((value) => ({
+        key: `${list}-${value}`,
+        list,
+        value,
+        label:
+          list === "category"
+            ? categories.find((c) => c.slug === value)?.name ?? value
+            : list === "colour"
+              ? SHOP_COLOURS.find((c) => c.id === value)?.name ?? value
+              : list === "price"
+                ? PRICES.find((x) => x.id === value)?.label ?? value
+                : value,
+      }))
+    ),
+    ...(f.inStock ? [{ key: "in", label: t("shop.inStock"), flag: "inStock" as const }] : []),
+    ...(f.onSale ? [{ key: "sale", label: t("shop.onOffer"), flag: "onSale" as const }] : []),
+  ];
+  const chosen = chips.length;
+  const removeChip = (chip: Chip) => {
+    if (chip.list && chip.value) toggle(chip.list, chip.value);
+    else if (chip.flag) flag(chip.flag);
+    else {
+      toResults();
+      setQ("");
+    }
+  };
 
-  // replace, not push, like the search box; the transition keeps the current
-  // results up (dimmed) until the new ones arrive.
-  function setParam(key: string, value: string | null) {
-    const params = new URLSearchParams(searchParams.toString());
-    if (value) params.set(key, value);
-    else params.delete(key);
-    startTransition(() => router.replace(`${pathname}?${params.toString()}`, { scroll: false }));
-  }
+  const filterBody = (
+    <div className="border-t hairline">
+      <Group title={t("shop.filterCollection")} count={f.category.length} open>
+        {categories.map((c) => (
+          <Check key={c.slug} label={c.name} checked={f.category.includes(c.slug)} onChange={() => toggle("category", c.slug)} />
+        ))}
+      </Group>
+      {colourOptions.length > 0 && (
+        <Group title={t("shop.filterColour")} count={f.colour.length} open>
+          <div className="flex flex-wrap gap-x-4 gap-y-3 pt-1">
+            {colourOptions.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                aria-pressed={f.colour.includes(c.id)}
+                onClick={() => toggle("colour", c.id)}
+                className="group flex w-14 flex-col items-center gap-1.5 tap-highlight-none"
+              >
+                <ColourDot colour={c} active={f.colour.includes(c.id)} />
+                <span className="text-center text-[11px] leading-tight text-ink-soft">{c.name}</span>
+              </button>
+            ))}
+          </div>
+        </Group>
+      )}
+      {fabricOptions.length > 0 && (
+        <Group title={t("shop.filterFabric")} count={f.fabric.length}>
+          {fabricOptions.map((v) => (
+            <Check key={v} label={v} checked={f.fabric.includes(v)} onChange={() => toggle("fabric", v)} />
+          ))}
+        </Group>
+      )}
+      {sizeOptions.length > 0 && (
+        <Group title={t("shop.filterSize")} count={f.size.length}>
+          <div className="flex flex-wrap gap-2 pt-1">
+            {sizeOptions.map((s) => (
+              <button
+                key={s}
+                type="button"
+                aria-pressed={f.size.includes(s)}
+                onClick={() => toggle("size", s)}
+                className={`min-w-10 rounded-md border px-2.5 py-1.5 text-xs transition-colors ${
+                  f.size.includes(s) ? "border-signal bg-signal text-cream" : "hairline text-ink hover:border-signal"
+                }`}
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+        </Group>
+      )}
+      <Group title={t("shop.filterPrice")} count={f.price.length}>
+        {PRICES.map((p) => (
+          <Check key={p.id} label={p.label} checked={f.price.includes(p.id)} onChange={() => toggle("price", p.id)} />
+        ))}
+      </Group>
+      <Group title={t("shop.filterAvailability")} count={Number(f.inStock) + Number(f.onSale)}>
+        <Check label={t("shop.inStock")} checked={f.inStock} onChange={() => flag("inStock")} />
+        <Check label={t("shop.onOffer")} checked={f.onSale} onChange={() => flag("onSale")} />
+      </Group>
+    </div>
+  );
 
   return (
-    // group: the results dim while a search or a filter change is in flight.
-    <div className="group">
+    <div>
       <div
-        data-pending={isPending ? "" : undefined}
-        className="mb-6 flex flex-col items-stretch gap-3 sm:flex-row sm:items-center"
+        style={{ top: headerHeight }}
+        className="sticky z-20 -mx-4 flex h-14 items-center justify-between gap-3 border-b hairline bg-cream/95 px-4 backdrop-blur"
       >
-        <div className="flex flex-1 items-center gap-3">
-          <SearchBox />
-          <Select
-            label="Category"
-            className="w-36 md:w-44"
-            value={category}
-            options={[{ value: "", label: t("shop.all") }, ...categories.map((c) => ({ value: c.slug, label: c.name }))]}
-            onChange={(value) => setParam("category", value || null)}
-          />
-        </div>
-        <div className="flex flex-shrink-0 items-center gap-3">
-          <span className="whitespace-nowrap rounded-full border border-line px-3 py-1.5 text-sm font-semibold">
-            {products.length} {products.length === 1 ? t("shop.itemOne") : t("shop.itemMany")}
-          </span>
-          <Select
-            label="Sort by"
-            className="w-36 md:w-40"
-            value={sort}
-            options={SORT_OPTIONS.map((o) => ({ value: o.value, label: t(o.label) }))}
-            onChange={(value) => setParam("sort", value === DEFAULT_SORT ? null : value)}
-          />
+        <div className="flex min-w-0 items-center gap-4">
           <button
             type="button"
-            onClick={() => setView(view === "grid" ? "list" : "grid")}
-            aria-label={view === "grid" ? "Show as a list" : "Show as a grid"}
-            className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-md border border-signal bg-cream text-signal transition-colors hover:bg-signal hover:text-paper tap-highlight-none"
+            onClick={() => setPanel((v) => !v)}
+            aria-expanded={panel}
+            aria-controls="shop-filters"
+            className="hidden items-center gap-2 text-sm font-medium text-ink lg:flex"
           >
-            {view === "grid" ? <List className="h-4 w-4" /> : <LayoutGrid className="h-4 w-4" />}
+            <SlidersHorizontal className="h-4 w-4" /> {panel ? t("shop.hideFilters") : t("shop.showFilters")}
           </button>
+          <button type="button" onClick={() => setSheet(true)} className="flex items-center gap-2 text-sm font-medium text-ink lg:hidden">
+            <SlidersHorizontal className="h-4 w-4" /> {t("shop.filters")}
+            {chosen > 0 && ` (${chosen})`}
+          </button>
+          <span className="truncate text-sm text-ink-soft">
+            {result.length} {result.length === 1 ? t("shop.itemOne") : t("shop.itemMany")}
+          </span>
+        </div>
+        <div className="relative flex-shrink-0">
+          <select
+            aria-label="Sort by"
+            value={sort}
+            onChange={(e) => {
+              toResults();
+              setSort(e.target.value as ProductSort);
+            }}
+            className="h-9 appearance-none rounded-md border hairline bg-cream pl-3 pr-9 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal"
+          >
+            {SORT_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {t(o.label)}
+              </option>
+            ))}
+          </select>
+          <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 opacity-50" />
         </div>
       </div>
 
-      <div className="transition-opacity duration-200 group-has-data-pending:opacity-50">
-        {products.length === 0 ? (
-          <div className="rounded-lg border border-line bg-paper py-24 text-center">
-            <p className="text-xl font-semibold">{t("shop.noMatch")}</p>
-            <p className="mt-2 text-sm text-ink-soft">{t("shop.noMatchHint")}</p>
-          </div>
-        ) : (
-          <>
+      <div className="flex gap-8 pt-6">
+        {panel && (
+          <aside id="shop-filters" aria-label={t("shop.filters")} className="hidden w-[240px] shrink-0 lg:block">
             <div
-              className={`grid gap-2 md:gap-3 ${
-                view === "grid" ? "grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" : "grid-cols-1"
-              }`}
+              data-lenis-prevent
+              style={{ top: headerHeight + BAR_HEIGHT + 16, maxHeight: `calc(100svh - ${headerHeight + BAR_HEIGHT + 32}px)` }}
+              className="sticky overflow-y-auto overscroll-contain pb-4"
             >
-              {products
-                .slice(0, shown)
-                .map((product) =>
-                  view === "grid" ? (
-                    <ProductCard key={product.id} product={product} from={from} />
-                  ) : (
-                    <ListRow key={product.id} product={product} from={from} />
-                  )
-                )}
+              {filterBody}
             </div>
-            {shown < products.length && (
-              <div className="mt-10 flex justify-center">
-                <button
-                  type="button"
-                  onClick={() => setShown((n) => n + PAGE_SIZE)}
-                  className="h-11 min-w-[200px] rounded-md border border-signal bg-cream px-8 text-sm font-medium text-signal transition-colors hover:bg-signal hover:text-paper"
-                >
-                  {t("shop.more")}
-                </button>
-              </div>
-            )}
-          </>
+          </aside>
         )}
+
+        <div ref={top} className="min-w-0 flex-1">
+          {/* The chosen filters, above the products (not above the filters, so choosing one never moves them) */}
+          {chosen > 0 && (
+            <div className="mb-5 flex flex-wrap items-center gap-2">
+              {chips.map((c) => (
+                <button
+                  key={c.key}
+                  type="button"
+                  onClick={() => removeChip(c)}
+                  className="flex items-center gap-1.5 rounded-full border border-gold/60 px-3 py-1 text-xs text-ink transition-colors hover:border-ink"
+                >
+                  {c.label} <X className="h-3 w-3" />
+                </button>
+              ))}
+              <button type="button" onClick={clearAll} className="ml-1 text-xs text-ink-soft underline underline-offset-4">
+                {t("shop.clearAll")}
+              </button>
+            </div>
+          )}
+
+          {result.length === 0 ? (
+            <div className="rounded-lg border hairline bg-paper py-24 text-center">
+              <p className="text-xl font-semibold">{t("shop.noMatch")}</p>
+              <p className="mt-2 text-sm text-ink-soft">{t("shop.noMatchHint")}</p>
+              {chosen > 0 && (
+                <button type="button" onClick={clearAll} className="mt-6 rounded-full border border-signal px-6 py-2.5 text-sm font-medium text-signal hover:bg-signal hover:text-cream">
+                  {t("shop.clearAll")}
+                </button>
+              )}
+            </div>
+          ) : (
+            <>
+              <div className={`grid grid-cols-2 gap-2 md:grid-cols-3 md:gap-3 ${panel ? "lg:grid-cols-3 xl:grid-cols-4" : "lg:grid-cols-4 xl:grid-cols-5"}`}>
+                {result.slice(0, shown).map((product) => (
+                  <ProductCard key={product.id} product={product} from={from} />
+                ))}
+              </div>
+              {shown < result.length && (
+                <div className="mt-10 flex justify-center">
+                  <button
+                    type="button"
+                    onClick={() => setShown((n) => n + PAGE_SIZE)}
+                    className="h-11 min-w-[200px] rounded-md border border-signal bg-cream px-8 text-sm font-medium text-signal transition-colors hover:bg-signal hover:text-paper"
+                  >
+                    {t("shop.more")}
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+        </div>
       </div>
+
+      {sheet && (
+        <div className="fixed inset-0 z-[85] lg:hidden" role="dialog" aria-modal="true" aria-label={t("shop.filters")}>
+          <button type="button" aria-label="Close filters" onClick={() => setSheet(false)} className="sheet-fade absolute inset-0 bg-black/40" />
+          <div className="sheet-up absolute inset-x-0 bottom-0 flex max-h-[85svh] flex-col rounded-t-2xl bg-cream">
+            <div className="flex h-14 items-center justify-between px-4">
+              <p className="font-display text-xl font-bold text-ink">{t("shop.filters")}</p>
+              <button type="button" onClick={() => setSheet(false)} aria-label="Close filters" className="p-2 text-ink">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div data-lenis-prevent className="flex-1 overflow-y-auto overscroll-contain px-4">
+              {filterBody}
+            </div>
+            <div className="flex gap-3 p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))]">
+              <button type="button" onClick={clearAll} className="h-11 flex-1 rounded-md border border-signal text-sm font-medium text-signal">
+                {t("shop.clear")}
+              </button>
+              <button type="button" onClick={() => setSheet(false)} className="h-11 flex-1 rounded-md bg-signal text-sm font-medium text-cream">
+                {fillText(t("shop.showCount"), { count: result.length })}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

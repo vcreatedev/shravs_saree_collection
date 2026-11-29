@@ -24,7 +24,7 @@ export function WhatsAppButton() {
       <span className="pointer-events-none mr-3 hidden translate-x-2 whitespace-nowrap rounded-full bg-band px-4 py-2 text-xs font-medium tracking-wide text-band-fg opacity-0 shadow-lg ring-1 ring-gold/50 transition-[opacity,transform] duration-500 ease-out group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100 lg:block">
         {label}
       </span>
-      <span className="relative block h-14 w-14 transition-transform duration-500 ease-out group-hover:scale-105 group-active:scale-95 lg:h-16 lg:w-16">
+      <span className="relative block h-11 w-11 transition-transform duration-500 ease-out group-hover:scale-105 group-active:scale-95 lg:h-12 lg:w-12">
         <span aria-hidden className="whatsapp-ring absolute inset-0 rounded-full bg-gold" />
         <span className="relative grid h-full w-full place-items-center rounded-full bg-band text-gold shadow-[0_6px_16px_rgb(0_0_0/0.35)] ring-1 ring-gold/70">
           {/* The WhatsApp mark (Simple Icons, CC0), in the theme's gold */}

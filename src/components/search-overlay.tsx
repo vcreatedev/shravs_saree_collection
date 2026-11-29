@@ -9,7 +9,7 @@ import { useText } from "@/components/site-settings";
 import { productHref } from "@/components/shop/product-card";
 import { setPageScrollLocked } from "@/lib/scroll-lock";
 import { fillText } from "@/lib/site-text";
-import { formatPrice } from "@/lib/utils";
+import { formatPrice, matchesWords } from "@/lib/utils";
 import type { SearchItem } from "@/app/api/search/route";
 
 const MAX_RESULTS = 8;
@@ -25,14 +25,6 @@ function loadIndex(): Promise<SearchItem[]> {
       return [];
     });
   return indexRequest;
-}
-
-const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
-/** As the Shop page's search: every word has to start a word somewhere (so "sare" finds "saree"). */
-function matches(item: SearchItem, words: string[]) {
-  const text = item.text.toLowerCase();
-  return words.every((w) => new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRegExp(w)}`, "u").test(text));
 }
 
 /** The site search, as on Mayuri: a full-screen overlay over whatever page the shopper is on, with
@@ -65,7 +57,7 @@ export function SearchOverlay() {
   }, [open, close]);
 
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8);
-  const found = items && words.length ? items.filter((item) => matches(item, words)) : [];
+  const found = items && words.length ? items.filter((item) => matchesWords(item.text, query)) : [];
   const suggestions = [...new Set((items ?? []).map((i) => i.category).filter(Boolean))].slice(0, 10);
 
   if (!open) return null;

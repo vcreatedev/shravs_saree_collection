@@ -1,3 +1,5 @@
+import { SHOP_COLOURS } from "./color-swatches";
+
 /* Starting text for a new product's details, by collection; a collection not listed (a new one)
    starts empty and the product form's dropdowns fill it. Fabric is left to the editor: it differs
    piece to piece and must never be guessed. */
@@ -104,11 +106,7 @@ export const CHOICES = {
     "Zari Border", "Zari Weave", "Embroidered", "Hand Embroidery", "Sequin Work", "Stone Work", "Mirror Work",
     "Thread Work", "Lace Border", "Printed", "Digital Print", "Block Print", "Plain",
   ],
-  color: [
-    "Red", "Maroon", "Wine", "Pink", "Rose", "Peach", "Orange", "Mustard", "Yellow", "Green", "Bottle Green", "Mint",
-    "Teal", "Blue", "Navy", "Sky Blue", "Purple", "Violet", "Lavender", "Black", "White", "Off White", "Cream",
-    "Beige", "Gold", "Silver", "Grey", "Brown", "Multicolour",
-  ],
+  color: SHOP_COLOURS.map((c) => c.name),
   blousePiece: ["Unstitched blouse piece included", "Stitched blouse included", "Running blouse piece", "No blouse piece"],
   washCare: [...new Set([...usedIn("washCare"), "Dry clean only", "Hand wash in cold water"])],
   occasion: [...new Set([...usedIn("occasion"), "Wedding guest", "Party wear", "Office wear"])],
