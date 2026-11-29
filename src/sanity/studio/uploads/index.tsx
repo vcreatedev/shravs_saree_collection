@@ -1,7 +1,8 @@
-import { useState } from "react";
-import { getPublishedId, insert, setIfMissing, unset, useDocumentOperation, useFormValue, type ArrayOfObjectsInputProps, type ItemProps, type AssetSource, type AssetSourceComponentProps, type Tool } from "sanity";
-import { Box, Button, Card, Dialog, Stack } from "@sanity/ui";
+import { useRef, useState } from "react";
+import { insert, set, setIfMissing, unset, useClient, type ArrayOfObjectsInputProps, type AssetSource, type AssetSourceComponentProps, type Tool } from "sanity";
+import { Box, Button, Card, Dialog, Flex, Stack, Text } from "@sanity/ui";
 import { FolderIcon } from "@sanity/icons/Folder";
+import { UploadIcon } from "@sanity/icons/Upload";
 import { Library } from "./Library";
 
 /** The Uploads tab next to Structure: the folders and photos, managed. */
@@ -31,59 +32,141 @@ function UploadsSource(props: AssetSourceComponentProps) {
 
 export const uploadsAssetSource: AssetSource = { name: "shravs-uploads", title: "Uploads", icon: FolderIcon, component: UploadsSource };
 
-const MARK = { position: "absolute", left: 4, top: 4, zIndex: 1, fontSize: 10, fontWeight: 600, lineHeight: 1.2, padding: "2px 6px", borderRadius: 20, whiteSpace: "nowrap" } as const;
+type Photo = { _key: string; asset?: { _ref?: string } };
 
-/** Each product photo, as on Mayuri: "★ Main" on the first (shown first on cards and the product page);
- *  "Make main" on the others moves that photo to the front. */
-export function MainPhotoItem(props: ItemProps) {
-  const photos = (useFormValue(["images"]) ?? []) as { _key: string }[];
-  const { patch } = useDocumentOperation(getPublishedId(String(useFormValue(["_id"]) || "")), "product");
-  const key = (props.value as { _key?: string })._key;
-  const makeMain = () => {
-    const photo = photos.find((p) => p._key === key);
-    if (photo) patch.execute([{ set: { images: [photo, ...photos.filter((p) => p._key !== key)] } }]);
-  };
-  return (
-    <div style={{ position: "relative" }}>
-      {props.renderDefault(props)}
-      {props.index === 0 ? (
-        <span style={{ ...MARK, background: "#64132f", color: "#fff8ec" }}>★ Main</span>
-      ) : props.readOnly ? null : (
-        <button type="button" onClick={makeMain} style={{ ...MARK, background: "rgba(255, 248, 236, .95)", color: "#64132f", border: "1px solid #c99a3b", cursor: "pointer" }}>
-          Make main
-        </button>
-      )}
-    </div>
-  );
+/** image-<id>-<w>x<h>-<ext> → a small thumbnail from the CDN */
+function thumb(ref: string | undefined, projectId?: string, dataset?: string) {
+  const m = ref?.match(/^image-([a-zA-Z0-9]+)-(\d+x\d+)-(\w+)$/);
+  return m && projectId && dataset ? `https://cdn.sanity.io/images/${projectId}/${dataset}/${m[1]}-${m[2]}.${m[3]}?w=240&h=320&fit=crop&auto=format` : null;
 }
 
-/** The product's photos with "Add from Uploads" to add many at once. */
+/* The product's photos, as on Mayuri: the first is the main photo ("★ Main photo", shown first on cards
+   and the product page); every other photo has "Make main", move left/right and remove. Add photos by
+   uploading (several at once, or drag them in) or from Uploads. */
 export function PhotosInput(props: ArrayOfObjectsInputProps) {
-  const [open, setOpen] = useState(false);
+  const { onChange, readOnly } = props;
+  const photos = (props.value ?? []) as Photo[];
+  const client = useClient({ apiVersion: "2026-02-01" });
+  const { projectId, dataset } = client.config();
+  const picker = useRef<HTMLInputElement>(null);
+  const [library, setLibrary] = useState(false);
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const [over, setOver] = useState(false);
+
   const addPhotos = (ids: string[]) => {
-    // A slot made with "Add item" and left without a photo would sit before the new ones as a blank first photo
-    const blank = ((props.value ?? []) as { _key: string; asset?: unknown }[]).filter((i) => !i.asset);
-    props.onChange([
-      ...blank.map((i) => unset([{ _key: i._key }])),
-      setIfMissing([]),
-      insert(ids.map((id) => ({ _type: "image", _key: crypto.randomUUID().slice(0, 12), asset: { _type: "reference", _ref: id } })), "after", [-1]),
-    ]);
-    setOpen(false);
+    const have = new Set(photos.map((p) => p.asset?._ref));
+    const items = ids.filter((id) => !have.has(id)).map((id) => ({ _type: "image", _key: crypto.randomUUID().slice(0, 12), asset: { _type: "reference", _ref: id } }));
+    if (items.length) onChange([setIfMissing([]), insert(items, "after", [-1])]);
+    setLibrary(false);
   };
+
+  const upload = async (files: File[]) => {
+    const images = files.filter((f) => f.type.startsWith("image/"));
+    if (!images.length || readOnly) return;
+    setError("");
+    for (let i = 0; i < images.length; i++) {
+      setBusy(`Uploading photo ${i + 1} of ${images.length}…`);
+      try {
+        const asset = await client.assets.upload("image", images[i], { filename: images[i].name });
+        addPhotos([asset._id]);
+      } catch (err) {
+        setError(`${images[i].name} could not be uploaded: ${(err as Error).message}`);
+      }
+    }
+    setBusy("");
+  };
+
+  const move = (from: number, to: number) => {
+    if (to < 0 || to >= photos.length || from === to) return;
+    const next = [...photos];
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
+    onChange(set(next));
+  };
+
   return (
     <Stack gap={3}>
-      {props.renderDefault(props)}
-      <Button icon={FolderIcon} text="Add from Uploads" mode="ghost" disabled={props.readOnly} onClick={() => setOpen(true)} />
-      {open && (
-        <Dialog id="uploads-add" header="Add photos from Uploads" width={4} onClose={() => setOpen(false)}>
-          <Box padding={4}>
-            <Library
-              pick={{
-                multiple: true,
-                onPick: addPhotos,
-                marked: ((props.value ?? []) as { asset?: { _ref?: string } }[]).map((i) => i.asset?._ref).filter((r): r is string => Boolean(r)),
+      <div
+        onDragOver={(e) => {
+          e.preventDefault();
+          setOver(true);
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setOver(false);
+          upload([...e.dataTransfer.files]);
+        }}
+        style={{ border: `1.5px dashed ${over ? "#64132f" : "rgba(201, 154, 59, .5)"}`, borderRadius: 8, padding: 10 }}
+      >
+        {photos.length > 0 && (
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(110px, 1fr))", gap: 8, marginBottom: 10 }}>
+            {photos.map((p, i) => {
+              const src = thumb(p.asset?._ref, projectId, dataset);
+              return (
+                <figure key={p._key} style={{ margin: 0, border: `1px solid ${i === 0 ? "#c99a3b" : "rgba(201, 154, 59, .35)"}`, borderRadius: 6, overflow: "hidden", background: "#fff" }}>
+                  <div style={{ position: "relative", aspectRatio: "3 / 4", background: "#fbf3e4" }}>
+                    {src && <img src={src} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />}
+                    {i === 0 && <span style={{ ...TAG, background: "#64132f", color: "#fff8ec" }}>★ Main photo</span>}
+                    {!readOnly && (
+                      <button type="button" title="Remove this photo" onClick={() => onChange(unset([{ _key: p._key }]))} style={REMOVE}>
+                        ✕
+                      </button>
+                    )}
+                  </div>
+                  {!readOnly && (
+                    <div style={{ display: "flex", gap: 4, padding: 4, alignItems: "center" }}>
+                      <button type="button" title="Move left" disabled={i === 0} onClick={() => move(i, i - 1)} style={SMALL}>
+                        ‹
+                      </button>
+                      {i === 0 ? (
+                        <span style={{ flex: 1, textAlign: "center", fontSize: 11, color: "#7a6a5c" }}>Shown first</span>
+                      ) : (
+                        <button type="button" onClick={() => move(i, 0)} style={{ ...SMALL, flex: 1, color: "#64132f", fontWeight: 600 }}>
+                          Make main
+                        </button>
+                      )}
+                      <button type="button" title="Move right" disabled={i === photos.length - 1} onClick={() => move(i, i + 1)} style={SMALL}>
+                        ›
+                      </button>
+                    </div>
+                  )}
+                </figure>
+              );
+            })}
+          </div>
+        )}
+        {!readOnly && (
+          <Flex gap={2} wrap="wrap" align="center">
+            <Button icon={UploadIcon} text={photos.length ? "Upload more" : "Upload photos"} tone="primary" disabled={Boolean(busy)} onClick={() => picker.current?.click()} />
+            <Button icon={FolderIcon} text="Add from Uploads" mode="ghost" disabled={Boolean(busy)} onClick={() => setLibrary(true)} />
+            <Text size={1} muted>
+              {busy || "Select several at once, or drag them here."}
+            </Text>
+            <input
+              ref={picker}
+              type="file"
+              accept="image/*"
+              multiple
+              hidden
+              onChange={(e) => {
+                upload([...(e.currentTarget.files ?? [])]);
+                e.currentTarget.value = "";
               }}
             />
+          </Flex>
+        )}
+        {error && (
+          <Text size={1} style={{ color: "#9e1b32", marginTop: 8 }}>
+            {error}
+          </Text>
+        )}
+      </div>
+      {library && (
+        <Dialog id="uploads-add" header="Add photos from Uploads" width={4} onClose={() => setLibrary(false)}>
+          <Box padding={4}>
+            <Library pick={{ multiple: true, onPick: addPhotos, marked: photos.map((p) => p.asset?._ref).filter((r): r is string => Boolean(r)) }} />
           </Box>
         </Dialog>
       )}
@@ -91,3 +174,6 @@ export function PhotosInput(props: ArrayOfObjectsInputProps) {
   );
 }
 
+const TAG = { position: "absolute", left: 6, top: 6, fontSize: 11, fontWeight: 600, padding: "3px 8px", borderRadius: 20 } as const;
+const REMOVE = { position: "absolute", right: 6, top: 6, border: 0, width: 24, height: 24, borderRadius: 12, background: "rgba(30, 20, 16, .7)", color: "#fff", cursor: "pointer", fontSize: 11, lineHeight: "24px", padding: 0 } as const;
+const SMALL = { border: "1px solid rgba(201, 154, 59, .45)", background: "#fff", borderRadius: 4, padding: "3px 7px", cursor: "pointer", fontSize: 12, color: "#2b1d16" } as const;

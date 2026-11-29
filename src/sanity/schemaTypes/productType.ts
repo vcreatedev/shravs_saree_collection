@@ -1,7 +1,7 @@
 import { defineArrayMember, defineField, defineType, getPublishedId } from "sanity";
 import { codeKey, nextProductCode } from "../../lib/product-code";
 import { CHOICES } from "../../lib/product-defaults";
-import { MainPhotoItem, PhotosInput } from "../studio/uploads";
+import { PhotosInput } from "../studio/uploads";
 import { CategoryDefaultsInput } from "../studio/CategoryDefaultsInput";
 import { ColourInput } from "../studio/ColourInput";
 import { ProductPageForm } from "../studio/ProductPageForm";
@@ -154,15 +154,7 @@ export const productType = defineType({
       type: "array",
       description: "The ★ Main photo is shown first, on cards and the product page; the next one shows when a shopper points at the card.",
       components: { input: PhotosInput },
-      options: { layout: "grid" },
-      of: [
-        defineArrayMember({
-          type: "image",
-          options: { hotspot: true },
-          components: { item: MainPhotoItem },
-          fields: [defineField({ name: "alt", title: "Alt Text", type: "string", description: "e.g. Full drape view" })],
-        }),
-      ],
+      of: [defineArrayMember({ type: "image" })],
       validation: (rule) => rule.min(1).error("At least one product photo is required"),
     }),
     defineField({

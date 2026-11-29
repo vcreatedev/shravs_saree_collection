@@ -36,7 +36,8 @@ export const categoryType = defineType({
       title: "Sizes",
       type: "array",
       of: [{ type: "string" }],
-      options: { list: ALL_SIZES, layout: "grid" },
+      // Titles given, or Sanity shows "1-2 Y" as "1 2 Y"
+      options: { list: ALL_SIZES.map((size) => ({ title: size, value: size })), layout: "grid" },
       description:
         "For ready-to-wear (gowns, dresses, frocks, blouses…): tick the sizes it comes in, and a new product here starts with them. Leave empty for sarees.",
     }),
