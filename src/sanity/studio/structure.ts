@@ -2,6 +2,7 @@ import type { StructureBuilder, StructureResolver } from "sanity/structure";
 import { TEXT_GROUPS, textDocId } from "../../lib/site-text";
 import { SINGLETON_TYPES } from "../schemaTypes";
 import { OrderedListPane, type OrderedListOptions } from "./OrderedListPane";
+import { ThemePane } from "./ThemePane";
 
 /* Shravs Saree Collection - Studio menu, following VSN Vastraa's: one item per page of the site,
    and inside it one item per section of that page, top to bottom. Everything the site shows is
@@ -87,6 +88,8 @@ export const structure: StructureResolver = (S) =>
             .filter('(_originalId in path("drafts.**") || _id in path("drafts.**")) && _type in ["product", "category", "heroBanner"]')
             .defaultOrdering([{ field: "_updatedAt", direction: "desc" }])
         ),
+      // The site's colours, switched with a click (ThemePane)
+      S.listItem().id("theme").title("Theme").child(S.component(ThemePane).id("theme").title("Theme")),
       S.divider(),
 
       page(S, "page-home", "Homepage", [

@@ -7,7 +7,6 @@ import { getSiteSettings, type SiteSettings } from "@/lib/catalog";
 import { siteText, type TextKey } from "@/lib/site-text";
 import { IS_PRODUCTION_DEPLOY, SITE_URL } from "@/lib/site-url";
 import { logoShareImages, squareImage } from "@/sanity/image";
-import { SET_THEME_SCRIPT } from "@/lib/theme";
 
 const playfairDisplay = Playfair_Display({
   variable: "--font-playfair",
@@ -128,7 +127,7 @@ const jsonLd = ({ logo, storeName, phoneLink, supportEmail }: SiteSettings) => (
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const settings = await getSiteSettings();
   return (
-    // The Studio's Site Theme; the theme script may swap in the visitor's own pick before React hydrates - an expected mismatch.
+    // The Site Theme, set in the Studio (Theme): every visitor sees it.
     <html
       lang="en"
       className={`${playfairDisplay.variable} ${inter.variable} h-full`}
@@ -136,8 +135,6 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
     >
       <head>
-        {/* The theme button's saved pick (components/theme-switcher.tsx), while the button is on */}
-        {settings.showThemeButton && <script dangerouslySetInnerHTML={{ __html: SET_THEME_SCRIPT }} />}
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd(settings)).replace(/</g, "\\u003c") }}

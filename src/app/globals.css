@@ -39,8 +39,7 @@
   --raw-champagne: #e8cc8a;
 }
 
-/* The earlier themes (commit be9a596), to compare with the current one above
-   through the theme button (components/theme-switcher.tsx, dev site only).
+/* The other themes, picked in the Studio's Theme (studio/ThemePane; lib/theme.ts).
    Each overrides the same tokens on <html data-theme="...">; the band's
    secondary tokens (band-soft, band-accent, ...) stay the current ones. */
 

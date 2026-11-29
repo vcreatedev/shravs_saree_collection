@@ -10,7 +10,6 @@ import { SplashScreen } from "@/components/splash-screen";
 import { getSiteSettings } from "@/lib/catalog";
 import { draftMode } from "next/headers";
 import { VisualEditing } from "next-sanity/visual-editing";
-import { ThemeSwitcher } from "@/components/theme-switcher";
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
   const [settings, { isEnabled: preview }] = await Promise.all([getSiteSettings(), draftMode()]);
@@ -25,8 +24,6 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       <BottomNav />
       <CartDrawer />
       <SearchOverlay />
-      {/* Storefront Settings → Brand → "Show theme button" */}
-      {settings.showThemeButton && <ThemeSwitcher siteTheme={settings.siteTheme} />}
       {/* Previewing from the Studio's Presentation tab: the page refreshes as drafts change */}
       {preview && <VisualEditing />}
     </SiteSettingsProvider>

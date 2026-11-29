@@ -10,7 +10,7 @@ import {
   describeLinks,
   type SiteLink,
 } from "../../lib/site-links";
-import { THEMES } from "../../lib/theme";
+import { DEFAULT_THEME, THEMES } from "../../lib/theme";
 
 /* A menu or footer link: a page of the shop ("/shop?tag=new") or a full web address */
 const linkList = (name: string, title: string, builtIn: SiteLink[]) =>
@@ -79,23 +79,15 @@ export const siteSettingsType = defineType({
         "Square, at least 512 × 512 px. Shown in the header, footer and loading screen, as the browser tab and phone home-screen icon, in the Studio, and when links to the shop are shared.",
       validation: (rule) => rule.required(),
     }),
+    // The site's colours: picked in the Studio's own Theme item (studio/ThemePane), Midnight Wine until then
     defineField({
       name: "siteTheme",
       title: "Site Theme",
       type: "string",
       group: "brand",
-      description: "The colours every visitor sees. Published changes show on the site right away.",
+      hidden: true,
       options: { list: THEMES.map((t) => ({ title: t.name, value: t.id })) },
-      initialValue: "current",
-    }),
-    defineField({
-      name: "showThemeButton",
-      title: "Show Theme Button",
-      type: "boolean",
-      group: "brand",
-      description:
-        "A palette button at the bottom left lets each visitor try the other themes on their own device. Turn off to show everyone the Site Theme only.",
-      initialValue: true,
+      initialValue: DEFAULT_THEME,
     }),
 
     /* ── Contact ── */
