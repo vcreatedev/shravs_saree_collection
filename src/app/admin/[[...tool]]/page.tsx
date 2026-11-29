@@ -9,5 +9,7 @@ export { metadata, viewport } from "next-sanity/studio";
 export const dynamic = "force-static";
 
 export default function AdminStudioPage() {
-  return <NextStudio config={config} />;
+  // Light only, as the theme (sanity/studio/theme.ts) is: on a computer set to dark mode, Sanity's
+  // newer colours otherwise turn dark while the panes stay light, and field labels go pale grey.
+  return <NextStudio config={config} scheme="light" />;
 }
