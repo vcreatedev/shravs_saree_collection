@@ -120,7 +120,7 @@ export function SiteFooter({ settings }: { settings: SiteSettings }) {
   ];
   return (
     // The bottom padding keeps the last lines clear of the phone tab bar and the WhatsApp button above it.
-    <footer className="w-full border-t border-gold/40 bg-band pb-[calc(9rem+env(safe-area-inset-bottom,0px))] text-band-fg lg:pb-0">
+    <footer className="w-full border-t border-gold/40 bg-band pb-[calc(9rem+env(safe-area-inset-bottom,0px))] text-band-fg lg:pb-0 [@media(orientation:landscape)_and_(max-height:500px)]:pb-6">
       {/* Bottom padding = the copyright's top padding (pt-5), so its lines sit in the middle of their band */}
       <div className="w-full px-4 pb-5 pt-5 lg:pt-6">
         <div className="hidden items-start justify-between gap-10 lg:flex">

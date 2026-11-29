@@ -19,7 +19,7 @@ export function WhatsAppButton() {
       target="_blank"
       rel="noopener noreferrer"
       aria-label={label}
-      className="whatsapp-float group fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-4 z-40 flex items-center tap-highlight-none lg:bottom-8 lg:right-8"
+      className="whatsapp-float group fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-4 z-40 flex items-center tap-highlight-none lg:bottom-8 lg:right-8 [@media(orientation:landscape)_and_(max-height:500px)]:bottom-4"
     >
       <span className="pointer-events-none mr-3 hidden translate-x-2 whitespace-nowrap rounded-full bg-band px-4 py-2 text-xs font-medium tracking-wide text-band-fg opacity-0 shadow-lg ring-1 ring-gold/50 transition-[opacity,transform] duration-500 ease-out group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100 lg:block">
         {label}

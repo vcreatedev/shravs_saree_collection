@@ -59,7 +59,7 @@ export function BottomNav() {
   return (
     <nav
       aria-label="Quick links"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-gold/40 bg-band pb-[env(safe-area-inset-bottom)] text-band-fg shadow-[0_-4px_20px_rgb(0_0_0/0.3)] lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-gold/40 bg-band pb-[env(safe-area-inset-bottom)] text-band-fg shadow-[0_-4px_20px_rgb(0_0_0/0.3)] lg:hidden [@media(orientation:landscape)_and_(max-height:500px)]:hidden"
     >
       <div className="flex h-[4.25rem] items-stretch justify-around px-0.5">
         {TABS_BEFORE_CART.map((tab) => (

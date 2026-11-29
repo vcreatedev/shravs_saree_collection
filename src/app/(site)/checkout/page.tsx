@@ -190,14 +190,16 @@ export default function CheckoutPage() {
             <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
               <input
                 required
+                autoComplete="name"
                 placeholder={t("checkout.name")}
                 value={address.customerName}
                 onChange={(e) => updateField("customerName", e.target.value)}
-                className="col-span-2 w-full rounded-lg border hairline bg-paper px-4 py-3 text-sm focus:border-signal focus:outline-none"
+                className="w-full rounded-lg sm:col-span-2 border hairline bg-paper px-4 py-3 text-sm focus:border-signal focus:outline-none"
               />
               <input
                 required
                 type="email"
+                autoComplete="email"
                 placeholder={t("checkout.email")}
                 value={address.email}
                 onChange={(e) => updateField("email", e.target.value)}
@@ -206,6 +208,7 @@ export default function CheckoutPage() {
               <input
                 required
                 type="tel"
+                autoComplete="tel"
                 placeholder={t("checkout.phone")}
                 value={address.phone}
                 onChange={(e) => updateField("phone", e.target.value)}
@@ -213,13 +216,15 @@ export default function CheckoutPage() {
               />
               <input
                 required
+                autoComplete="street-address"
                 placeholder={t("checkout.address")}
                 value={address.address}
                 onChange={(e) => updateField("address", e.target.value)}
-                className="col-span-2 w-full rounded-lg border hairline bg-paper px-4 py-3 text-sm focus:border-signal focus:outline-none"
+                className="w-full rounded-lg sm:col-span-2 border hairline bg-paper px-4 py-3 text-sm focus:border-signal focus:outline-none"
               />
               <input
                 required
+                autoComplete="address-level2"
                 placeholder={t("checkout.city")}
                 value={address.city}
                 onChange={(e) => updateField("city", e.target.value)}
@@ -227,6 +232,7 @@ export default function CheckoutPage() {
               />
               <input
                 required
+                autoComplete="address-level1"
                 placeholder={t("checkout.state")}
                 value={address.state}
                 onChange={(e) => updateField("state", e.target.value)}
@@ -238,6 +244,7 @@ export default function CheckoutPage() {
                   inputMode="numeric"
                   pattern="\d{6}"
                   title="A 6-digit pincode"
+                  autoComplete="postal-code"
                   placeholder={t("checkout.pincode")}
                   value={address.pincode}
                   onChange={(e) => updatePincode(e.target.value)}
