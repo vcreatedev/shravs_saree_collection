@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { ObjectInputMember, useClient, type FieldMember, type ObjectInputProps, type ObjectMember } from "sanity";
-import { Card, Flex, Stack, Text } from "@sanity/ui";
+import { ObjectInputMember, set, useClient, type FieldMember, type ObjectInputProps, type ObjectMember } from "sanity";
+import { Button, Card, Flex, Stack, Text } from "@sanity/ui";
+import { nextFreeCode } from "./uploads/data";
 
 /* The product form laid out like the product page a shopper sees, as on Mayuri: the photos on the left;
    on the right, top to bottom as on the page, the collection, name, code, labels, price, description,
@@ -108,6 +109,9 @@ export function ProductPageForm(props: ObjectInputProps) {
     />
   );
 
+  // A code another product already has (the field's own check): said at the top, with a way out
+  const codeTaken = value.productCode ? byName.get("productCode")?.field.validation.find((v) => v.level === "error")?.message : undefined;
+
   const filled = (s: Slot) => (s.filledBy ?? s.fields).some((f) => !isEmpty(value[f]));
   const essentialsDone = ESSENTIALS.filter(filled).length;
   const shown = ALL.filter((s) => s.fields.some((f) => !hide.has(f) && byName.has(f)));
@@ -150,6 +154,21 @@ export function ProductPageForm(props: ObjectInputProps) {
           <span style={{ transform: `scaleX(${essentialsDone / ESSENTIALS.length})` }} />
         </div>
       </Card>
+      {codeTaken && (
+        <Card padding={3} radius={2} tone="critical" border role="alert">
+          <Flex gap={3} align="center" wrap="wrap">
+            <Text size={1} weight="semibold" style={{ flex: 1, minWidth: 200 }}>
+              ⚠ {codeTaken} {"It can't be published until the code is changed."}
+            </Text>
+            <Button
+              text="Use the next free code"
+              tone="critical"
+              disabled={props.readOnly}
+              onClick={async () => props.onChange(set(await nextFreeCode(client), ["productCode"]))}
+            />
+          </Flex>
+        </Card>
+      )}
 
       <div className="sp-pf-grid">
         <div className="sp-pf-col sp-pf-left">{LEFT.map(slot)}</div>

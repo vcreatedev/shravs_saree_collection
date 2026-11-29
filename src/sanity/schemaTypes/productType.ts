@@ -1,7 +1,7 @@
 import { defineArrayMember, defineField, defineType, getPublishedId } from "sanity";
-import { codeKey, nextProductCode } from "../../lib/product-code";
 import { CHOICES } from "../../lib/product-defaults";
 import { PhotosInput } from "../studio/uploads";
+import { codeTakenBy, nextFreeCode } from "../studio/uploads/data";
 import { CategoryDefaultsInput } from "../studio/CategoryDefaultsInput";
 import { ColourInput } from "../studio/ColourInput";
 import { ProductPageForm } from "../studio/ProductPageForm";
@@ -22,9 +22,7 @@ export const productType = defineType({
   // One page laid out like the product page, with a skeleton for each empty box (studio/ProductPageForm),
   // as on Mayuri - in place of tabs, which would hide most fields from it.
   components: { input: ProductPageForm },
-  initialValue: async (_params, { getClient }) => ({
-    productCode: nextProductCode(await getClient({ apiVersion: "2026-02-01" }).fetch<string[]>(`*[_type == "product"].productCode`)),
-  }),
+  initialValue: async (_params, { getClient }) => ({ productCode: await nextFreeCode(getClient({ apiVersion: "2026-02-01" })) }),
   fields: [
     /* ── 1. Overview ── */
     defineField({
@@ -43,19 +41,11 @@ export const productType = defineType({
       description: "Filled in with the next free code. Shown on invoices, shipping labels and WhatsApp questions.",
       validation: (rule) => [
         rule.required().error("Product code is required"),
-        /* refuses a code another product (draft or published) already has,
-           ignoring case, dashes and spaces */
+        // refuses a code another product (draft or published) already has; Publish stays off until it is changed
         rule.custom(async (code, context) => {
           if (!code || !context.document?._id) return true;
-          const client = context.getClient({ apiVersion: "2026-02-01" });
-          const others: { title?: string; productCode?: string }[] = await client.fetch(
-            `*[_type == "product" && !sanity::versionOf($id) && defined(productCode)]{title, productCode}`,
-            { id: getPublishedId(context.document._id) }
-          );
-          const taken = others.find((p) => codeKey(p.productCode) === codeKey(code));
-          return taken
-            ? `"${code.trim()}" is already used by "${taken.title || "another product"}". Product codes must be unique.`
-            : true;
+          const taken = await codeTakenBy(context.getClient({ apiVersion: "2026-02-01" }), code, getPublishedId(context.document._id));
+          return taken ? `"${code.trim()}" is already used by "${taken}". Every product needs its own code.` : true;
         }),
       ],
     }),

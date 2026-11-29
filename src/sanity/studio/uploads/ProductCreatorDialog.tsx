@@ -28,7 +28,8 @@ import { PRODUCT_DEFAULT_FIELDS, productDefaultsFor } from "@/lib/product-defaul
 import { colourName, textOn } from "@/lib/colour-names";
 import {
   createProductFromPhotos,
-  generateProductCode,
+  codeTakenBy,
+  nextFreeCode,
   loadCategories,
   loadPhotosById,
   type CategoryOption,
@@ -322,7 +323,8 @@ export function ProductCreatorDialog({ open, onClose, photos, client, onSuccess,
       setRepeat(null);
       setColours([]);
       setPreviewColour(0);
-      setProductCode(generateProductCode());
+      setProductCode("");
+      nextFreeCode(client).then(setProductCode, () => {});
       setTitle("");
       setPrice("");
       setOriginalPrice("");
@@ -333,7 +335,7 @@ export function ProductCreatorDialog({ open, onClose, photos, client, onSuccess,
       setError(null);
     }, 0);
     return () => clearTimeout(timer);
-  }, [open, photoKey]);
+  }, [open, photoKey, client]);
 
   // Collections, with their default text
   useEffect(() => {
@@ -457,6 +459,12 @@ export function ProductCreatorDialog({ open, onClose, photos, client, onSuccess,
     setBusy(true);
     setError(null);
     try {
+      const taken = await codeTakenBy(client, productCode);
+      if (taken) {
+        setError(`Product code "${productCode.trim()}" is already used by "${taken}". Every product needs its own code: press "New" for the next free one.`);
+        return;
+      }
+
       const created = await createProductFromPhotos(client, {
         title: title.trim(),
         categoryId,
@@ -596,7 +604,7 @@ export function ProductCreatorDialog({ open, onClose, photos, client, onSuccess,
                         onChange={(e) => setProductCode(e.currentTarget.value)}
                       />
                     </Box>
-                    <Button mode="ghost" text="New" onClick={() => setProductCode(generateProductCode())} />
+                    <Button mode="ghost" text="New" onClick={() => nextFreeCode(client).then(setProductCode, () => {})} />
                   </Flex>
                 </Field>
                 <Field label="Selling price (₹) *">

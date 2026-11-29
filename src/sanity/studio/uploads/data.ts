@@ -1,4 +1,5 @@
 import type { SanityClient } from "sanity";
+import { codeKey, nextProductCode } from "@/lib/product-code";
 
 /**
  * The Uploads library: photos (Sanity image assets marked with a `library` field) kept in folders, which are documents
@@ -293,13 +294,21 @@ export function slugify(str: string): string {
   );
 }
 
-export function generateProductCode(prefix = "SRV"): string {
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  let random = "";
-  for (let i = 0; i < 4; i++) {
-    random += chars.charAt(Math.floor(Math.random() * chars.length));
-  }
-  return `${prefix}-${random}`;
+/** The next free product code (SRV-007 after SRV-006), counting every product, drafts included. */
+export async function nextFreeCode(client: SanityClient): Promise<string> {
+  return nextProductCode(await client.fetch<string[]>(`*[_type == "product"].productCode`));
+}
+
+/** The title of another product (draft or published) that already has this code, ignoring case, dashes
+ *  and spaces; null when it is free. `id` is the product itself, left out. */
+export async function codeTakenBy(client: SanityClient, code: string, id = ""): Promise<string | null> {
+  if (!code.trim()) return null;
+  const others = await client.fetch<{ title?: string; productCode?: string }[]>(
+    `*[_type == "product" && !sanity::versionOf($id) && defined(productCode)]{title, productCode}`,
+    { id: id || "-" }
+  );
+  const taken = others.find((p) => codeKey(p.productCode) === codeKey(code));
+  return taken ? taken.title || "another product" : null;
 }
 
 const imageRef = (id: string, alt?: string) => ({
