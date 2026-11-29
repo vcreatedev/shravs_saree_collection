@@ -60,7 +60,7 @@ export function CartDrawer() {
       <div
         onClick={close}
         aria-label="Close cart backdrop"
-        className={`absolute inset-0 bg-[#022318]/60 backdrop-blur-sm transition-opacity duration-300 ${
+        className={`absolute inset-0 bg-black/60 backdrop-blur-sm transition-opacity duration-300 ${
           isOpen ? "opacity-100" : "opacity-0"
         }`}
       />
@@ -70,12 +70,12 @@ export function CartDrawer() {
         role="dialog"
         aria-modal="true"
         aria-label="Shopping Bag"
-        className={`absolute right-0 top-0 flex h-full w-full max-w-[440px] flex-col bg-[#FAF9F6] border-l border-gold/30 shadow-[-15px_0_50px_rgba(0,0,0,0.28)] transition-transform duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`absolute right-0 top-0 flex h-full w-full max-w-[440px] flex-col bg-paper border-l border-gold/30 shadow-[-15px_0_50px_rgba(0,0,0,0.28)] transition-transform duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           isOpen ? "translate-x-0" : "translate-x-full"
         }`}
       >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-gold/20 px-6 py-5 bg-[#FAF9F6] flex-shrink-0">
+        <div className="flex items-center justify-between border-b border-gold/20 px-6 py-5 bg-paper flex-shrink-0">
           <div className="flex items-baseline gap-2">
             <h2 className="font-display text-2xl font-semibold text-signal tracking-tight">{t("bag.title")}</h2>
             <span className="font-serif text-sm font-semibold text-gold tracking-wide">({totalCount})</span>
@@ -92,7 +92,7 @@ export function CartDrawer() {
         </div>
 
         {/* Free Shipping & Authenticity Proposition Strip */}
-        <div className="flex items-center justify-center gap-2 border-b border-gold/20 bg-gradient-to-r from-[#F0E8D9] via-[#F9F5EE] to-[#F0E8D9] px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-[#5C4113] flex-shrink-0">
+        <div className="flex items-center justify-center gap-2 border-b border-gold/20 bg-cream px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-ink-soft flex-shrink-0">
           <Sparkles className="h-3.5 w-3.5 text-gold flex-shrink-0" />
           <span>{t("bag.strip")}</span>
         </div>
@@ -111,7 +111,7 @@ export function CartDrawer() {
               <Link
                 href="/shop"
                 onClick={close}
-                className="mt-3 inline-flex items-center gap-2 rounded-full bg-signal px-6 py-3 text-xs font-bold uppercase tracking-wider text-[#fff8ec] hover:bg-signal-dark transition-colors shadow-sm"
+                className="mt-3 inline-flex items-center gap-2 rounded-full bg-signal px-6 py-3 text-xs font-bold uppercase tracking-wider text-cream hover:bg-signal-dark transition-colors shadow-sm"
               >
                 <span>{t("bag.browse")}</span>
                 <ArrowRight className="h-4 w-4" />
@@ -122,7 +122,7 @@ export function CartDrawer() {
               {items.map((item) => (
                 <li key={`${item.productId}-${item.color}-${item.size}`} className="flex gap-4 py-4">
                   {/* Saree Thumbnail */}
-                  <div className="relative h-24 w-20 flex-shrink-0 overflow-hidden rounded-md bg-[#fff8ec] border border-gold/20 shadow-sm">
+                  <div className="relative h-24 w-20 flex-shrink-0 overflow-hidden rounded-md bg-cream border border-gold/20 shadow-sm">
                     {item.image && (
                       <Image
                         src={item.image}
@@ -165,7 +165,7 @@ export function CartDrawer() {
 
                     <div className="mt-2 flex items-center justify-between">
                       {/* Quantity Stepper */}
-                      <div className="inline-flex items-center rounded-full border border-gold/40 bg-white px-2 py-0.5 shadow-sm">
+                      <div className="inline-flex items-center rounded-full border border-gold/40 bg-paper px-2 py-0.5 shadow-sm">
                         <button
                           onClick={() => updateQuantity(item.productId, item.quantity - 1, item.color, item.size)}
                           className="p-1 text-ink-soft hover:text-signal transition-colors"
@@ -200,7 +200,7 @@ export function CartDrawer() {
 
         {/* Footer / Checkout CTA */}
         {items.length > 0 && (
-          <div className="border-t border-gold/20 bg-[#FAF9F6] px-6 py-5 flex-shrink-0 shadow-[0_-10px_20px_rgba(0,0,0,0.03)]">
+          <div className="border-t border-gold/20 bg-paper px-6 py-5 flex-shrink-0 shadow-[0_-10px_20px_rgba(0,0,0,0.03)]">
             <div className="mb-1 flex items-center justify-between text-sm">
               <span className="font-serif text-ink-soft">{t("bag.subtotal")}</span>
               <span className="font-serif text-lg font-bold text-signal">{formatPrice(subtotal)}</span>
@@ -212,7 +212,7 @@ export function CartDrawer() {
             <Link
               href="/checkout"
               onClick={close}
-              className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-signal py-3.5 text-center text-xs font-bold uppercase tracking-widest text-[#fff8ec] hover:bg-signal-dark transition-all shadow-md active:scale-[0.99]"
+              className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-signal py-3.5 text-center text-xs font-bold uppercase tracking-widest text-cream hover:bg-signal-dark transition-all shadow-md active:scale-[0.99]"
             >
               <span>{t("bag.checkout")}</span>
               <ArrowRight className="h-4 w-4" />

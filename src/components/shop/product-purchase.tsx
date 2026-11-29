@@ -99,7 +99,8 @@ export function ProductPurchase({ product }: { product: Product }) {
     if (busy) return;
     setBusy(true);
     addItem(buildLine());
-    openCart();
+    // Straight to checkout: adding opens the bag drawer, which would sit over the checkout page.
+    useCartStore.getState().close();
     router.push("/checkout");
   }
 
