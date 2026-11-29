@@ -6,6 +6,8 @@ import { Box, Button, Card, Flex, Stack, Text, TextInput } from "@sanity/ui";
 import { AddIcon } from "@sanity/icons/Add";
 import { SearchIcon } from "@sanity/icons/Search";
 import { DragHandleIcon } from "@sanity/icons/DragHandle";
+import { EyeOpenIcon } from "@sanity/icons/EyeOpen";
+import { EyeClosedIcon } from "@sanity/icons/EyeClosed";
 import { productKey, rankForMove } from "@/lib/product-order";
 import { useDragSort } from "./useDragSort";
 
@@ -33,20 +35,21 @@ type Raw = {
   inStock?: boolean;
   stock?: number;
   count?: number;
+  showInShop?: boolean;
 };
 
-type Row = { id: string; docIds: string[]; title: string; details: string; image?: string; key: number; added: string; draft: boolean };
+type Row = { id: string; docIds: string[]; title: string; details: string; image?: string; key: number; added: string; draft: boolean; shown: boolean };
 
 const API = { apiVersion: "2026-02-01" };
 
 const QUERY = {
   product: (filter: string) => `*[_type == "product"${filter}]{
     _id, title, "code": productCode, price, "category": category->title, "image": images[0].asset->url,
-    "added": _createdAt, orderRank, inStock,
+    "added": _createdAt, orderRank, inStock, showInShop,
     "stock": select(count(sizes) > 0 => math::sum(sizes[].stockQuantity), stockQuantity)
   }`,
   category: (filter: string) => `*[_type == "category"${filter}]{
-    _id, title, "image": image.asset->url, "added": _createdAt, orderRank,
+    _id, title, "image": image.asset->url, "added": _createdAt, orderRank, showInShop,
     "count": count(*[_type == "product" && !(_id in path("drafts.**")) && category._ref == ^._id])
   }`,
 };
@@ -79,6 +82,7 @@ function toRows(type: OrderedListOptions["type"], raw: Raw[]): Row[] {
         key: type === "product" ? productKey(r.orderRank, r.added) : (r.orderRank ?? 0),
         added: r.added ?? "",
         draft: !pub,
+        shown: r.showInShop !== false,
       };
     })
     .sort((a, b) => a.key - b.key || b.added.localeCompare(a.added));
@@ -142,6 +146,20 @@ export function OrderedListPane(props: { options?: Record<string, unknown> }) {
   };
   const { container, handleProps, rowStyle } = useDragSort(reorder, !q);
 
+  // The eye: shows or hides it in the shop, saved at once like the order
+  const toggleShown = async (row: Row) => {
+    setRows((rs) => rs && rs.map((r) => (r.id === row.id ? { ...r, shown: !row.shown } : r)));
+    setError("");
+    try {
+      const tx = client.transaction();
+      for (const id of row.docIds) tx.patch(id, (p) => p.set({ showInShop: !row.shown }));
+      await tx.commit();
+    } catch (err) {
+      setError(`Could not change it: ${(err as Error).message}`);
+      load();
+    }
+  };
+
   return (
     <Stack gap={2} padding={2} className="sp-ordered">
       {/* ChildLink is a plain link: the whole row is clickable, without link colours */}
@@ -159,7 +177,7 @@ export function OrderedListPane(props: { options?: Record<string, unknown> }) {
         <Button icon={AddIcon} text={type === "product" ? "New product" : "New collection"} tone="primary" fontSize={1} onClick={() => router.navigateIntent("create", { type })} />
       </Flex>
       <Text size={1} muted>
-        Drag ⋮⋮ to change the order the shop shows them in. It is saved at once.
+        Drag ⋮⋮ to change the order the shop shows them in; the eye shows or hides one in the shop. Both are saved at once.
       </Text>
       {error && (
         <Card padding={3} radius={2} tone="critical">
@@ -189,7 +207,8 @@ export function OrderedListPane(props: { options?: Record<string, unknown> }) {
                 <Box {...handle} padding={1} style={{ ...handle.style, color: "#a89c90", flex: "none" }}>
                   <DragHandleIcon style={{ fontSize: 21, display: "block" }} />
                 </Box>
-                <Box flex={1} style={{ minWidth: 0 }} className="row-link">
+                {/* A hidden one is faded; its buttons stay at full strength */}
+                <Box flex={1} style={{ minWidth: 0, opacity: r.shown ? 1 : 0.55 }} className="row-link">
                   <ChildLink childId={r.id}>
                     <Flex align="center" gap={3}>
                       {r.image ? (
@@ -201,6 +220,7 @@ export function OrderedListPane(props: { options?: Record<string, unknown> }) {
                       <Stack gap={2} style={{ minWidth: 0 }}>
                         <Text size={1} weight="medium" textOverflow="ellipsis">
                           {r.title}
+                          {!r.shown && " (hidden)"}
                         </Text>
                         <Text size={1} muted textOverflow="ellipsis">
                           {r.details}
@@ -209,6 +229,14 @@ export function OrderedListPane(props: { options?: Record<string, unknown> }) {
                     </Flex>
                   </ChildLink>
                 </Box>
+                <Button
+                  mode="bleed"
+                  tone={r.shown ? "positive" : "caution"}
+                  icon={r.shown ? EyeOpenIcon : EyeClosedIcon}
+                  onClick={() => toggleShown(r)}
+                  title={r.shown ? "Shown in the shop. Click to hide it." : "Hidden from the shop. Click to show it."}
+                  aria-label={r.shown ? `Hide ${r.title} from the shop` : `Show ${r.title} in the shop`}
+                />
               </Flex>
             </Card>
           );

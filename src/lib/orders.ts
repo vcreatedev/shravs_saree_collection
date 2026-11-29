@@ -61,7 +61,7 @@ export async function createPendingOrder(lines: CartLine[], address: CheckoutAdd
   if (lines.length === 0) throw new OrderValidationError("Your bag is empty.");
 
   const ids = [...new Set(lines.map((l) => l.productId))];
-  const query = `*[_type == "product" && _id in $ids]{
+  const query = `*[_type == "product" && _id in $ids && showInShop != false]{
     _id, title, "slug": slug.current, productCode, price, inStock, stockQuantity, weightKg, packageCm,
     "image": images[0].asset->url,
     sizes[]{ _key, size, stockQuantity },

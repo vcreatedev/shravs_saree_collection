@@ -57,8 +57,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       categories: { slug: string; updatedAt: string }[];
       products: { slug: string; updatedAt: string }[];
     }>(`{
-      "categories": *[_type == "category" && defined(slug.current)]{ "slug": slug.current, "updatedAt": _updatedAt },
-      "products": *[_type == "product" && defined(slug.current)]{ "slug": slug.current, "updatedAt": _updatedAt }
+      "categories": *[_type == "category" && defined(slug.current) && showInShop != false]{ "slug": slug.current, "updatedAt": _updatedAt },
+      "products": *[_type == "product" && defined(slug.current) && showInShop != false]{ "slug": slug.current, "updatedAt": _updatedAt }
     }`);
 
     const categoryRoutes: MetadataRoute.Sitemap = categories.map((cat) => ({

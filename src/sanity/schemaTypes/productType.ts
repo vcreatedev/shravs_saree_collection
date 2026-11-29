@@ -214,7 +214,14 @@ export const productType = defineType({
       ],
     }),
 
-    /* ── 5. Badges ── */
+    /* ── 5. Visibility & badges ── */
+    defineField({
+      name: "showInShop",
+      title: "Show in Shop",
+      type: "boolean",
+      initialValue: true,
+      description: "Off hides it everywhere in the shop (and its page), without deleting it. The eye in the product lists does the same.",
+    }),
     defineField({
       name: "isNewArrival",
       title: "New Arrival",
@@ -265,8 +272,9 @@ export const productType = defineType({
       inStock: "inStock",
       stockQuantity: "stockQuantity",
       sizes: "sizes",
+      showInShop: "showInShop",
     },
-    prepare({ title, productCode, price, media, isBestSeller, isNewArrival, inStock, stockQuantity, sizes }) {
+    prepare({ title, productCode, price, media, isBestSeller, isNewArrival, inStock, stockQuantity, sizes, showInShop }) {
       const badges = [isBestSeller && "★ Best Seller", isNewArrival && "✦ New"].filter(Boolean);
       // The same count the shop goes by (lib/catalog.ts): each size's stock when it has sizes.
       const sizeList = (sizes ?? []) as { stockQuantity?: number }[];
@@ -275,7 +283,7 @@ export const productType = defineType({
         : Math.max(0, stockQuantity ?? 0);
       const stock = inStock === false || pieces === 0 ? "Sold out" : `${pieces} in stock`;
       return {
-        title: title || "Untitled product",
+        title: `${title || "Untitled product"}${showInShop === false ? " (hidden)" : ""}`,
         subtitle: `${productCode || "No SKU"}${price ? ` · ₹${Number(price).toLocaleString("en-IN")}` : ""} · ${stock}${
           badges.length ? ` · ${badges.join(" ")}` : ""
         }`,

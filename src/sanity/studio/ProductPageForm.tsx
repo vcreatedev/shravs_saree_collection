@@ -34,7 +34,7 @@ const RIGHT: Slot[] = [
   { id: "category", fields: ["category"], hint: "Fills in the details, and the sizes for ready-to-wear.", essential: true },
   { id: "name", fields: ["title"], essential: true },
   { id: "code", fields: ["productCode"], essential: true },
-  { id: "labels", fields: ["isNewArrival", "isBestSeller"] },
+  { id: "labels", fields: ["showInShop", "isNewArrival", "isBestSeller"] },
   { id: "price", fields: ["price", "originalPrice"], essential: true, filledBy: ["price"] },
   { id: "description", fields: ["description"], essential: true },
   { id: "options", fields: ["optionName", "variants"], hint: "Colour options, each with its own photo.", filledBy: ["variants"] },

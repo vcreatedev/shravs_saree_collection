@@ -15,6 +15,9 @@ import {
 import { SITE_TEXT, TEXT_GROUPS, textDocId, textField, type SiteTextValues } from "./site-text";
 import { testPrice } from "./test-mode";
 import { PRODUCT_ORDER } from "./product-order";
+
+/** A product or collection is in the shop unless "Show in shop" is turned off (the Studio's eye) */
+const SHOWN = "showInShop != false";
 import { isThemeId, type ThemeId } from "./theme";
 import type { Category, Product, ProductFilters, ProductSort } from "@/types";
 
@@ -178,7 +181,7 @@ const ORDER: Record<ProductSort, string> = {
 };
 
 export async function getProducts(filters: ProductFilters): Promise<Product[]> {
-  const conditions = ['_type == "product"', "defined(slug.current)"];
+  const conditions = ['_type == "product"', "defined(slug.current)", SHOWN];
   const params: Record<string, unknown> = {};
 
   // Every word of the search has to appear somewhere - title, description,
@@ -205,19 +208,19 @@ export async function getProducts(filters: ProductFilters): Promise<Product[]> {
 }
 
 export function getProductBySlug(slug: string): Promise<Product | null> {
-  return fetchContent<RawProduct | null>(`*[_type == "product" && slug.current == $slug][0] ${PRODUCT_PROJECTION}`, {
+  return fetchContent<RawProduct | null>(`*[_type == "product" && slug.current == $slug && ${SHOWN}][0] ${PRODUCT_PROJECTION}`, {
     slug,
   }).then((raw) => (raw ? toProduct(raw) : null));
 }
 
 export function getAllProductSlugs(): Promise<string[]> {
-  return fetchContent<string[]>(`*[_type == "product" && defined(slug.current)].slug.current`);
+  return fetchContent<string[]>(`*[_type == "product" && defined(slug.current) && ${SHOWN}].slug.current`);
 }
 
 /** Up to 8 products tagged New for the homepage, newest first. */
 export function getNewArrivals(): Promise<Product[]> {
   return fetchProducts(
-    `*[_type == "product" && defined(slug.current) && isNewArrival == true] | order(_createdAt desc) [0...8] ${PRODUCT_PROJECTION}`
+    `*[_type == "product" && defined(slug.current) && ${SHOWN} && isNewArrival == true] | order(_createdAt desc) [0...8] ${PRODUCT_PROJECTION}`
   );
 }
 
@@ -225,7 +228,7 @@ export function getNewArrivals(): Promise<Product[]> {
  * Seller first, then the newest. */
 export function getBestSellers(): Promise<Product[]> {
   return fetchProducts(
-    `*[_type == "product" && defined(slug.current)] | order(isBestSeller desc, _createdAt desc) [0...8] ${PRODUCT_PROJECTION}`
+    `*[_type == "product" && defined(slug.current) && ${SHOWN}] | order(isBestSeller desc, _createdAt desc) [0...8] ${PRODUCT_PROJECTION}`
   );
 }
 
@@ -236,7 +239,7 @@ const RELATED_LIMIT = 8;
  * catalog so a small category still fills the row. */
 export function getRelatedProducts(categoryId: string, excludeId: string): Promise<Product[]> {
   return fetchProducts(
-    `*[_type == "product" && defined(slug.current) && _id != $excludeId]
+    `*[_type == "product" && defined(slug.current) && ${SHOWN} && _id != $excludeId]
       | order(select(category._ref == $categoryId => 0, 1) asc, _createdAt desc) [0...${RELATED_LIMIT}] ${PRODUCT_PROJECTION}`,
     { categoryId, excludeId }
   );
@@ -246,7 +249,7 @@ export function getRelatedProducts(categoryId: string, excludeId: string): Promi
 
 export function getCategories(): Promise<Category[]> {
   return fetchContent<Category[]>(
-    `*[_type == "category" && defined(slug.current)] | order(coalesce(orderRank, 0) asc, lower(title) asc) {
+    `*[_type == "category" && defined(slug.current) && ${SHOWN}] | order(coalesce(orderRank, 0) asc, lower(title) asc) {
       "id": _id, "name": title, "slug": slug.current, "image": image.asset->url, "description": coalesce(description, "")
     }`
   );

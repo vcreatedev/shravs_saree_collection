@@ -20,6 +20,13 @@ export const categoryType = defineType({
       placeholder: "e.g. Silk Sarees",
       validation: (rule) => rule.required().error("Category title is required"),
     }),
+    defineField({
+      name: "showInShop",
+      title: "Show in Shop",
+      type: "boolean",
+      initialValue: true,
+      description: "Off takes it out of Shop by Category and the shop's filters, without deleting it. Its products stay unless hidden themselves.",
+    }),
     // The web address (/shop?category=…): made from the title on Publish, then kept so links keep working.
     defineField({ name: "slug", title: "Collection URL Slug", type: "slug", hidden: true, options: { source: "title", maxLength: 96 } }),
     defineField({
@@ -52,9 +59,9 @@ export const categoryType = defineType({
     }),
   ],
   preview: {
-    select: { title: "title", sizes: "sizes", media: "image" },
-    prepare: ({ title, sizes, media }) => ({
-      title,
+    select: { title: "title", sizes: "sizes", media: "image", showInShop: "showInShop" },
+    prepare: ({ title, sizes, media, showInShop }) => ({
+      title: `${title ?? ""}${showInShop === false ? " (hidden)" : ""}`,
       subtitle: (sizes as string[] | undefined)?.length ? `Sizes: ${(sizes as string[]).join(", ")}` : "No sizes",
       media,
     }),
