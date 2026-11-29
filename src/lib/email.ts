@@ -63,7 +63,11 @@ async function send(
 
 /** The customer's order confirmation, styled in boutique luxury with the invoice PDF attached. */
 export async function sendOrderConfirmation(order: Order, settings: SiteSettings): Promise<SendResult> {
-  const pdf = await generateInvoicePdf(order, settings);
+  // The email still goes out if the invoice can't be made; the order page offers it to download.
+  const pdf = await generateInvoicePdf(order, settings).catch((error) => {
+    console.error(`[email] Invoice PDF for ${order.orderNumber} failed`, error);
+    return null;
+  });
   const a = order.shippingAddress;
   const storeName = settings.storeName || "Shravs Saree Collection";
 
@@ -328,7 +332,7 @@ export async function sendOrderConfirmation(order: Order, settings: SiteSettings
     to: order.customer.email,
     subject: `Order Confirmed #${order.orderNumber} · ${escape(storeName)}`,
     html: emailHtml,
-    attachments: [{ filename: `Invoice-${order.orderNumber}.pdf`, content: Buffer.from(pdf) }],
+    attachments: pdf ? [{ filename: `Invoice-${order.orderNumber}.pdf`, content: Buffer.from(pdf) }] : undefined,
   });
 }
 

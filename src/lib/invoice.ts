@@ -1,4 +1,4 @@
-import { PDFDocument, StandardFonts, rgb, type PDFImage } from "pdf-lib";
+import { PDFDocument, StandardFonts, breakTextIntoLines, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
 import type { Order } from "@/types";
 import type { SiteSettings } from "./catalog";
 
@@ -13,6 +13,33 @@ const FOREST = rgb(0.082, 0.502, 0.239); // #15803d success
 
 function money(value: number) {
   return `Rs. ${Math.round(value).toLocaleString("en-IN")}`;
+}
+
+/* The PDF's built-in Helvetica draws only Western (WinAnsi) characters and throws on any other,
+   so every string from the order and the Studio passes through here first.
+   shortcut: Telugu/Hindi text prints as "?"; embed a Unicode font (@pdf-lib/fontkit + Noto Sans) if
+   customers or product names start using those scripts. */
+const pdfSafe = (text: string, drawable: Set<number>) =>
+  text
+    .replace(/₹\s?/g, "Rs. ")
+    .replace(/\s+/g, " ")
+    .replace(/[^]/gu, (ch) => (drawable.has(ch.codePointAt(0)!) ? ch : "?"));
+
+/** Every string in the order and settings made drawable (image URLs are plain ASCII, so unchanged). */
+const safeCopy = <T,>(value: T, drawable: Set<number>): T =>
+  JSON.parse(JSON.stringify(value), (_key, v) => (typeof v === "string" ? pdfSafe(v, drawable) : v));
+
+/** Cuts text with "…" so it fits a column instead of running into the next one. */
+function clip(text: string, font: PDFFont, size: number, maxWidth: number) {
+  if (font.widthOfTextAtSize(text, size) <= maxWidth) return text;
+  let cut = text;
+  while (cut && font.widthOfTextAtSize(`${cut}…`, size) > maxWidth) cut = cut.slice(0, -1);
+  return `${cut.trimEnd()}…`;
+}
+
+/** A small copy from Sanity's image CDN (JPEG thumbnails, PNG logo) rather than the full upload. */
+function sized(url: string, width: number, format: "jpg" | "png") {
+  return url.startsWith("https://cdn.sanity.io/") ? `${url}?w=${width}&fm=${format}` : url;
 }
 
 async function fetchImageBytes(url: string): Promise<Uint8Array | null> {
@@ -40,16 +67,26 @@ async function embedImage(pdf: PDFDocument, url: string): Promise<PDFImage | nul
   }
 }
 
-export async function generateInvoicePdf(order: Order, settings: SiteSettings): Promise<Uint8Array> {
-  const STORE_NAME = settings.storeName || "Shravs Saree Collection";
+const A4: [number, number] = [595.28, 841.89];
+
+export async function generateInvoicePdf(rawOrder: Order, rawSettings: SiteSettings): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
-  const page = pdf.addPage([595.28, 841.89]); // A4
-  const { width, height } = page.getSize();
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const drawable = new Set(font.getCharacterSet());
+  const order = safeCopy(rawOrder, drawable);
+  const settings = safeCopy(rawSettings, drawable);
+  const STORE_NAME = settings.storeName || "Shravs Saree Collection";
+  let page: PDFPage = pdf.addPage(A4);
+  const { width, height } = page.getSize();
 
   const marginX = 40;
   const contentWidth = width - marginX * 2;
+  // Fetched together up front, not one by one while drawing
+  const [logoImg, ...thumbs] = await Promise.all([
+    settings.logo ? embedImage(pdf, sized(settings.logo, 200, "png")) : null,
+    ...order.items.map((item) => (item.image ? embedImage(pdf, sized(item.image, 96, "jpg")) : null)),
+  ]);
 
   // 1. Top Decorative Brand Bar
   page.drawRectangle({
@@ -71,21 +108,25 @@ export async function generateInvoicePdf(order: Order, settings: SiteSettings): 
   let y = height - 55;
   let brandTextX = marginX;
 
-  if (settings.logo) {
-    const logoImg = await embedImage(pdf, settings.logo);
-    if (logoImg) {
-      const logoSize = 42;
-      page.drawImage(logoImg, {
-        x: marginX,
-        y: y - 10,
-        width: logoSize,
-        height: logoSize,
-      });
-      brandTextX = marginX + logoSize + 12;
-    }
+  if (logoImg) {
+    const logoSize = 42;
+    page.drawImage(logoImg, {
+      x: marginX,
+      y: y - 10,
+      width: logoSize,
+      height: logoSize,
+    });
+    brandTextX = marginX + logoSize + 12;
   }
 
-  page.drawText(STORE_NAME, {
+  // Invoice Title Badge (Top Right); the brand text stops short of it
+  const badgeWidth = 130;
+  const badgeHeight = 36;
+  const badgeX = width - marginX - badgeWidth;
+  const badgeY = height - 70;
+  const brandWidth = badgeX - 12 - brandTextX;
+
+  page.drawText(clip(STORE_NAME, bold, 18, brandWidth), {
     x: brandTextX,
     y,
     size: 18,
@@ -94,7 +135,7 @@ export async function generateInvoicePdf(order: Order, settings: SiteSettings): 
   });
 
   y -= 14;
-  page.drawText(settings.tagline || "HANDPICKED SAREES · WOVEN WITH A STORY", {
+  page.drawText(clip(settings.tagline || "HANDPICKED SAREES · WOVEN WITH A STORY", bold, 7.5, brandWidth), {
     x: brandTextX,
     y,
     size: 7.5,
@@ -103,19 +144,16 @@ export async function generateInvoicePdf(order: Order, settings: SiteSettings): 
   });
 
   y -= 13;
-  page.drawText(`${settings.location || "Hyderabad, Telangana, India"} | Care: ${settings.supportEmail || "support@store.com"} | ${settings.displayPhone || ""}`, {
+  const contactLine = [settings.location || "Hyderabad, Telangana, India", settings.supportEmail && `Care: ${settings.supportEmail}`, settings.displayPhone]
+    .filter(Boolean)
+    .join(" | ");
+  page.drawText(clip(contactLine, font, 7.5, brandWidth), {
     x: brandTextX,
     y,
     size: 7.5,
     font,
     color: SOFT,
   });
-
-  // Invoice Title Badge (Top Right)
-  const badgeWidth = 130;
-  const badgeHeight = 36;
-  const badgeX = width - marginX - badgeWidth;
-  const badgeY = height - 70;
 
   page.drawRectangle({
     x: badgeX,
@@ -126,15 +164,16 @@ export async function generateInvoicePdf(order: Order, settings: SiteSettings): 
     borderColor: GOLD,
     borderWidth: 0.8,
   });
-  page.drawText("TAX INVOICE", {
-    x: badgeX + 22,
+  // Not "Tax Invoice": that needs the store's GSTIN, HSN codes and a GST breakup, which this doesn't show.
+  page.drawText("INVOICE", {
+    x: badgeX + (badgeWidth - bold.widthOfTextAtSize("INVOICE", 11)) / 2,
     y: badgeY + 20,
     size: 11,
     font: bold,
     color: WINE,
   });
   page.drawText("Original for Recipient", {
-    x: badgeX + 16,
+    x: badgeX + (badgeWidth - font.widthOfTextAtSize("Original for Recipient", 8)) / 2,
     y: badgeY + 8,
     size: 8,
     font,
@@ -164,6 +203,7 @@ export async function generateInvoicePdf(order: Order, settings: SiteSettings): 
   page.drawText("ORDER DATE", { x: marginX + colW + 10, y: metaY, size: 7.5, font: bold, color: GOLD });
   page.drawText(
     new Date(order.createdAt).toLocaleDateString("en-IN", {
+      timeZone: "Asia/Kolkata",
       day: "2-digit",
       month: "short",
       year: "numeric",
@@ -190,18 +230,15 @@ export async function generateInvoicePdf(order: Order, settings: SiteSettings): 
   y -= 48;
   page.drawText("BILLED & DELIVERING TO:", { x: marginX, y, size: 8, font: bold, color: GOLD });
   y -= 13;
-  page.drawText(order.customer.name, { x: marginX, y, size: 10, font: bold, color: INK });
+  page.drawText(clip(order.customer.name, bold, 10, contentWidth), { x: marginX, y, size: 10, font: bold, color: INK });
   y -= 12;
-  page.drawText(`${order.shippingAddress.address}, ${order.shippingAddress.city}, ${order.shippingAddress.state} – ${order.shippingAddress.pincode}`, {
-    x: marginX,
-    y,
-    size: 8.5,
-    font,
-    color: SOFT,
-    maxWidth: contentWidth - 40,
-  });
-  y -= 11;
-  page.drawText(`Phone: ${order.customer.phone} · Email: ${order.customer.email}`, {
+  const address = `${order.shippingAddress.address}, ${order.shippingAddress.city}, ${order.shippingAddress.state} – ${order.shippingAddress.pincode}`;
+  // A long address takes more lines, and everything below moves down with it
+  for (const line of breakTextIntoLines(address, [" "], contentWidth, (t) => font.widthOfTextAtSize(t, 8.5)).slice(0, 4)) {
+    page.drawText(line, { x: marginX, y, size: 8.5, font, color: SOFT });
+    y -= 11;
+  }
+  page.drawText(clip(`Phone: ${order.customer.phone} · Email: ${order.customer.email}`, font, 8.5, contentWidth), {
     x: marginX,
     y,
     size: 8.5,
@@ -209,59 +246,63 @@ export async function generateInvoicePdf(order: Order, settings: SiteSettings): 
     color: SOFT,
   });
 
-  // 5. Items Table Header
+  // 5. Items Table Header (repeated at the top of each extra page)
+  const drawTableHeader = () => {
+    page.drawRectangle({
+      x: marginX,
+      y: y - 5,
+      width: contentWidth,
+      height: 22,
+      color: WINE,
+    });
+    page.drawText("DRAPE & SPECIFICATION", { x: marginX + 10, y: y + 2, size: 7.5, font: bold, color: rgb(1, 1, 1) });
+    page.drawText("CODE", { x: marginX + 230, y: y + 2, size: 7.5, font: bold, color: rgb(1, 1, 1) });
+    page.drawText("QTY", { x: marginX + 310, y: y + 2, size: 7.5, font: bold, color: rgb(1, 1, 1) });
+    page.drawText("RATE", { x: marginX + 370, y: y + 2, size: 7.5, font: bold, color: rgb(1, 1, 1) });
+    page.drawText("TOTAL", { x: width - marginX - 60, y: y + 2, size: 7.5, font: bold, color: rgb(1, 1, 1) });
+    y -= 12;
+  };
   y -= 26;
-  page.drawRectangle({
-    x: marginX,
-    y: y - 5,
-    width: contentWidth,
-    height: 22,
-    color: WINE,
-  });
-
-  page.drawText("DRAPE & SPECIFICATION", { x: marginX + 10, y: y + 2, size: 7.5, font: bold, color: rgb(1, 1, 1) });
-  page.drawText("CODE", { x: marginX + 230, y: y + 2, size: 7.5, font: bold, color: rgb(1, 1, 1) });
-  page.drawText("QTY", { x: marginX + 310, y: y + 2, size: 7.5, font: bold, color: rgb(1, 1, 1) });
-  page.drawText("RATE", { x: marginX + 370, y: y + 2, size: 7.5, font: bold, color: rgb(1, 1, 1) });
-  page.drawText("TOTAL", { x: width - marginX - 60, y: y + 2, size: 7.5, font: bold, color: rgb(1, 1, 1) });
-
-  y -= 12;
+  drawTableHeader();
   const thumbSize = 32;
+  const rowHeight = thumbSize + 10;
 
-  // 6. Item Rows
-  for (const item of order.items) {
-    if (y < 160) break;
+  // 6. Item Rows - every item is listed; a row that wouldn't fit above the footer starts a new page
+  for (const [index, item] of order.items.entries()) {
+    if (y - rowHeight < 70) {
+      page = pdf.addPage(A4);
+      y = height - 50;
+      drawTableHeader();
+    }
     const rowTop = y;
 
-    if (item.image) {
-      const itemImg = await embedImage(pdf, item.image);
-      if (itemImg) {
-        const scale = Math.min(thumbSize / itemImg.width, thumbSize / itemImg.height);
-        const w = itemImg.width * scale;
-        const h = itemImg.height * scale;
-        page.drawImage(itemImg, {
-          x: marginX + 10 + (thumbSize - w) / 2,
-          y: rowTop - thumbSize + (thumbSize - h) / 2,
-          width: w,
-          height: h,
-        });
-      }
+    const itemImg = thumbs[index];
+    if (itemImg) {
+      const scale = Math.min(thumbSize / itemImg.width, thumbSize / itemImg.height);
+      const w = itemImg.width * scale;
+      const h = itemImg.height * scale;
+      page.drawImage(itemImg, {
+        x: marginX + 10 + (thumbSize - w) / 2,
+        y: rowTop - thumbSize + (thumbSize - h) / 2,
+        width: w,
+        height: h,
+      });
     }
 
     const titleX = marginX + 10 + thumbSize + 8;
+    const columnWidth = marginX + 225 - titleX;
     const variantInfo = [item.color ? `Color: ${item.color}` : "", item.size ? `Size: ${item.size}` : ""].filter(Boolean).join(" · ");
 
-    page.drawText(item.name.slice(0, 42), {
+    page.drawText(clip(item.name, bold, 9, columnWidth), {
       x: titleX,
       y: rowTop - 12,
       size: 9,
       font: bold,
       color: INK,
-      maxWidth: 170,
     });
 
     if (variantInfo) {
-      page.drawText(variantInfo, {
+      page.drawText(clip(variantInfo, font, 7.5, columnWidth), {
         x: titleX,
         y: rowTop - 22,
         size: 7.5,
@@ -271,7 +312,7 @@ export async function generateInvoicePdf(order: Order, settings: SiteSettings): 
     }
 
     // Code
-    page.drawText(item.code || "—", { x: marginX + 230, y: rowTop - 14, size: 8, font, color: SOFT });
+    page.drawText(clip(item.code || "—", font, 8, 75), { x: marginX + 230, y: rowTop - 14, size: 8, font, color: SOFT });
     // Qty
     page.drawText(String(item.quantity), { x: marginX + 315, y: rowTop - 14, size: 8.5, font, color: INK });
     // Rate
@@ -279,7 +320,7 @@ export async function generateInvoicePdf(order: Order, settings: SiteSettings): 
     // Line Total
     page.drawText(money(item.price * item.quantity), { x: width - marginX - 60, y: rowTop - 14, size: 8.5, font: bold, color: INK });
 
-    y = rowTop - thumbSize - 10;
+    y = rowTop - rowHeight;
     page.drawLine({
       start: { x: marginX, y: y + 4 },
       end: { x: width - marginX, y: y + 4 },
@@ -288,7 +329,11 @@ export async function generateInvoicePdf(order: Order, settings: SiteSettings): 
     });
   }
 
-  // 7. Totals Summary & Boutique Seal
+  // 7. Totals Summary & Boutique Seal - kept together, on a new page if they'd reach the footer
+  if (y < 130) {
+    page = pdf.addPage(A4);
+    y = height - 60;
+  }
   y -= 8;
   const totalsLeft = width - marginX - 180;
 
@@ -329,7 +374,7 @@ export async function generateInvoicePdf(order: Order, settings: SiteSettings): 
     borderColor: GOLD,
     borderWidth: 0.8,
   });
-  page.drawText("✓ BOUTIQUE VERIFIED AUTHENTIC", {
+  page.drawText("BOUTIQUE VERIFIED AUTHENTIC", {
     x: marginX + 12,
     y: sealY + 2,
     size: 8,
@@ -367,7 +412,12 @@ export async function generateInvoicePdf(order: Order, settings: SiteSettings): 
     color: INK,
   });
   page.drawText(
-    `For any assistance, styling, or queries: Call / WhatsApp ${settings.displayPhone || "+91 91212 38445"} · Email: ${settings.supportEmail || "support@store.com"}`,
+    clip(
+      `For any assistance, styling, or queries: Call / WhatsApp ${settings.displayPhone || "+91 91212 38445"} · Email: ${settings.supportEmail || "support@store.com"}`,
+      font,
+      7.5,
+      contentWidth
+    ),
     {
       x: marginX,
       y: 28,
