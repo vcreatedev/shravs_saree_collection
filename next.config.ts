@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { IS_PRODUCTION_DEPLOY } from "./src/lib/site-url";
 
 const nextConfig: NextConfig = {
   images: {
@@ -20,9 +21,9 @@ const nextConfig: NextConfig = {
   // Studio's Presentation preview at /admin is same-origin), no MIME sniffing,
   // and no full URLs leaked to other sites.
   async headers() {
-    // Preview (dev) deployments and local runs: search engines stay out (robots.ts says the same).
+    // Search engines stay out everywhere but the live shop at its own domain (robots.ts says the same).
     const noindex =
-      process.env.VERCEL_ENV === "production"
+      IS_PRODUCTION_DEPLOY
         ? []
         : [{ source: "/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] }];
     return [

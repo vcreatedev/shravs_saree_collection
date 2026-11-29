@@ -10,11 +10,12 @@
 
 const env = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "");
 const https = (host?: string) => (host ? `https://${host}` : undefined);
-const vercelEnv = process.env.NEXT_PUBLIC_VERCEL_ENV;
+// The plain VERCEL_* forms too, for next.config.ts at build time
+const vercelEnv = process.env.NEXT_PUBLIC_VERCEL_ENV ?? process.env.VERCEL_ENV;
 
 export const SITE_URL =
   (env && !env.includes("localhost") ? env : undefined) ??
-  https(process.env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL) ??
+  https(process.env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL ?? process.env.VERCEL_PROJECT_PRODUCTION_URL) ??
   "https://www.sravsboutique.com";
 
 export const APP_URL =
@@ -24,5 +25,7 @@ export const APP_URL =
     : undefined) ??
   (vercelEnv ? SITE_URL : "http://localhost:3000");
 
-/** True on the live shop's deployment (Vercel production); false on previews and locally */
-export const IS_PRODUCTION_DEPLOY = vercelEnv === "production";
+/** True on the live shop's deployment: Vercel production at the shop's own domain. False on previews,
+ *  locally, and on a production copy of the project served at a *.vercel.app address (search engines
+ *  would otherwise index a duplicate of the shop). */
+export const IS_PRODUCTION_DEPLOY = vercelEnv === "production" && !new URL(SITE_URL).hostname.endsWith(".vercel.app");
