@@ -38,6 +38,7 @@ type ProductForOrder = {
   inStock: boolean | null;
   stockQuantity: number | null;
   weightKg: number | null;
+  packageCm: OrderLine["packageCm"] | null;
   image: string | null;
   sizes: { _key: string; size: string; stockQuantity: number | null }[] | null;
   variants: { name: string; image: string | null; inStock: boolean | null }[] | null;
@@ -61,7 +62,7 @@ export async function createPendingOrder(lines: CartLine[], address: CheckoutAdd
 
   const ids = [...new Set(lines.map((l) => l.productId))];
   const query = `*[_type == "product" && _id in $ids]{
-    _id, title, "slug": slug.current, productCode, price, inStock, stockQuantity, weightKg,
+    _id, title, "slug": slug.current, productCode, price, inStock, stockQuantity, weightKg, packageCm,
     "image": images[0].asset->url,
     sizes[]{ _key, size, stockQuantity },
     variants[]{ name, "image": image.asset->url, inStock }
@@ -106,6 +107,7 @@ export async function createPendingOrder(lines: CartLine[], address: CheckoutAdd
       ...(line.size ? { size: line.size } : {}),
       ...(sizeKey ? { sizeKey } : {}),
       weightKg: product.weightKg ?? 0.5,
+      ...(product.packageCm ? { packageCm: product.packageCm } : {}),
     };
   });
 

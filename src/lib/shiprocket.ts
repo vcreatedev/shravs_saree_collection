@@ -162,13 +162,31 @@ export function parcelWeight(order: Order): number {
   return order.items.reduce((sum, item) => sum + (item.weightKg || 0.5) * item.quantity, 0);
 }
 
+/** One box for the order: as long and wide as its largest piece, the pieces stacked (couriers price
+ * by this volume). Each product's Packed Size from the Studio, else a folded saree's 30 × 25 × 5 cm. */
+export function parcelSize(order: Order): { length: number; breadth: number; height: number } {
+  const sizes = order.items.map((item) => ({
+    length: item.packageCm?.length || 30,
+    breadth: item.packageCm?.breadth || 25,
+    height: (item.packageCm?.height || 5) * item.quantity,
+  }));
+  return {
+    length: Math.max(...sizes.map((s) => s.length)),
+    breadth: Math.max(...sizes.map((s) => s.breadth)),
+    height: Math.min(30, sizes.reduce((sum, s) => sum + s.height, 0)),
+  };
+}
+
+/** "2026-11-30 00:36": the order's time in India, as Shiprocket shows it */
+const istDateTime = (iso: string) => new Date(new Date(iso).getTime() + 330 * 60_000).toISOString().slice(0, 16).replace("T", " ");
+
 /** Creates the order in Shiprocket; it then needs a courier (assignCourier). */
 export async function createShiprocketOrder(order: Order): Promise<{ srOrderId: string; shipmentId: string }> {
   const { first, last } = splitName(order.customer.name);
   const data = await request<{ order_id?: number; shipment_id?: number; status?: string }>("/orders/create/adhoc", {
     body: {
       order_id: order.orderNumber,
-      order_date: order.createdAt.slice(0, 16).replace("T", " "),
+      order_date: istDateTime(order.createdAt),
       pickup_location: requireEnv("SHIPROCKET_PICKUP_LOCATION"),
       billing_customer_name: first,
       billing_last_name: last,
@@ -189,9 +207,7 @@ export async function createShiprocketOrder(order: Order): Promise<{ srOrderId: 
       payment_method: "Prepaid",
       shipping_charges: order.shipping,
       sub_total: order.subtotal,
-      length: 30,
-      breadth: 25,
-      height: Math.min(30, 5 * Math.max(1, order.items.reduce((n, i) => n + i.quantity, 0))),
+      ...parcelSize(order),
       weight: parcelWeight(order),
     },
   });

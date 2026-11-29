@@ -128,6 +128,8 @@ export type OrderLine = {
   color?: string;
   size?: string;
   weightKg: number;
+  /** The product's packed size in cm (Studio: Packed Size), for the courier; older orders don't have it */
+  packageCm?: { length?: number; breadth?: number; height?: number };
 };
 
 export type ShipmentEvent = {
