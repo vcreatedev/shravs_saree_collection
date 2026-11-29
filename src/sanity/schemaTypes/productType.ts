@@ -1,11 +1,11 @@
 import { defineArrayMember, defineField, defineType, getPublishedId } from "sanity";
-import { CHOICES } from "../../lib/product-defaults";
+import { CHOICES, DESCRIPTIONS } from "../../lib/product-defaults";
 import { PhotosInput } from "../studio/uploads";
 import { codeTakenBy, nextFreeCode } from "../studio/uploads/data";
 import { CategoryDefaultsInput } from "../studio/CategoryDefaultsInput";
 import { ColourInput } from "../studio/ColourInput";
 import { ProductPageForm } from "../studio/ProductPageForm";
-import { choiceInput } from "../studio/ChoiceInput";
+import { choiceInput, templatesInput } from "../studio/ChoiceInput";
 
 /* Shravs Saree Collection - product schema: only what the product page shows, plus the courier's
    parcel details. A new product starts with the next free code; picking the collection fills in its
@@ -60,7 +60,14 @@ export const productType = defineType({
       components: { input: CategoryDefaultsInput },
       validation: (rule) => rule.required().error("Please select a category"),
     }),
-    defineField({ name: "description", title: "Description", type: "text", rows: 4 }),
+    defineField({
+      name: "description",
+      title: "Description",
+      type: "text",
+      rows: 4,
+      description: "Filled in from the collection; or start from a ready one and change it.",
+      components: { input: templatesInput(DESCRIPTIONS) },
+    }),
 
     /* ── 2. Pricing & Stock ── */
     defineField({

@@ -8,6 +8,7 @@ import { SHOP_COLOURS, coloursOf } from "@/lib/color-swatches";
 import { ALL_SIZES } from "@/lib/product-defaults";
 import { getSmoothScroller } from "@/lib/smooth-scroll";
 import { setPageScrollLocked } from "@/lib/scroll-lock";
+import { isBackNavigation } from "@/lib/back-nav";
 import { fillText, type TextKey } from "@/lib/site-text";
 import { useText } from "@/components/site-settings";
 import { ProductCard, type ProductCollection } from "./product-card";
@@ -55,6 +56,24 @@ const EMPTY: Filters = { category: [], colour: [], fabric: [], size: [], price: 
 
 export type ShopStart = { category?: string; colour?: string; q?: string; tag?: string; sort?: string };
 
+/** How the shop was left, kept per address in this tab (sessionStorage) for Back */
+type Saved = { filters: Filters; q: string; sort: ProductSort; shown: number; panel: boolean };
+const savedKey = () => `shop:${location.pathname}${location.search}`;
+function readSaved(): Saved | null {
+  try {
+    return JSON.parse(sessionStorage.getItem(savedKey()) ?? "null") as Saved | null;
+  } catch {
+    return null;
+  }
+}
+function writeSaved(state: Saved) {
+  try {
+    sessionStorage.setItem(savedKey(), JSON.stringify(state));
+  } catch {
+    // Storage full or blocked: Back simply starts afresh
+  }
+}
+
 /** One collapsible group of the filters (native <details>: opens and closes without JavaScript). */
 function Group({ title, count, open, children }: { title: string; count: number; open?: boolean; children: ReactNode }) {
   return (
@@ -95,18 +114,25 @@ export function CollectionView({
   start: ShopStart;
 }) {
   const t = useText();
-  const [filters, setFilters] = useState<Filters>(() => ({
-    ...EMPTY,
-    category: categories.some((c) => c.slug === start.category) ? [start.category!] : [],
-    colour: SHOP_COLOURS.some((c) => c.id === start.colour) ? [start.colour!] : [],
-  }));
-  const [q, setQ] = useState(start.q?.trim() ?? "");
-  const [sort, setSort] = useState<ProductSort>(() =>
-    SORT_OPTIONS.some((o) => o.value === start.sort) ? (start.sort as ProductSort) : DEFAULT_SORT
+  // Back from a product page: the shop as the shopper left it (filters, sort, how many shown), so the
+  // browser can put the scroll back on the same product. Opened afresh, it starts from the link.
+  const [saved] = useState(() => (isBackNavigation() ? readSaved() : null));
+  const [filters, setFilters] = useState<Filters>(
+    () =>
+      saved?.filters ?? {
+        ...EMPTY,
+        category: categories.some((c) => c.slug === start.category) ? [start.category!] : [],
+        colour: SHOP_COLOURS.some((c) => c.id === start.colour) ? [start.colour!] : [],
+      }
   );
-  const [panel, setPanel] = useState(true);
+  const [q, setQ] = useState(saved?.q ?? start.q?.trim() ?? "");
+  const [sort, setSort] = useState<ProductSort>(
+    () => saved?.sort ?? (SORT_OPTIONS.some((o) => o.value === start.sort) ? (start.sort as ProductSort) : DEFAULT_SORT)
+  );
+  const [panel, setPanel] = useState(saved?.panel ?? true);
   const [sheet, setSheet] = useState(false);
-  const [shown, setShown] = useState(PAGE_SIZE);
+  const [shown, setShown] = useState(saved?.shown ?? PAGE_SIZE);
+  useEffect(() => writeSaved({ filters, q, sort, shown, panel }), [filters, q, sort, shown, panel]);
   const newFirst = start.tag?.toLowerCase() === "new";
   // The Best Sellers and New Arrivals views pass that collection on to the product page, for its Similar Products.
   const from: ProductCollection | null = sort === "rating" ? "bestsellers" : newFirst ? "new" : null;

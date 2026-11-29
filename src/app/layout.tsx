@@ -7,6 +7,7 @@ import { getSiteSettings, type SiteSettings } from "@/lib/catalog";
 import { siteText, type TextKey } from "@/lib/site-text";
 import { IS_PRODUCTION_DEPLOY, SITE_URL } from "@/lib/site-url";
 import { logoShareImages, squareImage } from "@/sanity/image";
+import { BACK_NAV_SCRIPT } from "@/lib/back-nav";
 
 const playfairDisplay = Playfair_Display({
   variable: "--font-playfair",
@@ -135,6 +136,8 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
     >
       <head>
+        {/* Notes Back / Forward before Next.js draws the page, so the shop can come back as it was left (lib/back-nav) */}
+        <script dangerouslySetInnerHTML={{ __html: BACK_NAV_SCRIPT }} />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd(settings)).replace(/</g, "\\u003c") }}

@@ -113,3 +113,12 @@ export const CHOICES = {
   optionName: ["Color", "Design", "Print", "Pattern"],
   size: ALL_SIZES,
 };
+
+/** Ready-made product descriptions (the product form's "Start from a ready description"): each
+ *  collection's usual one, and a few more */
+export const DESCRIPTIONS = [
+  ...usedIn("description"),
+  "A handpicked saree with a graceful drape and a rich border, finished with care and ready for every celebration.",
+  "Elegant and easy to carry, this piece pairs comfort with a touch of festive charm.",
+  "Woven with a delicate zari border and a soft fall, made to be treasured for years.",
+];

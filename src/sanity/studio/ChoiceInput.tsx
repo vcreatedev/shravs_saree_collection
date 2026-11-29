@@ -1,18 +1,44 @@
 import { useEffect, useState } from "react";
-import { set, unset, useClient, type ArrayOfPrimitivesInputProps, type StringInputProps } from "sanity";
-import { Button, Flex, Select, Stack, Text, TextInput } from "@sanity/ui";
+import { set, unset, useClient, type ArrayOfPrimitivesInputProps, type StringInputProps, type TextInputProps } from "sanity";
+import { Box, Button, Flex, Select, Stack, Text, TextInput } from "@sanity/ui";
+import { AddIcon } from "@sanity/icons/Add";
 import { ALL_SIZES, SIZE_GROUPS } from "../../lib/product-defaults";
 
-/* A dropdown for a text field, as on Mayuri: pick one of the choices, or "+ Add new or edit…" to type
- * one that isn't listed (starting from the current one). The choices are the given list, plus
+/* A dropdown for a text field, as on Mayuri: pick one of the choices, or the "+" beside it to type one
+ * that isn't listed. The choices are the given list, plus
  *   used    what other products already have in that field (a GROQ path such as "fabric" or
  *           "sizes[].size"), so a value typed once is offered from then on
  *   query   a GROQ query giving [{title, value}], e.g. the site's pages for a link
  * and the field's own value, so nothing already saved goes missing from the list. */
 
 type Choice = { title: string; value: string };
-const ADD = "__add__";
 const API = { apiVersion: "2026-02-01" };
+
+/** A long text (a description) with ready-made wording to start from: picking one fills the box, to
+ *  change as needed. */
+export function templatesInput(templates: string[]) {
+  function TemplatesInput(props: TextInputProps) {
+    return (
+      <Stack gap={2}>
+        <Select
+          value=""
+          disabled={props.readOnly}
+          onChange={(e) => e.currentTarget.value && props.onChange(set(e.currentTarget.value))}
+          aria-label="Start from a ready description"
+        >
+          <option value="">Start from a ready description (then change it as you like)…</option>
+          {templates.map((text) => (
+            <option key={text} value={text}>
+              {text.length > 90 ? `${text.slice(0, 90)}…` : text}
+            </option>
+          ))}
+        </Select>
+        {props.renderDefault(props)}
+      </Stack>
+    );
+  }
+  return TemplatesInput;
+}
 
 export function choiceInput({ what, list = [], used, query }: { what: string; list?: string[]; used?: string; query?: string }) {
   function ChoiceInput(props: StringInputProps) {
@@ -47,7 +73,7 @@ export function choiceInput({ what, list = [], used, query }: { what: string; li
           <TextInput
             autoFocus
             value={draft}
-            placeholder={`New ${what}`}
+            placeholder={`Type the new ${what.replace(/^(a|an|the) /, "")}`}
             onChange={(e) => setDraft(e.currentTarget.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
@@ -58,7 +84,7 @@ export function choiceInput({ what, list = [], used, query }: { what: string; li
             }}
             style={{ flex: 1 }}
           />
-          <Button text="Save" tone="primary" onClick={save} />
+          <Button text="Add" tone="primary" disabled={!draft.trim()} onClick={save} />
           <Button text="Cancel" mode="ghost" onClick={() => setDraft(null)} />
         </Flex>
       );
@@ -69,25 +95,29 @@ export function choiceInput({ what, list = [], used, query }: { what: string; li
     const options = [...list.map((v) => ({ title: v, value: v })), ...found, ...(value ? [{ title: value, value }] : [])].filter(
       (c) => c.value && !seen.has(c.value) && seen.add(c.value)
     );
+    // The list, and beside it "+" to type one that isn't in it
     return (
-      <Select
-        {...elementProps}
-        disabled={readOnly}
-        value={value ?? ""}
-        onChange={(e) => {
-          const v = e.currentTarget.value;
-          if (v === ADD) setDraft(value ?? "");
-          else onChange(v ? set(v) : unset());
-        }}
-      >
-        <option value="">{`Select ${what}…`}</option>
-        {options.map((c) => (
-          <option key={c.value} value={c.value}>
-            {c.title}
-          </option>
-        ))}
-        <option value={ADD}>+ Add new or edit…</option>
-      </Select>
+      <Flex gap={2}>
+        <Box flex={1}>
+          <Select {...elementProps} disabled={readOnly} value={value ?? ""} onChange={(e) => onChange(e.currentTarget.value ? set(e.currentTarget.value) : unset())}>
+            <option value="">{`Select ${what}…`}</option>
+            {options.map((c) => (
+              <option key={c.value} value={c.value}>
+                {c.title}
+              </option>
+            ))}
+          </Select>
+        </Box>
+        <Button
+          icon={AddIcon}
+          mode="ghost"
+          tone="primary"
+          disabled={readOnly}
+          onClick={() => setDraft("")}
+          title={`Add a new ${what.replace(/^(a|an|the) /, "")} that isn't in the list`}
+          aria-label={`Add a new ${what.replace(/^(a|an|the) /, "")}`}
+        />
+      </Flex>
     );
   }
   return ChoiceInput;
