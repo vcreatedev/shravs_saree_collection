@@ -1,7 +1,7 @@
 import { defineArrayMember, defineField, defineType, getPublishedId } from "sanity";
 import { codeKey, nextProductCode } from "../../lib/product-code";
 import { CHOICES } from "../../lib/product-defaults";
-import { PhotosInput } from "../studio/uploads";
+import { MainPhotoItem, PhotosInput } from "../studio/uploads";
 import { CategoryDefaultsInput } from "../studio/CategoryDefaultsInput";
 import { ColourInput } from "../studio/ColourInput";
 import { ProductPageForm } from "../studio/ProductPageForm";
@@ -159,6 +159,7 @@ export const productType = defineType({
         defineArrayMember({
           type: "image",
           options: { hotspot: true },
+          components: { item: MainPhotoItem },
           fields: [defineField({ name: "alt", title: "Alt Text", type: "string", description: "e.g. Full drape view" })],
         }),
       ],

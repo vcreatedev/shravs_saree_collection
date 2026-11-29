@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { insert, set, setIfMissing, unset, type ArrayOfObjectsInputProps, type AssetSource, type AssetSourceComponentProps, type Tool } from "sanity";
+import { getPublishedId, insert, setIfMissing, unset, useDocumentOperation, useFormValue, type ArrayOfObjectsInputProps, type ItemProps, type AssetSource, type AssetSourceComponentProps, type Tool } from "sanity";
 import { Box, Button, Card, Dialog, Stack } from "@sanity/ui";
 import { FolderIcon } from "@sanity/icons/Folder";
 import { Library } from "./Library";
@@ -31,9 +31,33 @@ function UploadsSource(props: AssetSourceComponentProps) {
 
 export const uploadsAssetSource: AssetSource = { name: "shravs-uploads", title: "Uploads", icon: FolderIcon, component: UploadsSource };
 
-const MARK = { position: "absolute", left: 6, bottom: 6, zIndex: 1, fontSize: 11, fontWeight: 600, padding: "3px 8px", borderRadius: 20 } as const;
+const MARK = { position: "absolute", left: 4, top: 4, zIndex: 1, fontSize: 10, fontWeight: 600, lineHeight: 1.2, padding: "2px 6px", borderRadius: 20, whiteSpace: "nowrap" } as const;
 
-/** The product's photos with "Add from Uploads" to add many at once, and the main photo marked. */
+/** Each product photo, as on Mayuri: "★ Main" on the first (shown first on cards and the product page);
+ *  "Make main" on the others moves that photo to the front. */
+export function MainPhotoItem(props: ItemProps) {
+  const photos = (useFormValue(["images"]) ?? []) as { _key: string }[];
+  const { patch } = useDocumentOperation(getPublishedId(String(useFormValue(["_id"]) || "")), "product");
+  const key = (props.value as { _key?: string })._key;
+  const makeMain = () => {
+    const photo = photos.find((p) => p._key === key);
+    if (photo) patch.execute([{ set: { images: [photo, ...photos.filter((p) => p._key !== key)] } }]);
+  };
+  return (
+    <div style={{ position: "relative" }}>
+      {props.renderDefault(props)}
+      {props.index === 0 ? (
+        <span style={{ ...MARK, background: "#64132f", color: "#fff8ec" }}>★ Main</span>
+      ) : props.readOnly ? null : (
+        <button type="button" onClick={makeMain} style={{ ...MARK, background: "rgba(255, 248, 236, .95)", color: "#64132f", border: "1px solid #c99a3b", cursor: "pointer" }}>
+          Make main
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** The product's photos with "Add from Uploads" to add many at once. */
 export function PhotosInput(props: ArrayOfObjectsInputProps) {
   const [open, setOpen] = useState(false);
   const addPhotos = (ids: string[]) => {
@@ -46,30 +70,9 @@ export function PhotosInput(props: ArrayOfObjectsInputProps) {
     ]);
     setOpen(false);
   };
-  // As on Mayuri: the first photo is the main one ("★ Main photo"); "Make main" moves another to the front
-  const photos = (props.value ?? []) as { _key: string }[];
-  const makeMain = (key: string) => {
-    const photo = photos.find((p) => p._key === key);
-    if (photo) props.onChange(set([photo, ...photos.filter((p) => p._key !== key)]));
-  };
-  const renderItem: ArrayOfObjectsInputProps["renderItem"] = (item) => {
-    const index = photos.findIndex((p) => p._key === (item.value as { _key?: string })._key);
-    return (
-      <div style={{ position: "relative" }}>
-        {props.renderItem(item)}
-        {index === 0 ? (
-          <span style={{ ...MARK, background: "#64132f", color: "#fff8ec" }}>★ Main photo</span>
-        ) : index > 0 && !props.readOnly ? (
-          <button type="button" onClick={() => makeMain(photos[index]._key)} style={{ ...MARK, background: "rgba(255, 248, 236, .92)", color: "#64132f", border: 0, cursor: "pointer" }}>
-            Make main
-          </button>
-        ) : null}
-      </div>
-    );
-  };
   return (
     <Stack gap={3}>
-      {props.renderDefault({ ...props, renderItem })}
+      {props.renderDefault(props)}
       <Button icon={FolderIcon} text="Add from Uploads" mode="ghost" disabled={props.readOnly} onClick={() => setOpen(true)} />
       {open && (
         <Dialog id="uploads-add" header="Add photos from Uploads" width={4} onClose={() => setOpen(false)}>

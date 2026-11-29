@@ -68,7 +68,8 @@ export const structure: StructureResolver = (S) =>
           S.documentList()
             .apiVersion("2026-02-01")
             .title("Drafts: not published yet")
-            .filter('_id in path("drafts.**") && _type in ["product", "category", "heroBanner"]')
+            // Lists show each document under its published id; _originalId still says it is a draft
+            .filter('(_originalId in path("drafts.**") || _id in path("drafts.**")) && _type in ["product", "category", "heroBanner"]')
             .defaultOrdering([{ field: "_updatedAt", direction: "desc" }])
         ),
       S.divider(),
