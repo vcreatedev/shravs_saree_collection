@@ -436,6 +436,39 @@ button:not(:disabled) {
   animation: splash-bar-fill 1.8s linear both;
 }
 
+/* Floating WhatsApp button (components/whatsapp-button.tsx): rises in once the splash has gone,
+   then a gold ring pulses out three times, as on Mayuri. */
+@keyframes whatsapp-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0) scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes whatsapp-ring {
+  from {
+    opacity: 0.5;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+}
+
+.whatsapp-float {
+  animation: whatsapp-in 0.9s cubic-bezier(0.22, 1, 0.36, 1) 1.2s both;
+}
+
+.whatsapp-ring {
+  opacity: 0;
+  animation: whatsapp-ring 2.4s ease-out 2.4s 3;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .marquee-track {
     animation: none;
@@ -450,5 +483,10 @@ button:not(:disabled) {
 
   .splash {
     display: none;
+  }
+
+  .whatsapp-float,
+  .whatsapp-ring {
+    animation: none;
   }
 }

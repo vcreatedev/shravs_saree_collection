@@ -3,12 +3,11 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useRef, useState } from "react";
-import { ShoppingBag, Search, Menu, X, MessageCircle, Heart } from "lucide-react";
+import { ShoppingBag, Search, Menu, X, Heart } from "lucide-react";
 import { useWishlistStore } from "@/store/wishlist-store";
 import { useCartStore, cartCount } from "@/store/cart-store";
 import { useMounted } from "@/lib/use-mounted";
-import { buildWhatsAppLink, generalInquiryMessage } from "@/lib/whatsapp";
-import { useSiteSettings, useText } from "@/components/site-settings";
+import { useSiteSettings } from "@/components/site-settings";
 
 // The marquee slides by exactly one of its three copies per loop, so each
 // copy has to be at least as wide as the strip: a short list of messages
@@ -28,7 +27,6 @@ const ICON_BUTTON =
 
 export function SiteHeader() {
   const settings = useSiteSettings();
-  const t = useText();
   // Storefront Settings → Menu & Footer Links (lib/site-links.ts when empty)
   const NAV_LINKS = settings.menuLinks;
   const STORE_NAME = settings.storeName;
@@ -40,9 +38,6 @@ export function SiteHeader() {
   const count = mounted ? cartCount(items) : 0;
   const lastNavClick = useRef(0);
   const [mobileOpen, setMobileOpen] = useState(false);
-  // The announcement strip can be dismissed; the header (and so this state)
-  // stays mounted across page changes, so it stays hidden until a reload.
-  const [barOpen, setBarOpen] = useState(true);
 
   function guardNavClick(e: React.MouseEvent) {
     const now = Date.now();
@@ -87,10 +82,10 @@ export function SiteHeader() {
 
   return (
     <>
-      {/* Scrolls away with the page; only the bar below stays pinned. */}
-      {barOpen && announcements.length > 0 && (
-        <div className="flex items-center justify-between gap-1 overflow-hidden bg-signal-dark px-4 py-0.5 text-band-fg md:gap-3 md:py-1.5">
-          <div className="relative flex min-w-0 flex-1 items-center overflow-hidden">
+      {/* Scrolls away with the page; only the bar below stays pinned. WhatsApp is the floating button. */}
+      {announcements.length > 0 && (
+        <div className="overflow-hidden bg-signal-dark py-0.5 text-band-fg md:py-1.5">
+          <div className="relative flex min-w-0 items-center overflow-hidden">
             <div className="marquee-track flex">
               {Array.from({ length: 3 }).map((_, copy) => (
                 <div
@@ -108,35 +103,6 @@ export function SiteHeader() {
                 </div>
               ))}
             </div>
-          </div>
-          <div className="ml-1 flex flex-shrink-0 items-center gap-0.5 md:gap-2">
-            {/* Track Order lives here, as a quiet link, as on Mayuri (also in the footer and on the order page) */}
-            <Link
-              href="/orders/track"
-              className="whitespace-nowrap px-1 text-[9px] font-medium text-band-fg/80 underline-offset-4 transition-colors hover:text-band-fg hover:underline md:px-2 md:text-sm"
-            >
-              {t("header.trackOrder")}
-            </Link>
-            {settings.whatsappNumber && (
-              <a
-                href={buildWhatsAppLink(settings.whatsappNumber, settings.whatsappDefaultMessage || generalInquiryMessage(STORE_NAME))}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="Chat with us on WhatsApp"
-                className="flex items-center gap-0.5 whitespace-nowrap rounded-full border border-champagne px-1.5 py-0.5 text-[9px] font-semibold text-champagne shadow-sm transition-colors hover:bg-champagne hover:text-band md:gap-1 md:px-3 md:py-1.5 md:text-sm"
-              >
-                <MessageCircle className="h-2.5 w-2.5 md:h-4 md:w-4" />
-                <span className="hidden sm:inline">{t("header.whatsapp")}</span>
-              </a>
-            )}
-            <button
-              type="button"
-              onClick={() => setBarOpen(false)}
-              aria-label="Hide announcements"
-              className="flex h-5 w-5 items-center justify-center rounded-full transition-colors hover:bg-band-fg/15 tap-highlight-none md:h-7 md:w-7"
-            >
-              <X className="h-3 w-3 md:h-4 md:w-4" />
-            </button>
           </div>
         </div>
       )}

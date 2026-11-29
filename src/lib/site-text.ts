@@ -19,8 +19,8 @@ type Group = (typeof TEXT_GROUPS)[number]["name"];
 
 /* key: [group, wording] */
 export const SITE_TEXT = {
-  "header.trackOrder": ["header", "Track Order"],
-  "header.whatsapp": ["header", "WhatsApp"],
+  /* The floating WhatsApp button's label (hover, and for screen readers) */
+  "header.whatsapp": ["header", "Chat with us"],
 
   "bag.title": ["bag", "Your Bag"],
   "bag.strip": ["bag", "Free Express Delivery Across India • Silk Mark Assured"],
