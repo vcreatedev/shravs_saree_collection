@@ -32,6 +32,8 @@ export const productType = defineType({
       placeholder: "e.g. Wine Chevron Silk Saree",
       validation: (rule) => rule.required().error("Product title is required"),
     }),
+    // Its place in the shop, set by dragging in the product lists (studio/OrderedListPane, lib/product-order)
+    defineField({ name: "orderRank", title: "Place in the shop", type: "number", hidden: true }),
     // The web address: made from the title on Publish, and kept after that so links keep working.
     defineField({ name: "slug", title: "Storefront Slug", type: "slug", hidden: true, options: { source: "title", maxLength: 96 } }),
     defineField({

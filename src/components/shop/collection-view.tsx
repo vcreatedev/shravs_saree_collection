@@ -22,12 +22,13 @@ const SORT_OPTIONS: { value: ProductSort; label: TextKey }[] = [
   { value: "name-asc", label: "shop.sortNameAsc" },
   { value: "name-desc", label: "shop.sortNameDesc" },
 ];
-const DEFAULT_SORT: ProductSort = "newest";
+// Featured: the order set by dragging in the Studio (lib/product-order)
+const DEFAULT_SORT: ProductSort = "featured";
 
 const newest = (a: Product, b: Product) => b.createdAt.localeCompare(a.createdAt);
 const first = (key: "isBestSeller" | "isNew") => (a: Product, b: Product) => Number(b[key]) - Number(a[key]);
 const ORDER: Record<ProductSort, (a: Product, b: Product) => number> = {
-  featured: (a, b) => first("isBestSeller")(a, b) || first("isNew")(a, b) || newest(a, b),
+  featured: (a, b) => a.place - b.place || newest(a, b),
   newest,
   "price-asc": (a, b) => a.price - b.price,
   "price-desc": (a, b) => b.price - a.price,
@@ -45,8 +46,8 @@ const PRICES = [
 
 // Products shown at first, and added by each "Show more".
 const PAGE_SIZE = 24;
-// The bar's height (h-14), for the filter panel's place under it.
-const BAR_HEIGHT = 56;
+// The bar's height (h-12), for the filter panel's place under it.
+const BAR_HEIGHT = 48;
 
 type ListKey = "category" | "colour" | "fabric" | "size" | "price";
 type Filters = Record<ListKey, string[]> & { inStock: boolean; onSale: boolean };
@@ -220,7 +221,8 @@ export function CollectionView({
       </Group>
       {colourOptions.length > 0 && (
         <Group title={t("shop.filterColour")} count={f.colour.length} open>
-          <div className="flex flex-wrap gap-x-4 gap-y-3 pt-1">
+          {/* About three rows show; more colours scroll inside the group */}
+          <div data-lenis-prevent className="flex max-h-[13.5rem] flex-wrap gap-x-4 gap-y-3 overflow-y-auto overscroll-contain p-1">
             {colourOptions.map((c) => (
               <button
                 key={c.id}
@@ -278,7 +280,7 @@ export function CollectionView({
     <div>
       <div
         style={{ top: headerHeight }}
-        className="sticky z-20 -mx-4 flex h-14 items-center justify-between gap-3 border-b hairline bg-cream/95 px-4 backdrop-blur"
+        className="sticky z-20 -mx-4 flex h-12 items-center justify-between gap-3 border-b hairline bg-cream px-4"
       >
         <div className="flex min-w-0 items-center gap-4">
           <button
@@ -306,7 +308,7 @@ export function CollectionView({
               toResults();
               setSort(e.target.value as ProductSort);
             }}
-            className="h-9 appearance-none rounded-md border hairline bg-cream pl-3 pr-9 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal"
+            className="h-8 appearance-none rounded-md border hairline bg-cream pl-3 pr-9 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal"
           >
             {SORT_OPTIONS.map((o) => (
               <option key={o.value} value={o.value}>

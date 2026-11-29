@@ -1,6 +1,7 @@
 import type { StructureBuilder, StructureResolver } from "sanity/structure";
 import { TEXT_GROUPS, textDocId } from "../../lib/site-text";
 import { SINGLETON_TYPES } from "../schemaTypes";
+import { OrderedListPane, type OrderedListOptions } from "./OrderedListPane";
 
 /* Shravs Saree Collection - Studio menu, following VSN Vastraa's: one item per page of the site,
    and inside it one item per section of that page, top to bottom. Everything the site shows is
@@ -38,17 +39,31 @@ const productList = (S: StructureBuilder, id: string, title: string, filter: str
         .defaultOrdering([{ field: "_updatedAt", direction: "desc" }])
     );
 
-const collections = (S: StructureBuilder, id: string, title: string) =>
+/** Products or collections in the shop's order, dragged to reorder (OrderedListPane), as on Mayuri */
+const orderedPane = (S: StructureBuilder, id: string, title: string, options: OrderedListOptions) =>
+  S.component(OrderedListPane)
+    .id(id)
+    .title(title)
+    .options(options)
+    .child((documentId: string) => S.document().documentId(documentId).schemaType(options.type));
+
+const ordered = (S: StructureBuilder, id: string, title: string, options: OrderedListOptions) =>
+  S.listItem().id(id).title(title).schemaType(options.type).child(orderedPane(S, id, title, options));
+
+const collections = (S: StructureBuilder, id: string, title: string) => ordered(S, id, title, { type: "category" });
+
+/** Each collection, opening its products in the shop's order (dragged to reorder) */
+const byCollection = (S: StructureBuilder, id: string, title: string) =>
   S.listItem()
     .id(id)
     .title(title)
-    .schemaType("category")
     .child(
-      S.documentList()
+      S.documentTypeList("category")
         .title("Collections")
-        .schemaType("category")
-        .filter('_type == "category"')
         .defaultOrdering([{ field: "orderRank", direction: "asc" }])
+        .child((categoryId: string) =>
+          orderedPane(S, `in-${categoryId}`, "Products", { type: "product", filter: "category._ref == $categoryId", params: { categoryId } })
+        )
     );
 
 type ListItems = Parameters<ReturnType<StructureBuilder["list"]>["items"]>[0];
@@ -103,8 +118,9 @@ export const structure: StructureResolver = (S) =>
       ]),
 
       page(S, "page-shop", "Shop & Product Pages", [
-        productList(S, "shop-all", "All Products", '_type == "product"'),
-        collections(S, "shop-collections", "Collections / Categories"),
+        ordered(S, "shop-all", "All Products (drag to reorder)", { type: "product" }),
+        byCollection(S, "shop-by-collection", "Products by Collection (drag to reorder)"),
+        collections(S, "shop-collections", "Collections / Categories (drag to reorder)"),
         wording(S, "shop"),
       ]),
 
@@ -145,22 +161,8 @@ export const structure: StructureResolver = (S) =>
           S.list()
             .title("Catalogue")
             .items([
-              productList(S, "cat-all", "All Products", '_type == "product"'),
-              S.listItem()
-                .id("cat-by-collection")
-                .title("By Collection")
-                .child(
-                  S.documentTypeList("category")
-                    .title("Collections")
-                    .defaultOrdering([{ field: "orderRank", direction: "asc" }])
-                    .child((categoryId) =>
-                      S.documentList()
-                        .title("Products")
-                        .schemaType("product")
-                        .filter('_type == "product" && category._ref == $categoryId')
-                        .params({ categoryId })
-                    )
-                ),
+              ordered(S, "cat-all", "All Products (drag to reorder)", { type: "product" }),
+              byCollection(S, "cat-by-collection", "By Collection (drag to reorder)"),
               S.divider(),
               productList(S, "cat-new", "✦ New Arrivals", '_type == "product" && isNewArrival == true'),
               productList(S, "cat-best", "★ Best Sellers", '_type == "product" && isBestSeller == true'),
@@ -171,7 +173,7 @@ export const structure: StructureResolver = (S) =>
                 '_type == "product" && (inStock == false || (count(sizes) > 0 && math::sum(sizes[].stockQuantity) <= 2) || (count(sizes) == 0 && coalesce(stockQuantity, 0) <= 2))'
               ),
               S.divider(),
-              S.documentTypeListItem("category").title("Collections / Categories"),
+              collections(S, "cat-collections", "Collections / Categories (drag to reorder)"),
             ])
         ),
 

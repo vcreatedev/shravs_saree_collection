@@ -1,0 +1,219 @@
+import { useCallback, useEffect, useState } from "react";
+import { useClient } from "sanity";
+import { useRouter } from "sanity/router";
+import { usePaneRouter } from "sanity/structure";
+import { Box, Button, Card, Flex, Stack, Text, TextInput } from "@sanity/ui";
+import { AddIcon } from "@sanity/icons/Add";
+import { SearchIcon } from "@sanity/icons/Search";
+import { DragHandleIcon } from "@sanity/icons/DragHandle";
+import { productKey, rankForMove } from "@/lib/product-order";
+import { useDragSort } from "./useDragSort";
+
+/* Products or collections in the shop's order, as on Mayuri (Structure → All Products, each collection's
+ * products, Collections). Drag a row by its handle (or focus the handle and press ↑ / ↓) to move it: the
+ * new place is saved at once, on the published entry and its draft, and the shop follows it. A click
+ * opens the entry beside the list. New products start at the top (lib/product-order). */
+
+export type OrderedListOptions = {
+  type: "product" | "category";
+  /** Extra GROQ filter, e.g. one collection's products */
+  filter?: string;
+  params?: Record<string, string>;
+};
+
+type Raw = {
+  _id: string;
+  title?: string;
+  code?: string;
+  price?: number;
+  category?: string;
+  image?: string;
+  added?: string;
+  orderRank?: number;
+  inStock?: boolean;
+  stock?: number;
+  count?: number;
+};
+
+type Row = { id: string; docIds: string[]; title: string; details: string; image?: string; key: number; added: string; draft: boolean };
+
+const API = { apiVersion: "2026-02-01" };
+
+const QUERY = {
+  product: (filter: string) => `*[_type == "product"${filter}]{
+    _id, title, "code": productCode, price, "category": category->title, "image": images[0].asset->url,
+    "added": _createdAt, orderRank, inStock,
+    "stock": select(count(sizes) > 0 => math::sum(sizes[].stockQuantity), stockQuantity)
+  }`,
+  category: (filter: string) => `*[_type == "category"${filter}]{
+    _id, title, "image": image.asset->url, "added": _createdAt, orderRank,
+    "count": count(*[_type == "product" && !(_id in path("drafts.**")) && category._ref == ^._id])
+  }`,
+};
+
+/** One row per entry (its draft over its published version), in the shop's order */
+function toRows(type: OrderedListOptions["type"], raw: Raw[]): Row[] {
+  const byId = new Map<string, { pub?: Raw; draft?: Raw }>();
+  for (const r of raw) {
+    const id = r._id.replace(/^drafts\./, "");
+    const entry = byId.get(id) ?? {};
+    if (r._id.startsWith("drafts.")) entry.draft = r;
+    else entry.pub = r;
+    byId.set(id, entry);
+  }
+  return [...byId]
+    .map(([id, { pub, draft }]) => {
+      const r = (draft ?? pub)!;
+      const soldOut = r.inStock === false || (r.stock ?? 0) <= 0;
+      const details =
+        type === "product"
+          ? [r.code || "No code", r.category, r.price != null && `₹${r.price.toLocaleString("en-IN")}`, soldOut ? "Sold out" : `${r.stock} in stock`]
+          : [`${r.count ?? 0} product${r.count === 1 ? "" : "s"}`];
+      return {
+        id,
+        docIds: [pub?._id, draft?._id].filter((x): x is string => Boolean(x)),
+        title: r.title || "Untitled",
+        details: [...details, !pub && "Draft", pub && draft && "Changes not published"].filter(Boolean).join(" · "),
+        image: r.image,
+        // Products: dragged place or newest first; collections: their Display Order
+        key: type === "product" ? productKey(r.orderRank, r.added) : (r.orderRank ?? 0),
+        added: r.added ?? "",
+        draft: !pub,
+      };
+    })
+    .sort((a, b) => a.key - b.key || b.added.localeCompare(a.added));
+}
+
+export function OrderedListPane(props: { options?: Record<string, unknown> }) {
+  const { type = "product", filter = "", params } = (props.options ?? {}) as Partial<OrderedListOptions>;
+  const client = useClient(API);
+  const router = useRouter();
+  const { ChildLink, routerPanesState, groupIndex } = usePaneRouter();
+  const openId = routerPanesState[groupIndex + 1]?.[0]?.id;
+  const [rows, setRows] = useState<Row[] | null>(null);
+  const [query, setQuery] = useState("");
+  const [error, setError] = useState("");
+  const paramsKey = JSON.stringify(params ?? {});
+  const groq = QUERY[type](filter ? ` && (${filter})` : "");
+
+  const load = useCallback(() => {
+    client.fetch<Raw[]>(groq, JSON.parse(paramsKey)).then(
+      (raw) => setRows(toRows(type, raw)),
+      (e: Error) => setError(e.message)
+    );
+  }, [client, groq, paramsKey, type]);
+
+  // Load, and again whenever one changes (here, in the editor beside it, or elsewhere)
+  useEffect(() => {
+    load();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const sub = client.listen(`*[_type == "${type}"]`, {}, { visibility: "query", includeResult: false }).subscribe(() => {
+      clearTimeout(timer);
+      timer = setTimeout(load, 500);
+    });
+    return () => {
+      clearTimeout(timer);
+      sub.unsubscribe();
+    };
+  }, [client, load, type]);
+
+  const q = query.trim().toLowerCase();
+  const shown = (rows ?? []).filter((r) => !q || `${r.title} ${r.details}`.toLowerCase().includes(q));
+
+  // Not while searching: the neighbours it would land between are hidden
+  const reorder = async (from: number, to: number) => {
+    const moved = shown[from];
+    if (!moved) return;
+    const key = rankForMove(
+      shown.map((r) => r.key),
+      from,
+      to
+    );
+    setRows((rs) => rs && rs.map((r) => (r.id === moved.id ? { ...r, key } : r)).sort((a, b) => a.key - b.key || b.added.localeCompare(a.added)));
+    setError("");
+    try {
+      const tx = client.transaction();
+      for (const id of moved.docIds) tx.patch(id, (p) => p.set({ orderRank: key }));
+      await tx.commit();
+    } catch (err) {
+      setError(`Could not save the new order: ${(err as Error).message}`);
+      load();
+    }
+  };
+  const { container, handleProps, rowStyle } = useDragSort(reorder, !q);
+
+  return (
+    <Stack gap={2} padding={2} className="sp-ordered">
+      {/* ChildLink is a plain link: the whole row is clickable, without link colours */}
+      <style>{`.sp-ordered .row-link a { display: block; color: inherit; text-decoration: none; padding: 6px; border-radius: 4px; }`}</style>
+      <Flex gap={2}>
+        <Box flex={1}>
+          <TextInput
+            icon={SearchIcon}
+            value={query}
+            placeholder={type === "product" ? "Search name or code" : "Search"}
+            onChange={(e) => setQuery(e.currentTarget.value)}
+            fontSize={1}
+          />
+        </Box>
+        <Button icon={AddIcon} text={type === "product" ? "New product" : "New collection"} tone="primary" fontSize={1} onClick={() => router.navigateIntent("create", { type })} />
+      </Flex>
+      <Text size={1} muted>
+        Drag ⋮⋮ to change the order the shop shows them in. It is saved at once.
+      </Text>
+      {error && (
+        <Card padding={3} radius={2} tone="critical">
+          <Text size={1}>{error}</Text>
+        </Card>
+      )}
+      {rows === null && !error && (
+        <Box padding={3}>
+          <Text size={1} muted>
+            Loading…
+          </Text>
+        </Box>
+      )}
+      {rows !== null && shown.length === 0 && (
+        <Box padding={3}>
+          <Text size={1} muted>
+            Nothing here yet.
+          </Text>
+        </Box>
+      )}
+      <div ref={container} style={{ display: "grid", gap: 6 }}>
+        {shown.map((r, index) => {
+          const handle = handleProps(index, shown.length);
+          return (
+            <Card key={r.id} radius={2} tone={openId === r.id ? "primary" : "default"} data-drag-row style={rowStyle(index)}>
+              <Flex align="center" gap={1}>
+                <Box {...handle} padding={1} style={{ ...handle.style, color: "#a89c90", flex: "none" }}>
+                  <DragHandleIcon style={{ fontSize: 21, display: "block" }} />
+                </Box>
+                <Box flex={1} style={{ minWidth: 0 }} className="row-link">
+                  <ChildLink childId={r.id}>
+                    <Flex align="center" gap={3}>
+                      {r.image ? (
+                        // eslint-disable-next-line @next/next/no-img-element -- a Studio thumbnail from the CDN
+                        <img src={`${r.image}?w=80&h=80&fit=crop&auto=format`} alt="" width={36} height={36} style={{ borderRadius: 4, objectFit: "cover", flex: "none" }} />
+                      ) : (
+                        <span style={{ width: 36, height: 36, borderRadius: 4, background: "#efe3cc", flex: "none" }} />
+                      )}
+                      <Stack gap={2} style={{ minWidth: 0 }}>
+                        <Text size={1} weight="medium" textOverflow="ellipsis">
+                          {r.title}
+                        </Text>
+                        <Text size={1} muted textOverflow="ellipsis">
+                          {r.details}
+                        </Text>
+                      </Stack>
+                    </Flex>
+                  </ChildLink>
+                </Box>
+              </Flex>
+            </Card>
+          );
+        })}
+      </div>
+    </Stack>
+  );
+}

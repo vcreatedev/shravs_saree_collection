@@ -68,6 +68,8 @@ export type Product = {
   details: { label: string; value: string }[];
   category: Category;
   createdAt: string;
+  /** Its place in the shop's Featured order, set by dragging in the Studio (lib/product-order) */
+  place: number;
   fabric?: string;
   craft?: string;
   blousePiece?: string;

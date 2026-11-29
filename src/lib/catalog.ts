@@ -14,6 +14,7 @@ import {
 } from "./site-links";
 import { SITE_TEXT, TEXT_GROUPS, textDocId, textField, type SiteTextValues } from "./site-text";
 import { testPrice } from "./test-mode";
+import { PRODUCT_ORDER } from "./product-order";
 import { isThemeId, type ThemeId } from "./theme";
 import type { Category, Product, ProductFilters, ProductSort } from "@/types";
 
@@ -111,7 +112,8 @@ const PRODUCT_PROJECTION = `{
   "isBestSeller": coalesce(isBestSeller, false),
   fabric, craft, blousePiece, washCare, occasion,
   "category": category->{ "id": _id, "name": title, "slug": slug.current, "image": image.asset->url },
-  "createdAt": _createdAt
+  "createdAt": _createdAt,
+  "place": ${PRODUCT_ORDER}
 }`;
 
 type RawProduct = Omit<Product, "stock" | "details" | "variants" | "sizes" | "images" | "category"> & {
@@ -162,11 +164,11 @@ async function fetchProducts(query: string, params: Record<string, unknown> = {}
   return raw.map(toProduct);
 }
 
-/** How each collections sort orders the catalog. "featured" puts Best Sellers
- * and then New Arrivals first; "rating" (the Best Sellers sort, a name kept for
- * existing ?sort=rating links) the ones marked Best Seller, each then newest. */
+/** How each collections sort orders the catalog. "featured" is the order set by
+ * dragging in the Studio (lib/product-order); "rating" (the Best Sellers sort, a
+ * name kept for existing ?sort=rating links) the ones marked Best Seller, then newest. */
 const ORDER: Record<ProductSort, string> = {
-  featured: "isBestSeller desc, isNewArrival desc, _createdAt desc",
+  featured: `${PRODUCT_ORDER} asc`,
   "price-asc": "price asc",
   "price-desc": "price desc",
   newest: "_createdAt desc",
