@@ -13,7 +13,7 @@ const LIVE_COPY = 1;
 // How long the drift waits after the shopper moves the row themselves.
 const HOLD_AFTER_ARROW_MS = 2500;
 const HOLD_AFTER_SWIPE_MS = 1000;
-const NUDGE_MS = 500;
+const NUDGE_MS = 350;
 // A touch has to travel this far sideways before it counts as a swipe.
 const SWIPE_SLOP_PX = 10;
 
@@ -25,7 +25,7 @@ const ARROW_CLASS =
   "absolute top-1/2 z-30 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-md border-2 border-line bg-paper/95 text-signal shadow-lg transition-colors hover:bg-paper tap-highlight-none md:h-10 md:w-10";
 
 /** An endless row that drifts slowly to the left, pausing while hovered,
- * with arrows that page it by most of its width and swipe/trackpad dragging.
+ * with arrows that move it one product at a time and swipe/trackpad dragging.
  *
  * The drift is a Web Animations API transform (element.animate), which the
  * browser runs on its compositor thread - it stays smooth however busy the
@@ -34,10 +34,7 @@ const ARROW_CLASS =
  * out: the copies are identical, and wrapping around is invisible.
  *
  * `minItems` repeats a short list inside each copy until a copy is at least
- * that many items long, so even a few items fill a wide screen. Arrow paging
- * needs a copy at least 0.9x the screen width to never reveal an edge; the
- * default of 8 product cards (about 1730px) covers screens up to 1920px, and
- * on wider ones the page step is capped to keep it safe. */
+ * that many items long, so even a few items fill a wide screen. */
 export function Rail({
   children,
   label,
@@ -146,15 +143,16 @@ export function Rail({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  /** Pages the row by most of its visible width with a short eased glide,
-   * then folds that glide into the drift's clock - same picture, so the
-   * hand-over is invisible. */
+  /** Moves the row by one product (a card and its gap) with a short eased
+   * glide, then folds that glide into the drift's clock - same picture, so
+   * the hand-over is invisible. */
   function nudge(dir: 1 | -1) {
     const shift = shiftRef.current;
-    const viewport = viewportRef.current;
     const copy = liveCopyRef.current;
-    if (!shift || !viewport || !copy || nudging.current) return;
-    const px = Math.min(Math.max(viewport.clientWidth * 0.8, 280), copy.offsetWidth * 0.9) * dir;
+    if (!shift || !copy || nudging.current) return;
+    const [first, second] = copy.children as HTMLCollectionOf<HTMLElement>;
+    const step = second ? second.offsetLeft - first.offsetLeft : (first?.offsetWidth ?? 280);
+    const px = step * dir;
     nudging.current = true;
     holdFor(HOLD_AFTER_ARROW_MS);
     shift.style.transition = `transform ${NUDGE_MS}ms cubic-bezier(0.4, 0, 0.2, 1)`;
