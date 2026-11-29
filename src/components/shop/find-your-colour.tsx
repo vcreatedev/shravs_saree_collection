@@ -96,9 +96,13 @@ export function FindYourColour({
       {/* Phones and tablets: one row to swipe, with ‹ › to step to the previous / next colour. Computers:
           the colours wrap, centred. A row narrower than the screen stays centred (w-max mx-auto). */}
       {shown.length === 0 && (
-        <p className="mt-8 text-center text-sm text-ink-soft" aria-live="polite">
-          {`No pieces in “${term.trim()}” yet. Try another colour.`}
-        </p>
+        <div className="mx-auto mt-8 max-w-md rounded-lg border hairline bg-paper px-6 py-10 text-center" aria-live="polite">
+          <p className="font-display text-lg font-bold text-ink">{`No products in “${term.trim()}” yet`}</p>
+          <p className="mt-1 text-sm text-ink-soft">Try another colour, or clear the search to see them all.</p>
+          <button type="button" onClick={closeSearch} className="mt-4 text-xs font-semibold uppercase tracking-wider text-signal underline underline-offset-4">
+            Clear search
+          </button>
+        </div>
       )}
       <div className={`relative mt-8 ${shown.length === 0 ? "hidden" : ""}`}>
         {shown.length > 1 && (
@@ -131,24 +135,29 @@ export function FindYourColour({
         </div>
       </div>
 
-      {/* Keyed by colour, so the new pieces fade in (CSS, colour-swap in globals.css); a colour with
-          fewer than 4 pieces keeps them centred */}
-      <div key={group.colour.id} className="colour-swap mt-10 flex flex-wrap justify-center gap-2 md:gap-3">
-        {group.products.map((product) => (
-          <div key={product.id} className="w-[calc(50%-4px)] lg:w-[calc(25%-9px)]">
-            <ProductCard product={product} />
+      {/* The searched colour has no pieces: just the message above, no other colour's pieces */}
+      {shown.length > 0 && (
+        <>
+          {/* Keyed by colour, so the new pieces fade in (CSS, colour-swap in globals.css); a colour with
+              fewer than 4 pieces keeps them centred */}
+          <div key={group.colour.id} className="colour-swap mt-10 flex flex-wrap justify-center gap-2 md:gap-3">
+            {group.products.map((product) => (
+              <div key={product.id} className="w-[calc(50%-4px)] lg:w-[calc(25%-9px)]">
+                <ProductCard product={product} />
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
 
-      <div className="mt-10 text-center">
-        <Link
-          href={`/shop?colour=${group.colour.id}`}
-          className="inline-flex rounded-full border hairline px-6 py-3 text-xs font-semibold uppercase tracking-wider text-ink transition-colors hover:border-signal hover:text-signal"
-        >
-          {fillText(linkLabel, { colour: group.colour.name.toLowerCase() })}
-        </Link>
-      </div>
+          <div className="mt-10 text-center">
+            <Link
+              href={`/shop?colour=${group.colour.id}`}
+              className="inline-flex rounded-full border hairline px-6 py-3 text-xs font-semibold uppercase tracking-wider text-ink transition-colors hover:border-signal hover:text-signal"
+            >
+              {fillText(linkLabel, { colour: group.colour.name.toLowerCase() })}
+            </Link>
+          </div>
+        </>
+      )}
     </section>
   );
 }
