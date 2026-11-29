@@ -212,11 +212,13 @@ export async function applyTrackingUpdate(order: Order, update: TrackingUpdate):
   const next = statusForCourier(update.status);
   const status =
     next && order.status !== "CANCELLED" && (next === "RETURNED" || PROGRESS[next] > PROGRESS[order.status]) ? next : undefined;
+  // A late update for an earlier stage (an "in transit" after "delivered") adds its scans, not its wording.
+  const stale = next !== null && next !== "RETURNED" && PROGRESS[next] < PROGRESS[order.status];
 
   const saved = (await updateShipment(
     order.id,
     {
-      ...(update.status ? { status: update.status } : {}),
+      ...(update.status && !stale ? { status: update.status } : {}),
       ...(update.etd ? { etd: update.etd } : {}),
       ...(update.courierName ? { courierName: update.courierName } : {}),
       trackingUrl: update.trackingUrl,
