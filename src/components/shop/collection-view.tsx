@@ -223,8 +223,8 @@ export function CollectionView({
       </Group>
       {colourOptions.length > 0 && (
         <Group title={t("shop.filterColour")} count={f.colour.length} open>
-          {/* About three rows show; more colours scroll inside the group */}
-          <div data-lenis-prevent className="flex max-h-[13.5rem] flex-wrap gap-x-4 gap-y-3 overflow-y-auto overscroll-contain p-1">
+          {/* About three rows show; more colours scroll inside the group, the one scrollbar in the filters */}
+          <div data-lenis-prevent className="flex max-h-[13.5rem] flex-wrap gap-x-4 gap-y-3 overflow-y-auto overscroll-contain p-1 [scrollbar-width:thin]">
             {colourOptions.map((c) => (
               <button
                 key={c.id}
@@ -328,7 +328,7 @@ export function CollectionView({
             <div
               data-lenis-prevent
               style={{ top: headerHeight + BAR_HEIGHT + 16, maxHeight: `calc(100svh - ${headerHeight + BAR_HEIGHT + 32}px)` }}
-              className="sticky overflow-y-auto overscroll-contain pb-4"
+              className="scrollbar-hide sticky overflow-y-auto overscroll-contain pb-4"
             >
               {filterBody}
             </div>
@@ -398,7 +398,7 @@ export function CollectionView({
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <div data-lenis-prevent className="flex-1 overflow-y-auto overscroll-contain px-4">
+            <div data-lenis-prevent className="scrollbar-hide flex-1 overflow-y-auto overscroll-contain px-4">
               {filterBody}
             </div>
             <div className="flex gap-3 p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))]">
