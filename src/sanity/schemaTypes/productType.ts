@@ -152,7 +152,6 @@ export const productType = defineType({
       name: "images",
       title: "Product Photos",
       type: "array",
-      description: "The ★ Main photo is shown first, on cards and the product page; the next one shows when a shopper points at the card.",
       components: { input: PhotosInput },
       of: [defineArrayMember({ type: "image" })],
       validation: (rule) => rule.min(1).error("At least one product photo is required"),

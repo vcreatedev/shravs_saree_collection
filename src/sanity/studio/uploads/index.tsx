@@ -174,6 +174,6 @@ export function PhotosInput(props: ArrayOfObjectsInputProps) {
   );
 }
 
-const TAG = { position: "absolute", left: 6, top: 6, fontSize: 11, fontWeight: 600, padding: "3px 8px", borderRadius: 20 } as const;
+const TAG = { position: "absolute", left: 6, bottom: 6, whiteSpace: "nowrap", fontSize: 11, fontWeight: 600, padding: "3px 8px", borderRadius: 20 } as const;
 const REMOVE = { position: "absolute", right: 6, top: 6, border: 0, width: 24, height: 24, borderRadius: 12, background: "rgba(30, 20, 16, .7)", color: "#fff", cursor: "pointer", fontSize: 11, lineHeight: "24px", padding: 0 } as const;
 const SMALL = { border: "1px solid rgba(201, 154, 59, .45)", background: "#fff", borderRadius: 4, padding: "3px 7px", cursor: "pointer", fontSize: 12, color: "#2b1d16" } as const;
