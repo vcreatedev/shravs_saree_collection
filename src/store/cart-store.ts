@@ -57,7 +57,13 @@ export const useCartStore = create<CartState>()(
       },
       clear: () => set({ items: [] }),
     }),
-    { name: "shravs-cart" }
+    // Only the bag's pieces are kept: a saved "drawer open" would pop the drawer open on every later visit.
+    {
+      name: "shravs-cart",
+      partialize: (state) => ({ items: state.items }),
+      // Older saves also hold isOpen: read back only the pieces.
+      merge: (saved, current) => ({ ...current, items: (saved as { items?: CartState["items"] } | undefined)?.items ?? current.items }),
+    }
   )
 );
 
