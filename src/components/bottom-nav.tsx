@@ -2,19 +2,18 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { House, LayoutGrid, Sparkles, ShoppingCart, Package, type LucideIcon } from "lucide-react";
+import { House, LayoutGrid, Sparkles, ShoppingCart, type LucideIcon } from "lucide-react";
 import { useCartStore, cartCount } from "@/store/cart-store";
 import { useMounted } from "@/lib/use-mounted";
 
 type Tab = { href: string; label: string; icon: LucideIcon; exact?: boolean };
 
-// The cart button sits between these two groups.
+// The cart button follows these tabs.
 const TABS_BEFORE_CART: Tab[] = [
   { href: "/", label: "Home", icon: House, exact: true },
   { href: "/shop", label: "Collections", icon: LayoutGrid, exact: true },
   { href: "/shop?tag=new", label: "New", icon: Sparkles },
 ];
-const TABS_AFTER_CART: Tab[] = [{ href: "/orders/my", label: "Orders", icon: Package }];
 
 const ITEM_CLASS =
   "relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 transition-opacity active:opacity-80 tap-highlight-none";
@@ -74,9 +73,6 @@ export function BottomNav() {
             </span>
           )}
         </button>
-        {TABS_AFTER_CART.map((tab) => (
-          <TabLink key={tab.href} tab={tab} pathname={pathname} />
-        ))}
       </div>
     </nav>
   );
