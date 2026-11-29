@@ -7,7 +7,6 @@ import { getSiteSettings, type SiteSettings } from "@/lib/catalog";
 import { siteText, type TextKey } from "@/lib/site-text";
 import { IS_PRODUCTION_DEPLOY, SITE_URL } from "@/lib/site-url";
 import { logoShareImages, squareImage } from "@/sanity/image";
-import { dataset } from "@/sanity/env";
 import { SET_THEME_SCRIPT } from "@/lib/theme";
 
 const playfairDisplay = Playfair_Display({
@@ -129,11 +128,16 @@ const jsonLd = ({ logo, storeName, phoneLink, supportEmail }: SiteSettings) => (
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const settings = await getSiteSettings();
   return (
-    // The theme script sets data-theme on <html> before React hydrates - an expected mismatch.
-    <html lang="en" className={`${playfairDisplay.variable} ${inter.variable} h-full`} suppressHydrationWarning>
+    // The Studio's Site Theme; the theme script may swap in the visitor's own pick before React hydrates - an expected mismatch.
+    <html
+      lang="en"
+      className={`${playfairDisplay.variable} ${inter.variable} h-full`}
+      data-theme={settings.siteTheme === "current" ? undefined : settings.siteTheme}
+      suppressHydrationWarning
+    >
       <head>
-        {/* The theme button's saved pick (components/theme-switcher.tsx) - dev site and local runs only */}
-        {dataset !== "production" && <script dangerouslySetInnerHTML={{ __html: SET_THEME_SCRIPT }} />}
+        {/* The theme button's saved pick (components/theme-switcher.tsx), while the button is on */}
+        {settings.showThemeButton && <script dangerouslySetInnerHTML={{ __html: SET_THEME_SCRIPT }} />}
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd(settings)).replace(/</g, "\\u003c") }}

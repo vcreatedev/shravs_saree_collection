@@ -14,6 +14,7 @@ import {
 } from "./site-links";
 import { SITE_TEXT, TEXT_GROUPS, textDocId, textField, type SiteTextValues } from "./site-text";
 import { testPrice } from "./test-mode";
+import { isThemeId, type ThemeId } from "./theme";
 import type { Category, Product, ProductFilters, ProductSort } from "@/types";
 
 /* The storefront's products, collections and page content, all read from
@@ -332,6 +333,10 @@ export type SiteSettings = {
   footerPolicyTitle: string;
   footerPolicyLinks: SiteLink[];
   footerContactTitle: string;
+  /** The colours every visitor starts with (lib/theme.ts) */
+  siteTheme: ThemeId;
+  /** The theme button, letting each visitor try the other themes */
+  showThemeButton: boolean;
   /** Site Text from the Studio, by key (lib/site-text.ts); missing keys show the site's own wording. */
   text: SiteTextValues;
 };
@@ -364,6 +369,8 @@ const DEFAULT_SETTINGS: SiteSettings = {
   footerPolicyTitle: FOOTER_POLICY_TITLE,
   footerPolicyLinks: FOOTER_POLICY_LINKS,
   footerContactTitle: FOOTER_CONTACT_TITLE,
+  siteTheme: "current",
+  showThemeButton: true,
   text: {},
 };
 
@@ -382,7 +389,7 @@ export async function getSiteSettings(): Promise<SiteSettings> {
         "menuLinks": menuLinks[defined(label) && defined(href)]{ label, href },
         footerQuickTitle, "footerQuickLinks": footerQuickLinks[defined(label) && defined(href)]{ label, href },
         footerPolicyTitle, "footerPolicyLinks": footerPolicyLinks[defined(label) && defined(href)]{ label, href },
-        footerContactTitle
+        footerContactTitle, siteTheme, showThemeButton
       },
       "announcements": *[_id == "marqueeSection"][0].items,
       "trustBadges": *[_id == "trustBadgesSection"][0].badges[]{ "title": coalesce(title, ""), "subtitle": coalesce(subtitle, ""), "icon": coalesce(icon, "sparkles") },
@@ -403,6 +410,7 @@ export async function getSiteSettings(): Promise<SiteSettings> {
     if (typeof value === "string" && value.trim()) text[key] = value;
   }
   settings.text = text;
+  if (!isThemeId(settings.siteTheme)) settings.siteTheme = "current";
   if (testPrice) settings.freeShippingThreshold = 0;
   const phoneDigits = settings.displayPhone.replace(/[^\d+]/g, "");
   settings.phoneLink = phoneDigits ? `tel:${phoneDigits}` : "";
