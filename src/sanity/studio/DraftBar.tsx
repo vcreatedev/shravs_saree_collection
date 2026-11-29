@@ -30,7 +30,15 @@ function Bar(props: InputProps) {
   const errors = validation.filter((v) => v.level === "error").length;
   const canPublish = Boolean(draft) && !publish.disabled && !errors && !isValidating && !busy;
   const canDiscard = Boolean(draft && published) && !discardChanges.disabled && !busy;
-  const status = !published ? "Not published yet" : draft ? "Changes not published" : "Published: the shop shows this";
+  // Plain words for what to do next; green only when the shop already shows it as it is
+  const status = !published
+    ? draft
+      ? "Not in the shop yet: press Publish when it's ready"
+      : "New: fill it in, then press Publish"
+    : draft
+      ? "You have changes the shop doesn't show yet: Publish them, or Discard"
+      : "Published: the shop shows this";
+  const done = Boolean(published && !draft);
   const hint = errors ? ` · ${errors} thing${errors === 1 ? "" : "s"} to fix before publishing` : "";
 
   const onPublish = async () => {
@@ -48,7 +56,7 @@ function Bar(props: InputProps) {
 
   return (
     <>
-      <Card padding={2} paddingX={3} radius={2} border tone={draft ? "caution" : "positive"} style={{ position: "sticky", top: 0, zIndex: 50, marginBottom: 16 }}>
+      <Card padding={2} paddingX={3} radius={2} border tone={done ? "positive" : "caution"} style={{ position: "sticky", top: 0, zIndex: 50, marginBottom: 16 }}>
         <Flex align="center" gap={2} wrap="wrap">
           <Text size={1} weight="semibold" style={{ flex: 1, minWidth: 160 }}>
             {status}
