@@ -22,6 +22,15 @@ export const SITE_TEXT = {
   /* The floating WhatsApp button's label (hover, and for screen readers) */
   "header.whatsapp": ["header", "Chat with us"],
 
+  /* The search overlay, opened from the header's search icon */
+  "search.label": ["header", "Search the collection"],
+  "search.placeholder": ["header", "Search sarees…"],
+  "search.close": ["header", "Close search"],
+  "search.suggestions": ["header", "Popular collections"],
+  "search.loading": ["header", "Searching…"],
+  "search.empty": ["header", "Nothing matches “{q}”. Try another word, or browse a collection."],
+  "search.viewAll": ["header", "View all {count} results"],
+
   "bag.title": ["bag", "Your Bag"],
   "bag.strip": ["bag", "Free Express Delivery Across India • Silk Mark Assured"],
   "bag.emptyTitle": ["bag", "Your bag is empty"],
@@ -99,9 +108,7 @@ export const SITE_TEXT = {
   "notFound.eyebrow": ["shop", "Page not found"],
   "notFound.title": ["shop", "This drape has slipped away"],
   "notFound.text": ["shop", "The link may be old, or the piece may have found its home. Everything else in the boutique is just a click away."],
-  "notFound.searchLabel": ["shop", "Search the collection"],
   "notFound.searchPlaceholder": ["shop", "Search sarees, fabrics, colours…"],
-  "notFound.search": ["shop", "Search"],
   "notFound.shopAll": ["shop", "Shop all sarees"],
   "notFound.home": ["shop", "Back to home"],
   "notFound.collections": ["shop", "Or browse a collection"],

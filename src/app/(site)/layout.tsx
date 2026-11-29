@@ -2,6 +2,7 @@ import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { WhatsAppButton } from "@/components/whatsapp-button";
 import { CartDrawer } from "@/components/cart-drawer";
+import { SearchOverlay } from "@/components/search-overlay";
 import { BottomNav } from "@/components/bottom-nav";
 import { SiteSettingsProvider } from "@/components/site-settings";
 import { SmoothScroll } from "@/components/smooth-scroll";
@@ -23,6 +24,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       <WhatsAppButton />
       <BottomNav />
       <CartDrawer />
+      <SearchOverlay />
       {/* Storefront Settings → Brand → "Show theme button" */}
       {settings.showThemeButton && <ThemeSwitcher siteTheme={settings.siteTheme} />}
       {/* Previewing from the Studio's Presentation tab: the page refreshes as drafts change */}

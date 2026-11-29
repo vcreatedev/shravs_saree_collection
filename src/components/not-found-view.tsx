@@ -4,6 +4,7 @@ import { getBestRatedProducts, getCategories, getSiteSettings } from "@/lib/cata
 import { siteText, type TextKey } from "@/lib/site-text";
 import { buildWhatsAppLink } from "@/lib/whatsapp";
 import { ProductCard } from "@/components/shop/product-card";
+import { SearchButton } from "@/components/search-overlay";
 
 /* The shop's 404, as on Mayuri: what happened, the ways back in (search, every collection), pieces
    customers love, and help, inside the header and footer. Every word is in the Studio: Shop & Product
@@ -52,27 +53,11 @@ export async function NotFoundView({ withPicks = false }: { withPicks?: boolean 
         <h1 className="mt-2 font-display text-3xl font-bold leading-tight text-ink sm:text-4xl">{t("notFound.title")}</h1>
         <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-ink-soft sm:text-base">{t("notFound.text")}</p>
 
-        <form action="/shop" role="search" className="mx-auto mt-7 flex max-w-md items-stretch gap-2">
-          <label htmlFor="not-found-search" className="sr-only">
-            {t("notFound.searchLabel")}
-          </label>
-          <div className="flex min-w-0 flex-1 items-center gap-2 rounded-full border hairline bg-paper px-4 focus-within:border-signal">
-            <Search className="h-4 w-4 shrink-0 text-ink-soft" aria-hidden />
-            <input
-              id="not-found-search"
-              name="q"
-              type="search"
-              placeholder={t("notFound.searchPlaceholder")}
-              className="h-11 min-w-0 flex-1 bg-transparent text-sm text-ink placeholder:text-ink-soft/70 focus:outline-none"
-            />
-          </div>
-          <button
-            type="submit"
-            className="h-11 shrink-0 rounded-full bg-signal px-5 text-xs font-semibold uppercase tracking-wider text-cream transition-colors hover:bg-signal-dark"
-          >
-            {t("notFound.search")}
-          </button>
-        </form>
+        {/* Looks like a search box; opens the site search overlay */}
+        <SearchButton className="mx-auto mt-7 flex h-11 w-full max-w-md items-center gap-2 rounded-full border hairline bg-paper px-4 text-left text-sm text-ink-soft transition-colors hover:border-signal">
+          <Search className="h-4 w-4 shrink-0" aria-hidden />
+          <span className="truncate">{t("notFound.searchPlaceholder")}</span>
+        </SearchButton>
 
         <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
           <Link

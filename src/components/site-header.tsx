@@ -8,6 +8,7 @@ import { useWishlistStore } from "@/store/wishlist-store";
 import { useCartStore, cartCount } from "@/store/cart-store";
 import { useMounted } from "@/lib/use-mounted";
 import { useSiteSettings } from "@/components/site-settings";
+import { SearchButton } from "@/components/search-overlay";
 
 // The marquee slides by exactly one of its three copies per loop, so each
 // copy has to be at least as wide as the strip: a short list of messages
@@ -75,9 +76,9 @@ export function SiteHeader() {
   );
 
   const searchLink = (
-    <Link href="/shop" aria-label="Search products" className={ICON_BUTTON}>
+    <SearchButton label="Search products" className={ICON_BUTTON}>
       <Search className="h-5 w-5" />
-    </Link>
+    </SearchButton>
   );
 
   return (
