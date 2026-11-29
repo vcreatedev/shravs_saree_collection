@@ -111,12 +111,14 @@ export function CollectionView({
   // The Best Sellers and New Arrivals views pass that collection on to the product page, for its Similar Products.
   const from: ProductCollection | null = sort === "rating" ? "bestsellers" : newFirst ? "new" : null;
 
-  // The bar sits right under the sticky header, whatever its height on this screen.
+  // The bar sits right under the sticky header, whatever its height on this screen: the exact (often
+  // fractional) height, less 1px so it tucks under the header's edge (the header is drawn on top) and
+  // no sliver of the page shows between them.
   const [headerHeight, setHeaderHeight] = useState(0);
   useEffect(() => {
     const header = document.querySelector("header");
     if (!header) return;
-    const observer = new ResizeObserver(() => setHeaderHeight(header.offsetHeight));
+    const observer = new ResizeObserver(() => setHeaderHeight(Math.max(0, header.getBoundingClientRect().height - 1)));
     observer.observe(header);
     return () => observer.disconnect();
   }, []);
