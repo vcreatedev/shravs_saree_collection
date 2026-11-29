@@ -1,14 +1,30 @@
-import { useClient, useDocumentOperation, type DocumentActionComponent } from "sanity";
+import { useClient, useDocumentOperation, type DocumentActionComponent, type SanityClient } from "sanity";
 import { slugify } from "./uploads/data";
 
 /** Types whose web address is made from the title on Publish (their slug field is hidden). */
 export const SLUG_FROM_TITLE = ["product", "category"];
 
+/** Before publishing: a product or collection without a web address gets one from its title, made
+ *  unique (silk-saree, silk-saree-2…). An address once set is never changed, so shared links keep working. */
+export async function fillSlugFromTitle(
+  client: SanityClient,
+  type: string,
+  id: string,
+  doc: { title?: string; slug?: { current?: string } } | null | undefined,
+  patch: { execute: (patches: Record<string, unknown>[]) => void }
+) {
+  if (!SLUG_FROM_TITLE.includes(type) || !doc?.title || doc.slug?.current) return;
+  const base = slugify(doc.title);
+  const taken = new Set(await client.fetch<string[]>(`*[_type == $type && !sanity::versionOf($id)].slug.current`, { type, id }));
+  let slug = base;
+  for (let n = 2; taken.has(slug); n++) slug = `${base}-${n}`;
+  patch.execute([{ set: { slug: { _type: "slug", current: slug } } }]);
+}
+
 const wrapped = new WeakMap<DocumentActionComponent, DocumentActionComponent>();
 
-/* Wraps Publish, as on Mayuri: a product or collection without a web address gets one from its title
-   first (made unique: silk-saree, silk-saree-2…), then publishes as usual, with the same checks. An
-   address once set is never changed, so shared links keep working. */
+/* Wraps Publish, as on Mayuri: fills the web address first (fillSlugFromTitle), then publishes as
+   usual, with the same checks. The bar at the top of the form (DraftBar) does the same. */
 export function withSlugFromTitle(original: DocumentActionComponent): DocumentActionComponent {
   const cached = wrapped.get(original);
   if (cached) return cached;
@@ -20,16 +36,7 @@ export function withSlugFromTitle(original: DocumentActionComponent): DocumentAc
     return {
       ...result,
       onHandle: async () => {
-        const doc = (props.draft ?? props.published) as { title?: string; slug?: { current?: string } } | null;
-        if (doc?.title && !doc.slug?.current) {
-          const base = slugify(doc.title);
-          const taken = new Set(
-            await client.fetch<string[]>(`*[_type == $type && !sanity::versionOf($id)].slug.current`, { type: props.type, id: props.id })
-          );
-          let slug = base;
-          for (let n = 2; taken.has(slug); n++) slug = `${base}-${n}`;
-          patch.execute([{ set: { slug: { _type: "slug", current: slug } } }]);
-        }
+        await fillSlugFromTitle(client, props.type, props.id, (props.draft ?? props.published) as Parameters<typeof fillSlugFromTitle>[3], patch);
         result.onHandle?.();
       },
     };

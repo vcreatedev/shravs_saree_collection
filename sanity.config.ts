@@ -17,6 +17,7 @@ import { ShopNavbar } from "@/sanity/studio/navbar";
 import { ProductPreviewView } from "@/sanity/studio/ProductPreviewView";
 import { StoreLogo } from "@/sanity/studio/store-logo";
 import { SLUG_FROM_TITLE, withSlugFromTitle } from "@/sanity/studio/publish-action";
+import { DraftBar } from "@/sanity/studio/DraftBar";
 import { studioTheme } from "@/sanity/studio/theme";
 import { dataset as SITE_DATASET, projectId } from "@/sanity/env";
 
@@ -64,6 +65,8 @@ const workspace = (options: { name: string; title: string; subtitle: string; dat
       image: {
         assetSources: (prev) => [...prev, uploadsAssetSource],
       },
+      // Publish and Discard always in view at the top of every form (studio/DraftBar)
+      components: { input: DraftBar },
     },
     plugins: [
       structureTool({
