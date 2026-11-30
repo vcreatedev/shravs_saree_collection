@@ -63,8 +63,14 @@ export function PhotosInput(props: ArrayOfObjectsInputProps) {
 
   const upload = async (files: File[]) => {
     const images = files.filter((f) => f.type.startsWith("image/"));
+    const left = files.length - images.length;
+    // Only photos go in the gallery; a video is a link in the Video box, never a stored file
+    setError(
+      left
+        ? `Only photos can go here, so ${left} file${left === 1 ? " was" : "s were"} left out. For a video, paste its https Instagram or YouTube link in the Video box.`
+        : ""
+    );
     if (!images.length || readOnly) return;
-    setError("");
     for (let i = 0; i < images.length; i++) {
       setBusy(`Uploading photo ${i + 1} of ${images.length}…`);
       try {
@@ -159,7 +165,7 @@ export function PhotosInput(props: ArrayOfObjectsInputProps) {
             <Button icon={UploadIcon} text={photos.length ? "Upload more" : "Upload photos"} tone="primary" disabled={Boolean(busy)} onClick={() => picker.current?.click()} />
             <Button icon={FolderIcon} text="Add from Uploads" mode="ghost" disabled={Boolean(busy)} onClick={() => setLibrary(true)} />
             <Text size={1} muted>
-              {busy || "Select several at once, or drag them here."}
+              {busy || "Photos only: select several at once, or drag them here."}
             </Text>
             <input
               ref={picker}
