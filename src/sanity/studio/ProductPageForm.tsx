@@ -31,7 +31,7 @@ const LEFT: Slot[] = [
 ];
 
 const RIGHT: Slot[] = [
-  { id: "category", fields: ["category"], hint: "Fills in the details, and the sizes for ready-to-wear.", essential: true },
+  { id: "category", fields: ["category"], hint: "Fills in the description, and the sizes for ready-to-wear.", essential: true },
   { id: "name", fields: ["title"], essential: true },
   { id: "code", fields: ["productCode"], essential: true },
   { id: "labels", fields: ["showInShop", "isNewArrival", "isBestSeller"] },
@@ -43,12 +43,7 @@ const RIGHT: Slot[] = [
   { id: "video", fields: ["videoUrl"] },
 ];
 
-const BELOW: Slot[] = [
-  { id: "details", fields: ["fabric", "craft", "color", "blousePiece", "washCare", "occasion"], hint: "The Details list on the product page. Empty ones are left out." },
-  { id: "shipping", fields: ["weightKg", "packageCm"], hint: "Not on the page: for the courier. Already filled in." },
-];
-
-const ALL = [...LEFT, ...RIGHT, ...BELOW];
+const ALL = [...LEFT, ...RIGHT];
 const ESSENTIALS = ALL.filter((s) => s.essential);
 
 const isEmpty = (v: unknown) =>
@@ -61,7 +56,7 @@ const isEmpty = (v: unknown) =>
 export function ProductPageForm(props: ObjectInputProps) {
   const value = (props.value ?? {}) as Record<string, unknown>;
 
-  // The picked collection's sizes: with sizes it is ready-to-wear (Sizes box, no Blouse piece)
+  // The picked collection's sizes: with sizes it is ready-to-wear (Sizes box)
   const client = useClient({ apiVersion: "2026-02-01" });
   const catRef = (value.category as { _ref?: string } | undefined)?._ref;
   const [cat, setCat] = useState<{ ref: string; sizes: string[] } | null>(null);
@@ -76,7 +71,7 @@ export function ProductPageForm(props: ObjectInputProps) {
     };
   }, [client, catRef]);
   const readyToWear = cat !== null && cat.ref === catRef && cat.sizes.length > 0;
-  const hide = new Set([...(readyToWear || !isEmpty(value.sizes) ? [] : ["sizes"]), ...(readyToWear ? ["blousePiece"] : [])]);
+  const hide = new Set(readyToWear || !isEmpty(value.sizes) ? [] : ["sizes"]);
 
   // Each field once, wherever its fieldset puts it; any field no box names still shows, at the end.
   const { byName, rest } = useMemo(() => {
@@ -174,10 +169,11 @@ export function ProductPageForm(props: ObjectInputProps) {
         <div className="sp-pf-col sp-pf-left">{LEFT.map(slot)}</div>
         <div className="sp-pf-col">{RIGHT.map(slot)}</div>
       </div>
-      <div className="sp-pf-col">
-        {BELOW.map(slot)}
-        {rest.length > 0 && <Stack gap={4}>{rest.map(render)}</Stack>}
-      </div>
+      {rest.length > 0 && (
+        <div className="sp-pf-col">
+          <Stack gap={4}>{rest.map(render)}</Stack>
+        </div>
+      )}
     </div>
   );
 }

@@ -55,7 +55,7 @@ export const productType = defineType({
       name: "category",
       title: "Collection / Category",
       type: "reference",
-      description: "Picking it fills in the empty details, and the sizes for collections that have them.",
+      description: "Picking it fills in the description, and the sizes for collections that have them.",
       to: [{ type: "category" }],
       components: { input: CategoryDefaultsInput },
       validation: (rule) => rule.required().error("Please select a category"),
@@ -133,18 +133,21 @@ export const productType = defineType({
       ],
     }),
 
-    /* ── 3. Details ── */
-    defineField({ name: "fabric", title: "Fabric", type: "string", components: { input: pick("a fabric", "fabric") } }),
-    defineField({ name: "craft", title: "Work / Craft", type: "string", components: { input: pick("the work", "craft") } }),
-    defineField({ name: "color", title: "Colour / Shade", type: "string", components: { input: pick("a colour", "color") } }),
+    /* ── 3. Details: hidden from the form (the admin asked for it); the collection still fills them in
+       (studio/CategoryDefaultsInput) and the product page lists what is there. The shop finds a
+       product's colour in its title and options too (lib/color-swatches coloursOf). ── */
+    defineField({ name: "fabric", hidden: true, title: "Fabric", type: "string", components: { input: pick("a fabric", "fabric") } }),
+    defineField({ name: "craft", hidden: true, title: "Work / Craft", type: "string", components: { input: pick("the work", "craft") } }),
+    defineField({ name: "color", hidden: true, title: "Colour / Shade", type: "string", components: { input: pick("a colour", "color") } }),
     defineField({
       name: "blousePiece",
       title: "Blouse Piece",
       type: "string",
+      hidden: true,
       components: { input: pick("the blouse piece", "blousePiece") },
     }),
-    defineField({ name: "washCare", title: "Wash Care", type: "string", components: { input: pick("the care", "washCare") } }),
-    defineField({ name: "occasion", title: "Occasion", type: "string", components: { input: pick("an occasion", "occasion") } }),
+    defineField({ name: "washCare", hidden: true, title: "Wash Care", type: "string", components: { input: pick("the care", "washCare") } }),
+    defineField({ name: "occasion", hidden: true, title: "Occasion", type: "string", components: { input: pick("an occasion", "occasion") } }),
 
     /* ── 4. Photos & Options ── */
     defineField({
@@ -244,11 +247,13 @@ export const productType = defineType({
       description: "Listed first in Best Sellers",
     }),
 
-    /* ── 6. Shipping ── */
+    /* ── 6. Shipping: hidden from the form; without a value the courier uses 0.5 kg and 30 x 25 x 5 cm
+       (lib/orders, lib/shiprocket). ── */
     defineField({
       name: "weightKg",
       title: "Packed Weight (kg)",
       type: "number",
+      hidden: true,
       initialValue: 0.5,
       description: "Couriers price by weight: one packed piece.",
       options: {
@@ -260,6 +265,7 @@ export const productType = defineType({
       name: "packageCm",
       title: "Packed Size (cm)",
       type: "object",
+      hidden: true,
       options: { columns: 3 },
       fields: [
         defineField({ name: "length", title: "Length", type: "number", initialValue: 30 }),

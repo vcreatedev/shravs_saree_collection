@@ -50,10 +50,10 @@ export const SHOP_COLOURS: ShopColour[] = (
   ] as const
 ).map(([name, bg]) => ({ id: name.toLowerCase().replace(/\s+/g, "-"), name, bg }));
 
-/** The shop colours a product comes in: its Colour and its options' names, matched by whole words
- *  ("Rose Print" is Rose, "Off White" is also White). */
-export function coloursOf(product: { color: string | null; variants: { name: string }[] }): string[] {
-  const names = [product.color, ...product.variants.map((v) => v.name)].filter(Boolean).join(" | ").toLowerCase();
+/** The shop colours a product comes in: its title, Colour and options' names, matched by whole words
+ *  ("Maroon Silk Saree" is Maroon, "Rose Print" is Rose, "Off White" is also White). */
+export function coloursOf(product: { name: string; color: string | null; variants: { name: string }[] }): string[] {
+  const names = [product.name, product.color, ...product.variants.map((v) => v.name)].filter(Boolean).join(" | ").toLowerCase();
   return SHOP_COLOURS.filter((c) => new RegExp(`\\b${c.name.toLowerCase()}\\b`).test(names)).map((c) => c.id);
 }
 
