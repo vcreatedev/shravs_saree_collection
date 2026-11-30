@@ -13,6 +13,9 @@ function youtubeId(url: string): string | null {
   return url.match(/(?:youtube\.com\/(?:shorts\/|embed\/|watch\?(?:.*&)?v=)|youtu\.be\/)([A-Za-z0-9_-]{6,})/)?.[1] ?? null;
 }
 
+/** Up to 5 videos before the footer, as on Mayuri (the Studio allows no more) */
+const MAX_REELS = 5;
+
 function toReel(url: string): Reel | null {
   const yt = youtubeId(url);
   if (yt) return { kind: "youtube", id: yt, key: `yt-${yt}` };
@@ -39,7 +42,7 @@ export function FollowInstagram({
         .filter((reel): reel is Reel => Boolean(reel))
         .map((reel) => [reel.key, reel])
     ).values(),
-  ];
+  ].slice(0, MAX_REELS);
   if (!reels.length && !section.photos.length) return null;
 
   const profileUrl = section.profileUrl || fallbackProfileUrl;

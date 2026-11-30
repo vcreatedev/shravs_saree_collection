@@ -23,13 +23,13 @@ export const instagramSectionType = defineType({
     }),
     defineField({
       name: "reels",
-      title: "Reels",
+      title: "Reels (up to 5)",
       type: "array",
       of: [{ type: "url" }],
       description:
-        "Paste Instagram reel links (e.g. https://www.instagram.com/reel/DezFAv9TNwY/) or YouTube links (Shorts or videos) — only the link is stored, the video is streamed from Instagram or YouTube.",
+        "Up to 5 videos, shown just above the footer. Paste Instagram reel links (e.g. https://www.instagram.com/reel/DezFAv9TNwY/) or YouTube links: only the https link is stored, the video plays from Instagram or YouTube. Drag to reorder.",
       validation: (rule) =>
-        rule.custom((urls) => {
+        rule.max(5).error("Up to 5 videos: remove one before adding another.").custom((urls) => {
           for (const url of Array.isArray(urls) ? urls : []) {
             if (typeof url !== "string") continue;
             if (!url.startsWith("https://")) return `All reel links must be secure HTTPS URLs (got "${url}")`;

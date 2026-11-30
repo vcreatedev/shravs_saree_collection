@@ -13,7 +13,6 @@ import {
   MapPin,
   Clock,
   ChevronDown,
-  ExternalLink,
   type LucideIcon,
 } from "lucide-react";
 import type { SiteSettings } from "@/lib/catalog";
@@ -49,12 +48,43 @@ function LinkList({ links }: { links: { href: string; label: string }[] }) {
   );
 }
 
+// Social icons, as on Mayuri's footer (simple outline glyphs in the theme's gold)
+const SVG = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.5, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true, className: "relative h-[18px] w-[18px]" } as const;
+const SOCIALS = [
+  {
+    key: "instagramUrl",
+    label: "Instagram",
+    icon: (
+      <svg {...SVG}>
+        <rect x="4" y="4" width="16" height="16" rx="4.5" />
+        <circle cx="12" cy="12" r="3.8" />
+        <circle cx="16.8" cy="7.2" r="0.7" fill="currentColor" stroke="none" />
+      </svg>
+    ),
+  },
+  {
+    key: "facebookUrl",
+    label: "Facebook",
+    icon: (
+      <svg {...SVG}>
+        <path d="M15.5 4.5H14a3.5 3.5 0 0 0-3.5 3.5v12.5" />
+        <path d="M8 11.5h6.5" />
+      </svg>
+    ),
+  },
+  {
+    key: "youtubeUrl",
+    label: "YouTube",
+    icon: (
+      <svg {...SVG}>
+        <rect x="2.5" y="5.5" width="19" height="13" rx="3.5" />
+        <path d="M10.2 9.3 15 12l-4.8 2.7V9.3Z" fill="currentColor" />
+      </svg>
+    ),
+  },
+] as const;
+
 function ContactList({ settings }: { settings: SiteSettings }) {
-  const social = [
-    { href: settings.instagramUrl, label: "Instagram" },
-    { href: settings.facebookUrl, label: "Facebook" },
-    { href: settings.youtubeUrl, label: "YouTube" },
-  ].filter((s) => s.href);
   return (
     <div className="space-y-1 text-xs text-band-soft [&>*]:py-1">
       {settings.whatsappNumber && (
@@ -87,18 +117,6 @@ function ContactList({ settings }: { settings: SiteSettings }) {
         <Clock className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
         {settings.supportHours}
       </p>
-      {social.map((s) => (
-        <a
-          key={s.label}
-          href={s.href}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex items-center gap-2 transition-colors hover:text-band-accent"
-        >
-          <ExternalLink className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
-          {s.label}
-        </a>
-      ))}
     </div>
   );
 }
@@ -183,6 +201,27 @@ export function SiteFooter({ settings }: { settings: SiteSettings }) {
         )}
 
         <div className="mt-6 space-y-1.5 border-t border-band-line px-14 pt-5 text-center text-[11px] leading-relaxed text-band-soft sm:text-xs lg:px-2">
+          {/* Storefront Settings → Footer: Instagram, Facebook, YouTube; each shows once it has a link */}
+          {SOCIALS.some((s) => settings[s.key]) && (
+            <ul className="mb-4 flex justify-center gap-3">
+              {SOCIALS.filter((s) => settings[s.key]).map((s) => (
+                <li key={s.key}>
+                  <a
+                    href={settings[s.key]}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`${settings.storeName} on ${s.label}`}
+                    title={s.label}
+                    className="group relative grid h-10 w-10 place-items-center rounded-full border border-gold/40 text-gold"
+                  >
+                    {/* The hover fill fades in with opacity only, so it stays on the compositor */}
+                    <span aria-hidden className="absolute inset-0 rounded-full bg-gold/15 opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
+                    {s.icon}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
           <p>© {new Date().getFullYear()} {settings.storeName}. {siteText(settings.text, "footer.rights")}</p>
           <p>
             Website developed by{" "}

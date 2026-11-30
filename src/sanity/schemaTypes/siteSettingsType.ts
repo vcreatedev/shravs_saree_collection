@@ -120,9 +120,9 @@ export const siteSettingsType = defineType({
 
     /* ── Footer & Social ── */
     defineField({ name: "footerAbout", title: "Footer About Text", type: "text", rows: 3, group: "footer" }),
-    defineField({ name: "instagramUrl", title: "Instagram URL", type: "url", group: "footer" }),
-    defineField({ name: "facebookUrl", title: "Facebook URL", type: "url", group: "footer" }),
-    defineField({ name: "youtubeUrl", title: "YouTube URL", type: "url", group: "footer" }),
+    defineField({ name: "instagramUrl", title: "Instagram URL", type: "url", group: "footer", description: "A round icon above the footer copyright; empty hides it" }),
+    defineField({ name: "facebookUrl", title: "Facebook URL", type: "url", group: "footer", description: "A round icon above the footer copyright; empty hides it" }),
+    defineField({ name: "youtubeUrl", title: "YouTube URL", type: "url", group: "footer", description: "A round icon above the footer copyright; empty hides it" }),
 
     /* ── Menu & Footer Links ── */
     linkList("menuLinks", "Header Menu", MENU_LINKS),
