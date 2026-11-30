@@ -27,7 +27,7 @@ export const instagramSectionType = defineType({
       type: "array",
       of: [{ type: "url" }],
       description:
-        "Up to 5 videos, shown just above the footer. Paste Instagram reel links (e.g. https://www.instagram.com/reel/DezFAv9TNwY/) or YouTube links: only the https link is stored, the video plays from Instagram or YouTube. Drag to reorder.",
+        "Up to 5 videos, shown just above the footer (a reel Instagram only lets play in its own app is left out). Paste Instagram reel links (e.g. https://www.instagram.com/reel/DezFAv9TNwY/) or YouTube links: only the https link is stored, the video plays from Instagram or YouTube. Drag to reorder.",
       validation: (rule) =>
         rule.max(5).error("Up to 5 videos: remove one before adding another.").custom((urls) => {
           for (const url of Array.isArray(urls) ? urls : []) {

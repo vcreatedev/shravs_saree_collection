@@ -16,6 +16,22 @@ function youtubeId(url: string): string | null {
 /** Up to 5 videos before the footer, as on Mayuri (the Studio allows no more) */
 const MAX_REELS = 5;
 
+/** Instagram lets some reels play only in its own app (often ones with licensed music): their player
+ *  shows "Watch on Instagram", and a click would leave the site, so they are left out. Checked once a
+ *  day; when Instagram can't be reached the reel is kept. */
+async function playsHere(reel: Reel): Promise<boolean> {
+  if (reel.kind !== "instagram") return true;
+  try {
+    const res = await fetch(`https://www.instagram.com/reel/${reel.id}/embed/`, {
+      headers: { "User-Agent": "Mozilla/5.0" },
+      next: { revalidate: 86400 },
+    });
+    return !res.ok || !(await res.text()).includes("WatchOnInstagram");
+  } catch {
+    return true;
+  }
+}
+
 function toReel(url: string): Reel | null {
   const yt = youtubeId(url);
   if (yt) return { kind: "youtube", id: yt, key: `yt-${yt}` };
@@ -27,7 +43,7 @@ function toReel(url: string): Reel | null {
  * Instagram), following VSN Vastraa's. Reel links play in Instagram's own
  * player, so no video is ever stored; without reels, the feed photos link to
  * their posts. Renders nothing until the section has reels or photos. */
-export function FollowInstagram({
+export async function FollowInstagram({
   section,
   fallbackProfileUrl,
 }: {
@@ -35,14 +51,16 @@ export function FollowInstagram({
   fallbackProfileUrl: string;
 }) {
   if (!section) return null;
-  const reels = [
+  const linked = [
     ...new Map(
       section.reels
         .map(toReel)
         .filter((reel): reel is Reel => Boolean(reel))
         .map((reel) => [reel.key, reel])
     ).values(),
-  ].slice(0, MAX_REELS);
+  ];
+  const plays = await Promise.all(linked.map(playsHere));
+  const reels = linked.filter((_, i) => plays[i]).slice(0, MAX_REELS);
   if (!reels.length && !section.photos.length) return null;
 
   const profileUrl = section.profileUrl || fallbackProfileUrl;
