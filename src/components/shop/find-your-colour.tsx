@@ -10,7 +10,7 @@ import { ProductCard } from "./product-card";
 import { ColourDot } from "./colour-dot";
 
 const ARROW =
-  "absolute top-[22px] z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border hairline bg-paper text-ink shadow-sm transition-colors hover:border-signal hover:text-signal lg:hidden";
+  "absolute top-[26px] z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border hairline bg-paper text-ink shadow-sm transition-colors hover:border-signal hover:text-signal lg:hidden";
 
 /** The homepage's Find your colour, as on Mayuri: a row of colour swatches (the colours the shop's pieces
  *  come in); picking one shows up to 5 pieces in it (5 across on a computer, like Best Sellers), with a link to all of them in the Shop. Headings
@@ -116,7 +116,7 @@ export function FindYourColour({
           </>
         )}
         <div ref={row} className="scrollbar-hide mx-9 snap-x snap-mandatory overflow-x-auto scroll-smooth lg:mx-0 lg:overflow-visible">
-          <div role="radiogroup" aria-label="Colour" className="mx-auto flex w-max gap-x-6 px-1 py-1 lg:w-auto lg:flex-wrap lg:justify-center lg:gap-x-9 lg:gap-y-5">
+          <div role="radiogroup" aria-label="Colour" className="mx-auto flex w-max gap-x-4 p-2 lg:w-auto lg:flex-wrap lg:justify-center lg:gap-x-9 lg:gap-y-5">
             {shown.map(({ colour }) => (
               <button
                 key={colour.id}
@@ -127,7 +127,7 @@ export function FindYourColour({
                 onClick={() => pick(colour.id)}
                 className="group flex snap-center flex-col items-center gap-2 tap-highlight-none"
               >
-                <ColourDot colour={colour} active={colour.id === group.colour.id} size={44} />
+                <ColourDot colour={colour} active={colour.id === group.colour.id} size={36} />
                 <span className={`text-xs transition-colors ${colour.id === group.colour.id ? "font-semibold text-ink" : "text-ink-soft"}`}>{colour.name}</span>
               </button>
             ))}

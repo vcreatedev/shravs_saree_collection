@@ -4,7 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, CirclePlay } from "lucide-react";
 
 const ARROW_CLASS =
-  "absolute top-1/2 z-10 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-md border-2 border-line bg-paper/95 text-signal shadow-lg transition-colors hover:bg-paper tap-highlight-none";
+  "absolute top-1/2 z-10 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border-2 border-line bg-paper/95 text-signal shadow-lg transition-colors hover:bg-paper tap-highlight-none";
+
+/** The players may run and play, but not open Instagram or YouTube in a new tab or take over the page:
+ * a click on a video plays it here, never sends the shopper away. */
+const PLAY_HERE = "allow-scripts allow-same-origin allow-presentation";
 
 /** Instagram reels side by side, sharing the row's width and scrolling
  * sideways once there are more than fit. Instagram's player is a heavy
@@ -95,6 +99,7 @@ export function InstagramReels({ reels, onlyOne, title }: { reels: Reel[]; onlyO
                 loading="lazy"
                 allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
                 allowFullScreen
+                sandbox={PLAY_HERE}
                 className="absolute inset-0 h-full w-full border-0"
               />
             ) : ready ? (
@@ -106,6 +111,7 @@ export function InstagramReels({ reels, onlyOne, title }: { reels: Reel[]; onlyO
                 loading="lazy"
                 allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
                 allowFullScreen
+                sandbox={PLAY_HERE}
                 scrolling="no"
                 className="absolute -top-[54px] left-[-21.11%] h-[calc(100%+280px)] w-[142.22%] border-0"
               />

@@ -22,7 +22,7 @@ function mod(value: number, by: number) {
 }
 
 const ARROW_CLASS =
-  "absolute top-1/2 z-30 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-md border-2 border-line bg-paper/95 text-signal shadow-lg transition-colors hover:bg-paper tap-highlight-none md:h-10 md:w-10";
+  "absolute top-1/2 z-30 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full border-2 border-line bg-paper/95 text-signal shadow-lg transition-colors hover:bg-paper tap-highlight-none md:h-10 md:w-10";
 
 /** An endless row that drifts slowly to the left, pausing while hovered,
  * with arrows that move it one product at a time and swipe/trackpad dragging.
