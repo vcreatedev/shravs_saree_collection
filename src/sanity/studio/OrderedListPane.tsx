@@ -49,7 +49,7 @@ const QUERY = {
   product: (filter: string) => `*[_type == "product"${filter}]{
     _id, title, "code": productCode, price, "category": category->title, "image": images[0].asset->url,
     "added": _createdAt, orderRank, inStock, showInShop,
-    "stock": select(count(sizes) > 0 => math::sum(sizes[].stockQuantity), stockQuantity)
+    "stock": select(count(sizes) > 0 => math::sum(sizes[].stockQuantity), count(variants) > 0 => math::sum(variants[].stockQuantity), stockQuantity)
   }`,
   category: (filter: string) => `*[_type == "category"${filter}]{
     _id, title, "image": image.asset->url, "added": _createdAt, orderRank, showInShop,

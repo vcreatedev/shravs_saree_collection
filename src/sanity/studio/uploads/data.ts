@@ -360,8 +360,8 @@ export async function createProductFromPhotos(client: SanityClient, data: NewPro
             _type: "variant",
             _key: crypto.randomUUID().slice(0, 12),
             name: c.name.trim(),
-            inStock: c.inStock,
-            image: { _type: "image", asset: { _type: "reference", _ref: c.photoId } },
+            stockQuantity: c.inStock ? 1 : 0,
+            images: [{ _type: "image", _key: crypto.randomUUID().slice(0, 12), asset: { _type: "reference", _ref: c.photoId } }],
             ...(c.hex ? { hex: c.hex } : {}),
           })),
         }

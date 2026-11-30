@@ -15,7 +15,7 @@ import { fillText } from "@/lib/site-text";
 import { APP_URL } from "@/lib/site-url";
 import { DeliveryCheck } from "./delivery-check";
 import { ColourDot } from "./colour-dot";
-import { SHOP_COLOURS, coloursOf, type ShopColour } from "@/lib/color-swatches";
+import { SHOP_COLOURS, coloursOf, getSwatchColor, type ShopColour } from "@/lib/color-swatches";
 import type { Product } from "@/types";
 
 /** One colour of this design: its own piece, linked from the colour swatches */
@@ -27,26 +27,24 @@ export function ProductPurchase({ product, family = [] }: { product: Product; fa
   const { variants, sizes } = product;
   const colours = SHOP_COLOURS.filter((c) => coloursOf(product).includes(c.id));
 
-  const [variantKey, setVariantKey] = useState(variants.find((v) => v.inStock)?.key ?? variants[0]?.key);
+  const [variantKey, setVariantKey] = useState(variants.find((v) => v.stock > 0)?.key ?? variants[0]?.key);
   const variant = variants.find((v) => v.key === variantKey);
   const [sizeKey, setSizeKey] = useState(sizes.find((s) => s.stock > 0)?.key ?? sizes[0]?.key);
   const size = sizes.find((s) => s.key === sizeKey);
   const [quantity, setQuantity] = useState(1);
   const [activeImage, setActiveImage] = useState(0);
 
-  // The chosen option's photo leads the gallery.
-  const images = useMemo(
-    () => (variant ? [variant.image, ...product.images.filter((img) => img !== variant.image)] : product.images),
-    [variant, product.images]
-  );
+  // The chosen colour's own photos, as on Mayuri; a colour without photos shows the product's
+  const images = variant?.images.length ? variant.images : product.images;
   // Every photo - all options' too - mounted (invisibly) from the first
   // render, so switching photo or option is just a fade, not a fresh download.
   const allImages = useMemo(
-    () => [...new Set([...product.images, ...variants.map((v) => v.image)])],
+    () => [...new Set([...product.images, ...variants.flatMap((v) => v.images)])],
     [product.images, variants]
   );
 
-  const availableStock = variant && !variant.inStock ? 0 : size ? Math.min(size.stock, product.stock) : product.stock;
+  // The colour's and the size's own stock when it has them (with both, whichever is lower)
+  const availableStock = Math.min(product.stock, variant ? variant.stock : Infinity, size ? size.stock : Infinity);
   const outOfStock = availableStock === 0;
   const discount =
     product.compareAtPrice && product.compareAtPrice > product.price
@@ -72,6 +70,7 @@ export function ProductPurchase({ product, family = [] }: { product: Product; fa
   function selectVariant(key: string) {
     setVariantKey(key);
     setActiveImage(0);
+    setQuantity(1);
   }
 
   function selectSize(key: string) {
@@ -188,22 +187,29 @@ export function ProductPurchase({ product, family = [] }: { product: Product; fa
               <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">
                 {product.optionName}: <span className="text-ink">{variant?.name}</span>
               </p>
-              <div className="mt-3 flex flex-wrap gap-3">
-                {variants.map((v) => (
-                  <button
-                    key={v.key}
-                    onClick={() => selectVariant(v.key)}
-                    disabled={!v.inStock}
-                    aria-label={`${v.name}${v.inStock ? "" : " (sold out)"}`}
-                    aria-pressed={v.key === variantKey}
-                    title={v.name}
-                    className={`relative h-16 w-14 overflow-hidden rounded-md ring-2 ring-offset-2 transition-all disabled:cursor-not-allowed disabled:opacity-40 ${
-                      v.key === variantKey ? "ring-signal" : "ring-transparent hover:ring-line"
-                    }`}
-                  >
-                    <Image src={v.image} alt="" fill sizes="56px" className="object-cover" />
-                  </button>
-                ))}
+              {/* A swatch per colour with its name, as on Mayuri: the chosen one ringed, a sold-out one faded */}
+              <div className="mt-3 flex flex-wrap gap-4" role="radiogroup" aria-label={product.optionName}>
+                {variants.map((v) => {
+                  const here = v.key === variantKey;
+                  const out = v.stock === 0;
+                  return (
+                    <button
+                      key={v.key}
+                      type="button"
+                      role="radio"
+                      aria-checked={here}
+                      onClick={() => selectVariant(v.key)}
+                      aria-label={`${v.name}${out ? " (sold out)" : ""}`}
+                      className="group flex w-14 flex-col items-center gap-2 tap-highlight-none"
+                    >
+                      <span className={out ? "opacity-40" : ""}>
+                        <ColourDot colour={{ id: v.key, name: v.name, bg: v.hex || getSwatchColor(v.name) }} active={here} size={32} />
+                      </span>
+                      <span className={`text-[11px] leading-none ${here ? "font-semibold text-ink" : "text-ink-soft"} ${out ? "line-through" : ""}`}>{v.name}</span>
+                      {out && <span className="text-[10px] leading-none text-signal">Sold out</span>}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}

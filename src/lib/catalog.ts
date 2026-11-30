@@ -107,7 +107,7 @@ const PRODUCT_PROJECTION = `{
   "videoUrl": coalesce(videoUrl, null),
   color,
   "optionName": coalesce(optionName, "Color"),
-  "variants": variants[defined(image)]{ "key": _key, name, "image": image.asset->url, "inStock": coalesce(inStock, true) },
+  "variants": variants[defined(name)]{ "key": _key, name, hex, "images": coalesce(images[].asset->url, []), "stock": coalesce(stockQuantity, 0) },
   "sizes": sizes[]{ "key": _key, size, "stock": coalesce(stockQuantity, 0) },
   "available": coalesce(inStock, true),
   "stockQuantity": coalesce(stockQuantity, 0),
@@ -146,12 +146,16 @@ const NO_CATEGORY: Category = { id: "", name: "", slug: "", image: null };
 
 function toProduct(raw: RawProduct): Product {
   const sizes = (raw.sizes ?? []).filter((s) => s.size);
-  const pieces = sizes.length > 0 ? sizes.reduce((sum, s) => sum + Math.max(0, s.stock), 0) : raw.stockQuantity;
+  const variants = (raw.variants ?? []).map((v) => ({ ...v, images: v.images.filter(Boolean), stock: Math.max(0, v.stock) }));
+  // Each size's or colour's own stock when it has them (with both, whichever runs out first)
+  const bySize = sizes.length > 0 ? sizes.reduce((sum, s) => sum + Math.max(0, s.stock), 0) : null;
+  const byColour = variants.length > 0 ? variants.reduce((sum, v) => sum + v.stock, 0) : null;
+  const pieces = bySize === null && byColour === null ? raw.stockQuantity : Math.min(bySize ?? Infinity, byColour ?? Infinity);
   return {
     ...raw,
     price: testPrice ?? raw.price,
     images: (raw.images ?? []).filter(Boolean),
-    variants: raw.variants ?? [],
+    variants,
     sizes: sizes.map((s) => ({ ...s, stock: Math.max(0, s.stock) })),
     stock: raw.available ? Math.max(0, pieces) : 0,
     details: DETAIL_LABELS.flatMap(([key, label]) => {

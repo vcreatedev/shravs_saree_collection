@@ -7,7 +7,7 @@ import { ProductPreview } from "./ProductPreview";
    edited (open it side by side with the form to watch changes land). */
 
 type ImageValue = { asset?: { _ref?: string } };
-type Variant = { name?: string; image?: ImageValue; hex?: string; inStock?: boolean };
+type Variant = { name?: string; images?: ImageValue[]; hex?: string; stockQuantity?: number };
 type ProductDoc = {
   title?: string;
   productCode?: string;
@@ -57,7 +57,9 @@ export function ProductPreviewView({ document }: { document: { displayed: Produc
   const url = (image?: ImageValue) => imageUrl(image, projectId, dataset);
   const variants = doc.variants || [];
   const selected = variants[Math.min(colourIndex, Math.max(variants.length - 1, 0))];
-  const photos = (doc.images || []).map(url).filter((u): u is string => Boolean(u));
+  // The chosen colour's own photos, or the product's (as the shop shows them)
+  const ownPhotos = (selected?.images || []).map(url).filter((u): u is string => Boolean(u));
+  const photos = ownPhotos.length ? ownPhotos : (doc.images || []).map(url).filter((u): u is string => Boolean(u));
 
   return (
     <Box padding={4} style={{ maxWidth: 980 }}>
@@ -69,7 +71,7 @@ export function ProductPreviewView({ document }: { document: { displayed: Produc
           price={doc.price}
           mrp={doc.originalPrice}
           photos={photos}
-          colours={variants.map((v) => ({ name: v.name || "Unnamed colour", image: url(v.image), hex: v.hex }))}
+          colours={variants.map((v) => ({ name: v.name || "Unnamed colour", image: url(v.images?.[0]) ?? photos[0], hex: v.hex }))}
           colourIndex={colourIndex}
           optionName={doc.optionName}
           details={[
@@ -81,7 +83,7 @@ export function ProductPreviewView({ document }: { document: { displayed: Produc
           ]}
           description={doc.description}
           videoUrl={doc.videoUrl}
-          inStock={doc.inStock !== false && selected?.inStock !== false}
+          inStock={doc.inStock !== false && (selected?.stockQuantity ?? 1) > 0}
         />
         {variants.length > 1 && (
           <Flex gap={2} wrap="wrap" align="center">

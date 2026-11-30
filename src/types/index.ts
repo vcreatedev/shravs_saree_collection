@@ -28,11 +28,13 @@ export type HeroSlide = {
   badge?: string;
 };
 
+/** A colour of a product: its own stock, and its own photos (empty: the product's photos) */
 export type ProductVariant = {
   key: string;
   name: string;
-  image: string;
-  inStock: boolean;
+  hex: string | null;
+  images: string[];
+  stock: number;
 };
 
 export type ProductSize = {

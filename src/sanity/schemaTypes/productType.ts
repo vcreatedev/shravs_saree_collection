@@ -96,8 +96,8 @@ export const productType = defineType({
       type: "number",
       initialValue: 5,
       description: "Pieces in stock. Goes down by itself as orders are paid.",
-      // With sizes, each size keeps its own stock instead
-      hidden: ({ document }) => ((document?.sizes as unknown[] | undefined)?.length ?? 0) > 0,
+      // With sizes or colours, each keeps its own stock instead
+      hidden: ({ document }) => ((document?.sizes as unknown[] | undefined)?.length ?? 0) + ((document?.variants as unknown[] | undefined)?.length ?? 0) > 0,
       validation: (rule) => rule.min(0).integer(),
     }),
     defineField({
@@ -188,7 +188,7 @@ export const productType = defineType({
       title: "Colour / Option Variants",
       type: "array",
       description:
-        "Each shade this piece comes in, in the order shoppers see them (drag to reorder): one photo each, shown when the shopper picks it. Pick the Swatch Colour to match the photo.",
+        "Each colour this piece comes in, in the order shoppers see them (drag to reorder), with its own stock and, if you like, its own photos: a colour without photos shows the product's.",
       of: [
         defineArrayMember({
           type: "object",
@@ -201,7 +201,14 @@ export const productType = defineType({
               components: { input: pick("an option", "color", "variants[].name") },
               validation: (rule) => rule.required(),
             }),
-            defineField({ name: "image", title: "Photo", type: "image", options: { hotspot: true }, validation: (rule) => rule.required() }),
+            defineField({
+              name: "images",
+              title: "Photos",
+              type: "array",
+              components: { input: PhotosInput },
+              of: [defineArrayMember({ type: "image" })],
+              description: "Shown when a shopper picks this colour. Leave empty to show the product's photos.",
+            }),
             defineField({
               name: "hex",
               title: "Swatch Colour",
@@ -210,14 +217,21 @@ export const productType = defineType({
               components: { input: ColourInput },
               validation: (rule) => rule.regex(/^#[0-9A-Fa-f]{6}$/, { name: "#RRGGBB colour" }),
             }),
-            defineField({ name: "inStock", title: "In Stock", type: "boolean", initialValue: true }),
+            defineField({
+              name: "stockQuantity",
+              title: "Stock",
+              type: "number",
+              initialValue: 1,
+              description: "Pieces in this colour. Goes down by itself as orders are paid; at 0 it shows Sold out.",
+              validation: (rule) => rule.required().min(0).integer(),
+            }),
           ],
           preview: {
-            select: { title: "name", media: "image", hex: "hex", inStock: "inStock" },
-            prepare: ({ title, media, hex, inStock }) => ({
+            select: { title: "name", media: "images.0", hex: "hex", stock: "stockQuantity" },
+            prepare: ({ title, media, hex, stock }) => ({
               title,
               media,
-              subtitle: [hex, inStock === false && "out of stock"].filter(Boolean).join(" · "),
+              subtitle: [hex, stock ? `${stock} in stock` : "Sold out"].filter(Boolean).join(" · "),
             }),
           },
         }),
@@ -285,15 +299,16 @@ export const productType = defineType({
       inStock: "inStock",
       stockQuantity: "stockQuantity",
       sizes: "sizes",
+      variants: "variants",
       showInShop: "showInShop",
     },
-    prepare({ title, productCode, price, media, isBestSeller, isNewArrival, inStock, stockQuantity, sizes, showInShop }) {
+    prepare({ title, productCode, price, media, isBestSeller, isNewArrival, inStock, stockQuantity, sizes, variants, showInShop }) {
       const badges = [isBestSeller && "★ Best Seller", isNewArrival && "✦ New"].filter(Boolean);
-      // The same count the shop goes by (lib/catalog.ts): each size's stock when it has sizes.
+      // The same count the shop goes by (lib/catalog.ts): each size's or colour's stock when it has them.
+      const sum = (list: { stockQuantity?: number }[]) => list.reduce((total, s) => total + Math.max(0, s.stockQuantity ?? 0), 0);
       const sizeList = (sizes ?? []) as { stockQuantity?: number }[];
-      const pieces = sizeList.length
-        ? sizeList.reduce((sum, s) => sum + Math.max(0, s.stockQuantity ?? 0), 0)
-        : Math.max(0, stockQuantity ?? 0);
+      const colourList = (variants ?? []) as { stockQuantity?: number }[];
+      const pieces = sizeList.length ? sum(sizeList) : colourList.length ? sum(colourList) : Math.max(0, stockQuantity ?? 0);
       const stock = inStock === false || pieces === 0 ? "Sold out" : `${pieces} in stock`;
       return {
         title: `${title || "Untitled product"}${showInShop === false ? " (hidden)" : ""}`,

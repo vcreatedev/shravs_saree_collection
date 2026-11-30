@@ -173,7 +173,7 @@ export const structure: StructureResolver = (S) =>
                 S,
                 "cat-low-stock",
                 "Low or Out of Stock",
-                '_type == "product" && (inStock == false || (count(sizes) > 0 && math::sum(sizes[].stockQuantity) <= 2) || (count(sizes) == 0 && coalesce(stockQuantity, 0) <= 2))'
+                '_type == "product" && (inStock == false || (count(sizes) > 0 && math::sum(sizes[].stockQuantity) <= 2) || (count(sizes) == 0 && count(variants) > 0 && math::sum(variants[].stockQuantity) <= 2) || (count(sizes) == 0 && count(variants) == 0 && coalesce(stockQuantity, 0) <= 2))'
               ),
               S.divider(),
               collections(S, "cat-collections", "Collections / Categories (drag to reorder)"),

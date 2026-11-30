@@ -41,18 +41,21 @@ type ProductForOrder = {
   packageCm: OrderLine["packageCm"] | null;
   image: string | null;
   sizes: { _key: string; size: string; stockQuantity: number | null }[] | null;
-  variants: { name: string; image: string | null; inStock: boolean | null }[] | null;
+  variants: { _key: string; name: string; image: string | null; stockQuantity: number | null }[] | null;
 };
 
-/** Pieces of a product that can be bought: per size when it has sizes. */
-function availableFor(product: ProductForOrder, size?: string): number {
+type StockKeys = { sizeKey?: string; variantKey?: string };
+
+/** Pieces of a product that can be bought: the size's and the colour's own stock when it has them (with
+ *  both, whichever is lower), else the product's. */
+function availableFor(product: ProductForOrder, size?: string, color?: string): number {
   if (product.inStock === false) return 0;
   const sizes = product.sizes ?? [];
-  if (sizes.length > 0) {
-    const match = sizes.find((s) => s.size === size);
-    return Math.max(0, match?.stockQuantity ?? 0);
-  }
-  return Math.max(0, product.stockQuantity ?? 0);
+  const variants = product.variants ?? [];
+  const bySize = sizes.length > 0 ? Math.max(0, sizes.find((s) => s.size === size)?.stockQuantity ?? 0) : Infinity;
+  const byColour = variants.length > 0 ? Math.max(0, variants.find((v) => v.name === color)?.stockQuantity ?? 0) : Infinity;
+  const available = Math.min(bySize, byColour);
+  return available === Infinity ? Math.max(0, product.stockQuantity ?? 0) : available;
 }
 
 /** Prices the bag from Sanity's published products - never from what the
@@ -65,7 +68,7 @@ export async function createPendingOrder(lines: CartLine[], address: CheckoutAdd
     _id, title, "slug": slug.current, productCode, price, inStock, stockQuantity, weightKg, packageCm,
     "image": images[0].asset->url,
     sizes[]{ _key, size, stockQuantity },
-    variants[]{ name, "image": image.asset->url, inStock }
+    variants[]{ _key, name, "image": images[0].asset->url, stockQuantity }
   }`;
   const products = await writeClient.fetch<ProductForOrder[]>(query, { ids });
   // The dev site also sells the live products it shows (lib/catalog.ts): it
@@ -77,12 +80,12 @@ export async function createPendingOrder(lines: CartLine[], address: CheckoutAdd
   }
   const byId = new Map(products.map((p) => [p._id, p]));
 
-  const items: (OrderLine & { sizeKey?: string })[] = lines.map((line, i) => {
+  const items: (OrderLine & StockKeys)[] = lines.map((line, i) => {
     const product = byId.get(line.productId);
     if (!product) throw new OrderValidationError(`${line.name} is no longer available.`);
-    const available = availableFor(product, line.size);
+    const available = availableFor(product, line.size, line.color);
     if (available < line.quantity) {
-      const sizeNote = line.size ? ` in size ${line.size}` : "";
+      const sizeNote = [line.color && ` in ${line.color}`, line.size && ` in size ${line.size}`].filter(Boolean).join("");
       throw new OrderValidationError(
         available === 0
           ? `${product.title}${sizeNote} has just sold out.`
@@ -90,9 +93,6 @@ export async function createPendingOrder(lines: CartLine[], address: CheckoutAdd
       );
     }
     const variant = line.color ? product.variants?.find((v) => v.name === line.color) : undefined;
-    if (variant && variant.inStock === false) {
-      throw new OrderValidationError(`${product.title} in ${variant.name} has just sold out.`);
-    }
     const sizeKey = line.size ? product.sizes?.find((s) => s.size === line.size)?._key : undefined;
     return {
       _key: `line${i}`,
@@ -106,6 +106,7 @@ export async function createPendingOrder(lines: CartLine[], address: CheckoutAdd
       ...(line.color ? { color: line.color } : {}),
       ...(line.size ? { size: line.size } : {}),
       ...(sizeKey ? { sizeKey } : {}),
+      ...(variant ? { variantKey: variant._key } : {}),
       weightKg: product.weightKg ?? 0.5,
       ...(product.packageCm ? { packageCm: product.packageCm } : {}),
     };
@@ -243,11 +244,17 @@ export async function confirmOrderPayment(
         ids: [...productIds, ...productIds.map((p) => `drafts.${p}`)],
       })
     );
-    for (const item of order.items as (OrderLine & { sizeKey?: string })[]) {
-      const field = item.sizeKey ? `sizes[_key=="${item.sizeKey}"].stockQuantity` : "stockQuantity";
-      for (const target of [item.productId, `drafts.${item.productId}`]) {
-        if (!existing.has(target)) continue;
-        tx.patch(target, (p) => p.setIfMissing({ [field]: 0 }).dec({ [field]: item.quantity }));
+    for (const item of order.items as (OrderLine & StockKeys)[]) {
+      // The size's and the colour's own stock when the piece has them, else the product's
+      const fields = [
+        item.sizeKey && `sizes[_key=="${item.sizeKey}"].stockQuantity`,
+        item.variantKey && `variants[_key=="${item.variantKey}"].stockQuantity`,
+      ].filter((f): f is string => Boolean(f));
+      for (const field of fields.length ? fields : ["stockQuantity"]) {
+        for (const target of [item.productId, `drafts.${item.productId}`]) {
+          if (!existing.has(target)) continue;
+          tx.patch(target, (p) => p.setIfMissing({ [field]: 0 }).dec({ [field]: item.quantity }));
+        }
       }
     }
 
