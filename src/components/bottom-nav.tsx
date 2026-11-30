@@ -50,7 +50,9 @@ function TabLink({ tab, pathname }: { tab: Tab; pathname: string }) {
 
 /** The phone and tablet tab bar pinned to the bottom of the storefront. */
 export function BottomNav() {
-  const pathname = usePathname();
+  // A live homepage redrawn after a Studio publish is rendered as "/index"; the browser says "/". Read
+  // both as Home, or the server's and the browser's tab bars differ (a hydration error).
+  const pathname = usePathname().replace(/^\/index$/, "/");
   const items = useCartStore((s) => s.items);
   const openCart = useCartStore((s) => s.open);
   const mounted = useMounted();
