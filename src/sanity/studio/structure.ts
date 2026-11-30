@@ -46,6 +46,8 @@ const orderedPane = (S: StructureBuilder, id: string, title: string, options: Or
     .id(id)
     .title(title)
     .options(options)
+    // "New product" / "New collection" and links to one open here, beside the list (the first such list)
+    .canHandleIntent((intent, params) => (intent === "create" || intent === "edit") && params.type === options.type)
     .child((documentId: string) => S.document().documentId(documentId).schemaType(options.type));
 
 const ordered = (S: StructureBuilder, id: string, title: string, options: OrderedListOptions) =>
@@ -87,6 +89,8 @@ export const structure: StructureResolver = (S) =>
             // Lists show each document under its published id; _originalId still says it is a draft
             .filter('(_originalId in path("drafts.**") || _id in path("drafts.**")) && _type in ["product", "category", "heroBanner"]')
             .defaultOrdering([{ field: "_updatedAt", direction: "desc" }])
+            // Not for new entries: it can't tell a brand-new one's type, so those open in their own list
+            .canHandleIntent(() => false)
         ),
       // The site's colours, switched with a click (ThemePane)
       S.listItem().id("theme").title("Theme").child(S.component(ThemePane).id("theme").title("Theme")),
