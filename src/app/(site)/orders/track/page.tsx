@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, Suspense } from "react";
+import { useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import toast from "react-hot-toast";
@@ -39,21 +39,22 @@ function TrackOrderContent() {
   const searchParams = useSearchParams();
   const fromLink = searchParams.get("order") || searchParams.get("orderId") || searchParams.get("id") || "";
 
-  const [number, setNumber] = useState(fromLink.toUpperCase());
+  // No order number in the link: this device's last order, saved at checkout. Read once when the form
+  // first draws; it only ever draws in the browser (useSearchParams under Suspense), so it never differs
+  // from a server copy.
+  const [number, setNumber] = useState(() => {
+    if (fromLink) return fromLink.toUpperCase();
+    try {
+      return (localStorage.getItem("shravs_recent_order_id") ?? "").toUpperCase();
+    } catch {
+      return "";
+    }
+  });
   const [phone, setPhone] = useState("");
   const [loading, setLoading] = useState(false);
   const [order, setOrder] = useState<Order | null>(null);
   /** The order number for the "getting packed" note, once a lookup matched nothing */
   const [packed, setPacked] = useState<string | null>(null);
-
-  // No order number in the link: this device's last order, saved at checkout.
-  useEffect(() => {
-    if (fromLink) return;
-    try {
-      const recent = localStorage.getItem("shravs_recent_order_id");
-      if (recent) setNumber(recent.toUpperCase());
-    } catch {}
-  }, [fromLink]);
 
   async function lookUp(e: React.FormEvent) {
     e.preventDefault();
