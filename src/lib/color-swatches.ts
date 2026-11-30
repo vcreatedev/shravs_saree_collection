@@ -57,6 +57,15 @@ export function coloursOf(product: { name: string; color: string | null; variant
   return SHOP_COLOURS.filter((c) => new RegExp(`\\b${c.name.toLowerCase()}\\b`).test(names)).map((c) => c.id);
 }
 
+const COLOUR_WORDS = new RegExp(`\\b(${SHOP_COLOURS.map((c) => c.name).sort((a, b) => b.length - a.length).join("|")})\\b`, "gi");
+
+/** A title without its colour words ("Maroon Silk Saree" is "silk saree"): pieces in one collection with
+ *  the same key are one design in several colours (the product page's colour swatches, as on Mayuri).
+ *  shortcut: matched by title, so name each colour of a design alike; add a design field if titles drift apart. */
+export function designKey(name: string): string {
+  return name.replace(COLOUR_WORDS, " ").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+
 /** Best-effort hex for a free-text color name; falls back to a neutral grey (e.g. for print/pattern names). */
 export function getSwatchColor(name: string): string {
   const key = name.trim().toLowerCase();

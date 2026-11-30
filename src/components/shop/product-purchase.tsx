@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Truck, ShieldCheck, MessageCircle, Minus, Plus, Heart, CirclePlay } from "lucide-react";
@@ -13,12 +14,18 @@ import { useSiteSettings, useText } from "@/components/site-settings";
 import { fillText } from "@/lib/site-text";
 import { APP_URL } from "@/lib/site-url";
 import { DeliveryCheck } from "./delivery-check";
+import { ColourDot } from "./colour-dot";
+import { SHOP_COLOURS, coloursOf, type ShopColour } from "@/lib/color-swatches";
 import type { Product } from "@/types";
 
-export function ProductPurchase({ product }: { product: Product }) {
+/** One colour of this design: its own piece, linked from the colour swatches */
+export type ColourSibling = { slug: string; colour: ShopColour; soldOut: boolean };
+
+export function ProductPurchase({ product, family = [] }: { product: Product; family?: ColourSibling[] }) {
   const t = useText();
   const settings = useSiteSettings();
   const { variants, sizes } = product;
+  const colours = SHOP_COLOURS.filter((c) => coloursOf(product).includes(c.id));
 
   const [variantKey, setVariantKey] = useState(variants.find((v) => v.inStock)?.key ?? variants[0]?.key);
   const variant = variants.find((v) => v.key === variantKey);
@@ -200,6 +207,53 @@ export function ProductPurchase({ product }: { product: Product }) {
               </div>
             </div>
           )}
+
+          {/* Colours, as on Mayuri: without options of its own, the same design's other colours as swatches
+              (each its own piece, this one ringed), or else the colours this piece comes in */}
+          {variants.length === 0 &&
+            (family.length > 1 ? (
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">
+                  Colour: <span className="text-ink">{family.find((f) => f.slug === product.slug)?.colour.name}</span>
+                </p>
+                <div className="mt-3 flex flex-wrap gap-4">
+                  {family.map((f) => {
+                    const here = f.slug === product.slug;
+                    return (
+                      <Link
+                        key={f.slug}
+                        href={`/product/${f.slug}`}
+                        replace
+                        aria-current={here ? "true" : undefined}
+                        aria-label={`${f.colour.name}${f.soldOut ? " (sold out)" : ""}`}
+                        className="group flex w-14 flex-col items-center gap-2 tap-highlight-none"
+                      >
+                        <span className={f.soldOut ? "opacity-40" : ""}>
+                          <ColourDot colour={f.colour} active={here} size={32} />
+                        </span>
+                        <span className={`text-[11px] leading-none ${here ? "font-semibold text-ink" : "text-ink-soft"} ${f.soldOut ? "line-through" : ""}`}>
+                          {f.colour.name}
+                        </span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : (
+              colours.length > 0 && (
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">{colours.length === 1 ? "Colour" : "Colours"}</p>
+                  <ul className="mt-3 flex flex-wrap gap-2">
+                    {colours.map((c) => (
+                      <li key={c.id} className="flex items-center gap-2 rounded-full border border-line py-1.5 pl-1.5 pr-4 text-xs">
+                        <ColourDot colour={c} size={20} />
+                        {c.name}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )
+            ))}
 
           {sizes.length > 0 && (
             <div>

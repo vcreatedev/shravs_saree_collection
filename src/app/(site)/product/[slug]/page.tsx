@@ -8,7 +8,9 @@ import {
   getNewArrivals,
   getBestSellers,
   getSiteSettings,
+  getProducts,
 } from "@/lib/catalog";
+import { SHOP_COLOURS, coloursOf, designKey } from "@/lib/color-swatches";
 import { squareImage } from "@/sanity/image";
 import { ProductPurchase } from "@/components/shop/product-purchase";
 import { SimilarProductsFor } from "@/components/shop/similar-products";
@@ -87,12 +89,22 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const product = await getProductBySlug(slug);
   if (!product) notFound();
 
-  const [related, newArrivals, bestSellers] = await Promise.all([
+  const [related, newArrivals, bestSellers, all] = await Promise.all([
     getRelatedProducts(product.category.id, product.id),
     getNewArrivals(),
     getBestSellers(),
+    getProducts({}),
   ]);
   const others = (list: typeof related) => list.filter((p) => p.id !== product.id);
+
+  // The same design in its other colours (this piece included), each with the colour it comes in
+  const key = designKey(product.name);
+  const family = all
+    .filter((p) => p.category.id === product.category.id && designKey(p.name) === key)
+    .flatMap((p) => {
+      const colour = SHOP_COLOURS.find((c) => c.id === coloursOf(p)[0]);
+      return colour ? [{ slug: p.slug, colour, soldOut: p.stock === 0 }] : [];
+    });
 
   // The collection this product belongs to, for a visit that didn't come from
   // a collection (and so has no ?from=): Best Sellers first, then New.
@@ -163,7 +175,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         dangerouslySetInnerHTML={{ __html: jsonLd(breadcrumbSchema) }}
       />
       <div className="grid gap-12 lg:grid-cols-2">
-        <ProductPurchase product={product} />
+        <ProductPurchase product={product} family={family.length > 1 ? family : []} />
       </div>
 
       <SimilarProductsFor

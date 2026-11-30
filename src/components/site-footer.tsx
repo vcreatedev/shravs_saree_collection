@@ -119,8 +119,9 @@ export function SiteFooter({ settings }: { settings: SiteSettings }) {
     { title: settings.footerContactTitle, body: <ContactList settings={settings} /> },
   ];
   return (
-    // The bottom padding keeps the last lines clear of the phone tab bar and the WhatsApp button above it.
-    <footer className="w-full border-t border-gold/40 bg-band pb-[calc(9rem+env(safe-area-inset-bottom,0px))] text-band-fg lg:pb-0 [@media(orientation:landscape)_and_(max-height:500px)]:pb-6">
+    // The bottom padding is the phone tab bar's height, so the copyright keeps the same gap below it as above;
+    // the copyright's side padding keeps it clear of the WhatsApp button beside it.
+    <footer className="w-full border-t border-gold/40 bg-band pb-[calc(4.25rem+1px+env(safe-area-inset-bottom,0px))] text-band-fg lg:pb-0 [@media(orientation:landscape)_and_(max-height:500px)]:pb-0">
       {/* Bottom padding = the copyright's top padding (pt-5), so its lines sit in the middle of their band */}
       <div className="w-full px-4 pb-5 pt-5 lg:pt-6">
         <div className="hidden items-start justify-between gap-10 lg:flex">
@@ -181,7 +182,7 @@ export function SiteFooter({ settings }: { settings: SiteSettings }) {
           </div>
         )}
 
-        <div className="mt-6 space-y-1.5 border-t border-band-line px-2 pt-5 text-center text-[11px] leading-relaxed text-band-soft sm:text-xs">
+        <div className="mt-6 space-y-1.5 border-t border-band-line px-14 pt-5 text-center text-[11px] leading-relaxed text-band-soft sm:text-xs lg:px-2">
           <p>© {new Date().getFullYear()} {settings.storeName}. {siteText(settings.text, "footer.rights")}</p>
           <p>
             Website developed by{" "}
