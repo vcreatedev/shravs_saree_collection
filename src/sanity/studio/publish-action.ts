@@ -13,12 +13,23 @@ export async function fillSlugFromTitle(
   doc: { title?: string; slug?: { current?: string } } | null | undefined,
   patch: { execute: (patches: Record<string, unknown>[]) => void }
 ) {
-  if (!SLUG_FROM_TITLE.includes(type) || !doc?.title || doc.slug?.current) return;
+  const set = await slugFromTitle(client, type, id, doc);
+  if (set.slug) patch.execute([{ set }]);
+}
+
+/** The web address a document without one gets on Publish ({} when it has one, or needs none) */
+export async function slugFromTitle(
+  client: SanityClient,
+  type: string,
+  id: string,
+  doc: { title?: string; slug?: { current?: string } } | null | undefined
+): Promise<{ slug?: { _type: "slug"; current: string } }> {
+  if (!SLUG_FROM_TITLE.includes(type) || !doc?.title || doc.slug?.current) return {};
   const base = slugify(doc.title);
   const taken = new Set(await client.fetch<string[]>(`*[_type == $type && !sanity::versionOf($id)].slug.current`, { type, id }));
   let slug = base;
   for (let n = 2; taken.has(slug); n++) slug = `${base}-${n}`;
-  patch.execute([{ set: { slug: { _type: "slug", current: slug } } }]);
+  return { slug: { _type: "slug", current: slug } };
 }
 
 const wrapped = new WeakMap<DocumentActionComponent, DocumentActionComponent>();

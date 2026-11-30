@@ -10,11 +10,14 @@ import { EyeOpenIcon } from "@sanity/icons/EyeOpen";
 import { EyeClosedIcon } from "@sanity/icons/EyeClosed";
 import { productKey, rankForMove } from "@/lib/product-order";
 import { useDragSort } from "./useDragSort";
+import { saveAsDraft } from "./publish";
+import { DraftActions, PublishAllBar } from "./DraftActions";
 
 /* Products or collections in the shop's order, as on Mayuri (Structure → All Products, each collection's
- * products, Collections). Drag a row by its handle (or focus the handle and press ↑ / ↓) to move it: the
- * new place is saved at once, on the published entry and its draft, and the shop follows it. A click
- * opens the entry beside the list. New products start at the top (lib/product-order). */
+ * products, Collections). Drag a row by its handle (or focus the handle and press ↑ / ↓) to move it, or
+ * click the eye to show or hide it: like any edit, that goes into the entry's draft, and the row's Publish
+ * (or "Publish all") puts it in the shop; Discard drops it (studio/publish, DraftActions). A click opens
+ * the entry beside the list. New products start at the top (lib/product-order). */
 
 export type OrderedListOptions = {
   type: "product" | "category";
@@ -38,7 +41,7 @@ type Raw = {
   showInShop?: boolean;
 };
 
-type Row = { id: string; docIds: string[]; title: string; details: string; image?: string; key: number; added: string; draft: boolean; shown: boolean };
+type Row = { id: string; title: string; details: string; image?: string; key: number; added: string; published: boolean; changed: boolean; shown: boolean };
 
 const API = { apiVersion: "2026-02-01" };
 
@@ -74,14 +77,14 @@ function toRows(type: OrderedListOptions["type"], raw: Raw[]): Row[] {
           : [`${r.count ?? 0} product${r.count === 1 ? "" : "s"}`];
       return {
         id,
-        docIds: [pub?._id, draft?._id].filter((x): x is string => Boolean(x)),
         title: r.title || "Untitled",
         details: [...details, !pub && "Draft", pub && draft && "Changes not published"].filter(Boolean).join(" · "),
         image: r.image,
         // Products: dragged place or newest first; collections: their Display Order
         key: type === "product" ? productKey(r.orderRank, r.added) : (r.orderRank ?? 0),
         added: r.added ?? "",
-        draft: !pub,
+        published: Boolean(pub),
+        changed: Boolean(draft),
         shown: r.showInShop !== false,
       };
     })
@@ -136,9 +139,7 @@ export function OrderedListPane(props: { options?: Record<string, unknown> }) {
     setRows((rs) => rs && rs.map((r) => (r.id === moved.id ? { ...r, key } : r)).sort((a, b) => a.key - b.key || b.added.localeCompare(a.added)));
     setError("");
     try {
-      const tx = client.transaction();
-      for (const id of moved.docIds) tx.patch(id, (p) => p.set({ orderRank: key }));
-      await tx.commit();
+      await saveAsDraft(client, [moved.id], { orderRank: key });
     } catch (err) {
       setError(`Could not save the new order: ${(err as Error).message}`);
       load();
@@ -146,14 +147,12 @@ export function OrderedListPane(props: { options?: Record<string, unknown> }) {
   };
   const { container, handleProps, rowStyle } = useDragSort(reorder, !q);
 
-  // The eye: shows or hides it in the shop, saved at once like the order
+  // The eye: shows or hides it in the shop once published, like the order
   const toggleShown = async (row: Row) => {
     setRows((rs) => rs && rs.map((r) => (r.id === row.id ? { ...r, shown: !row.shown } : r)));
     setError("");
     try {
-      const tx = client.transaction();
-      for (const id of row.docIds) tx.patch(id, (p) => p.set({ showInShop: !row.shown }));
-      await tx.commit();
+      await saveAsDraft(client, [row.id], { showInShop: !row.shown });
     } catch (err) {
       setError(`Could not change it: ${(err as Error).message}`);
       load();
@@ -177,8 +176,9 @@ export function OrderedListPane(props: { options?: Record<string, unknown> }) {
         <Button icon={AddIcon} text={type === "product" ? "New product" : "New collection"} tone="primary" fontSize={1} onClick={() => router.navigateIntent("create", { type })} />
       </Flex>
       <Text size={1} muted>
-        Drag ⋮⋮ to change the order the shop shows them in; the eye shows or hides one in the shop. Both are saved at once.
+        Drag ⋮⋮ to change the order, or click the eye to show or hide one; then Publish to put it in the shop, or Discard.
       </Text>
+      <PublishAllBar type={type} what={type === "product" ? "products" : "collections"} ids={(rows ?? []).filter((r) => r.changed).map((r) => r.id)} />
       {error && (
         <Card padding={3} radius={2} tone="critical">
           <Text size={1}>{error}</Text>
@@ -229,12 +229,13 @@ export function OrderedListPane(props: { options?: Record<string, unknown> }) {
                     </Flex>
                   </ChildLink>
                 </Box>
+                <DraftActions id={r.id} name={r.title} type={type} published={r.published} changed={r.changed} />
                 <Button
                   mode="bleed"
                   tone={r.shown ? "positive" : "caution"}
                   icon={r.shown ? EyeOpenIcon : EyeClosedIcon}
                   onClick={() => toggleShown(r)}
-                  title={r.shown ? "Shown in the shop. Click to hide it." : "Hidden from the shop. Click to show it."}
+                  title={r.shown ? "Shown in the shop. Click to hide it, then Publish." : "Hidden from the shop. Click to show it, then Publish."}
                   aria-label={r.shown ? `Hide ${r.title} from the shop` : `Show ${r.title} in the shop`}
                 />
               </Flex>
