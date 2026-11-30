@@ -87,9 +87,10 @@ export function FollowInstagram({
               href={profileUrl}
               target="_blank"
               rel="noopener noreferrer"
+              aria-label={`Follow ${section.handle || "us"} on Instagram`}
               className="inline-flex h-11 items-center justify-center rounded-md border border-signal bg-cream px-8 text-sm font-medium text-signal transition-colors hover:bg-signal hover:text-paper"
             >
-              {section.handle ? `Follow ${section.handle} on Instagram ↗` : "Follow us on Instagram ↗"}
+              Follow
             </a>
           </div>
         )}
