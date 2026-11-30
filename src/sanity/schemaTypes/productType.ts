@@ -241,7 +241,7 @@ export const productType = defineType({
       title: "Best Seller",
       type: "boolean",
       initialValue: false,
-      description: "Listed first in Best Sellers, with its rank",
+      description: "Listed first in Best Sellers",
     }),
 
     /* ── 6. Shipping ── */

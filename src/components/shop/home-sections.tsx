@@ -57,8 +57,8 @@ export function ViewAllLink({ href, label }: { href: string; label: string }) {
 
 /** A homepage section of product cards under a heading, over a "View all"
  * link - a row drifting endlessly, or with `layoutSwitch`, a grid that
- * shoppers can switch to that row. `badges` pins a "NEW" tag or a
- * best-seller ranking to every card. Renders nothing for an empty list. */
+ * shoppers can switch to that row. `badges` names the row ("new" pins a
+ * "NEW" tag to every card). Renders nothing for an empty list. */
 export function ProductRailSection({
   eyebrow,
   title,

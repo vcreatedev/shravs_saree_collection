@@ -6,14 +6,11 @@ import type { Product } from "@/types";
 import { ProductCard, type CardBadge } from "./product-card";
 import { Rail } from "./rail";
 
-/** Which highlight every card in a row gets: a "NEW" tag, or its place in
- * the best-seller ranking. */
-export type RowBadges = "new" | "rank";
+/** Which row the cards are in: New Collections (a "NEW" tag) or Best Sellers. */
+export type RowBadges = CardBadge["type"];
 
-function badgeFor(badges: RowBadges | undefined, index: number): CardBadge | undefined {
-  if (badges === "new") return { type: "new" };
-  if (badges === "rank") return { type: "rank", rank: index + 1 };
-  return undefined;
+function badgeFor(badges: RowBadges | undefined): CardBadge | undefined {
+  return badges ? { type: badges } : undefined;
 }
 
 type RowProps = { title: string; products: Product[]; badges?: RowBadges };
@@ -22,9 +19,9 @@ type RowProps = { title: string; products: Product[]; badges?: RowBadges };
 export function ProductCarousel({ title, products, badges }: RowProps) {
   return (
     <Rail label={title} gapClassName="gap-4 pr-4">
-      {products.map((product, i) => (
+      {products.map((product) => (
         <div key={product.id} className="h-full w-[200px]">
-          <ProductCard product={product} badge={badgeFor(badges, i)} />
+          <ProductCard product={product} badge={badgeFor(badges)} />
         </div>
       ))}
     </Rail>
@@ -62,7 +59,7 @@ function ProductGrid({ products, badges }: Omit<RowProps, "title">) {
           .join(" ");
         return (
           <div key={`${products[index].id}-${Math.floor(i / products.length)}`} className={hide}>
-            <ProductCard product={products[index]} badge={badgeFor(badges, index)} />
+            <ProductCard product={products[index]} badge={badgeFor(badges)} />
           </div>
         );
       })}

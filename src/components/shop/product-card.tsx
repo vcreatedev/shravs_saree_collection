@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
-import { ShoppingBag, Star, Heart } from "lucide-react";
+import { ShoppingBag, Heart } from "lucide-react";
 import { formatPrice } from "@/lib/utils";
 import { useText } from "@/components/site-settings";
 import { fillText } from "@/lib/site-text";
@@ -12,10 +12,9 @@ import { useCartStore } from "@/store/cart-store";
 import { useWishlistStore } from "@/store/wishlist-store";
 import toast from "react-hot-toast";
 
-/** A highlight pinned to the photo's top-left corner: "new" for the New
- * Collections row, or a best-seller ranking (1 = top), whose card also uses
- * the row's tighter text. */
-export type CardBadge = { type: "new" } | { type: "rank"; rank: number };
+/** The homepage row a card sits in: "new" pins a "NEW" tag to the photo's
+ * top-left corner; "bestseller" adds no tag, only the row's tighter text. */
+export type CardBadge = { type: "new" } | { type: "bestseller" };
 
 /** The homepage collection a product was opened from. It rides along in the
  * product link (?from=...) so the product page's Similar Products can show
@@ -61,7 +60,7 @@ export function useQuickAdd(product: Product, image: string) {
 }
 
 /** `from` is the collection the card is shown in, carried into its link;
- * without it, a badge implies one ("NEW" - new, a ranking - best sellers). */
+ * without it, a badge implies one ("new" - new, "bestseller" - best sellers). */
 export function ProductCard({
   product,
   badge,
@@ -78,7 +77,7 @@ export function ProductCard({
   const compareAt =
     product.compareAtPrice && product.compareAtPrice > product.price ? product.compareAtPrice : null;
   const discount = compareAt ? Math.round(100 - (product.price / compareAt) * 100) : null;
-  const compact = badge?.type === "rank";
+  const compact = badge?.type === "bestseller";
   const isWished = useWishlistStore((s) => s.hasItem(product.id));
   const toggleWishlist = useWishlistStore((s) => s.toggleItem);
 
@@ -123,10 +122,6 @@ export function ProductCard({
             <span className={`${BADGE_CLASS} bg-ink/80 text-cream`}>{t("shop.soldOut")}</span>
           ) : badge?.type === "new" ? (
             <span className={`${BADGE_CLASS} bg-signal text-band-fg`}>{t("shop.newBadge")}</span>
-          ) : badge?.type === "rank" ? (
-            <span className={`${BADGE_CLASS} bg-gold text-band`}>
-              <Star className="mr-1 h-3 w-3 fill-current" />#{badge.rank}
-            </span>
           ) : null}
 
           <div className="absolute right-2.5 top-2.5 z-10 flex flex-col gap-1.5">

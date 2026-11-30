@@ -32,11 +32,11 @@ export default async function Home() {
     getSiteSettings(),
     getProducts({}),
   ]);
-  // Find your colour: each colour the pieces in stock come in, with up to 4 of them (newest first)
+  // Find your colour: each colour the pieces in stock come in, with up to 5 of them (newest first), as many as a Best Sellers row
   const inStock = all.filter((p) => p.stock > 0);
   const colourGroups = SHOP_COLOURS.map((colour) => ({
     colour,
-    products: inStock.filter((p) => coloursOf(p).includes(colour.id)).slice(0, 4),
+    products: inStock.filter((p) => coloursOf(p).includes(colour.id)).slice(0, 5),
   })).filter((g) => g.products.length > 0);
 
   /* Sections in the Studio's order (Homepage → Layout); headings it leaves empty use the
@@ -63,7 +63,7 @@ export default async function Home() {
             highlight
             title={section.heading ?? ""}
             products={bestRated}
-            badges="rank"
+            badges="bestseller"
             layoutSwitch
             tone="cream"
             href="/shop?sort=rating"

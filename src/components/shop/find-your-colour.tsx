@@ -13,7 +13,7 @@ const ARROW =
   "absolute top-[22px] z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border hairline bg-paper text-ink shadow-sm transition-colors hover:border-signal hover:text-signal lg:hidden";
 
 /** The homepage's Find your colour, as on Mayuri: a row of colour swatches (the colours the shop's pieces
- *  come in); picking one shows up to 4 pieces in it, with a link to all of them in the Shop. Headings
+ *  come in); picking one shows up to 5 pieces in it (5 across on a computer, like Best Sellers), with a link to all of them in the Shop. Headings
  *  from the Studio's Homepage Layout; "{colour}" in the button stands for the colour picked. */
 export function FindYourColour({
   eyebrow,
@@ -140,9 +140,9 @@ export function FindYourColour({
         <>
           {/* Keyed by colour, so the new pieces fade in (CSS, colour-swap in globals.css); a colour with
               fewer than 4 pieces keeps them centred */}
-          <div key={group.colour.id} className="colour-swap mt-10 flex flex-wrap justify-center gap-2 md:gap-3">
+          <div key={group.colour.id} className="colour-swap mx-auto mt-10 flex max-w-6xl flex-wrap justify-center gap-4">
             {group.products.map((product) => (
-              <div key={product.id} className="w-[calc(50%-4px)] lg:w-[calc(25%-9px)]">
+              <div key={product.id} className="w-[calc(50%-8px)] sm:w-[calc(33.333%-11px)] md:w-[calc(25%-12px)] lg:w-[calc(20%-13px)]">
                 <ProductCard product={product} />
               </div>
             ))}
