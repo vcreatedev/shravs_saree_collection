@@ -137,6 +137,23 @@ export function PhotosInput(props: ArrayOfObjectsInputProps) {
             })}
           </div>
         )}
+        {photos.length === 0 && (
+          // Where the photos go, as on the product page: the main photo large, the others under it
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 10 }}>
+            {EMPTY_SLOTS.map(([title, note], i) => (
+              <button
+                key={title}
+                type="button"
+                disabled={readOnly || Boolean(busy)}
+                onClick={() => picker.current?.click()}
+                style={{ ...SLOT, gridColumn: i === 0 ? "1 / -1" : undefined }}
+              >
+                <span style={{ fontSize: i === 0 ? 14 : 12, fontWeight: 600, color: "#64132f" }}>＋ {title}</span>
+                <span style={{ fontSize: 11, color: "#7a6a5c" }}>{note}</span>
+              </button>
+            ))}
+          </div>
+        )}
         {!readOnly && (
           <Flex gap={2} wrap="wrap" align="center">
             <Button icon={UploadIcon} text={photos.length ? "Upload more" : "Upload photos"} tone="primary" disabled={Boolean(busy)} onClick={() => picker.current?.click()} />
@@ -177,3 +194,9 @@ export function PhotosInput(props: ArrayOfObjectsInputProps) {
 const TAG = { position: "absolute", left: 6, bottom: 6, whiteSpace: "nowrap", fontSize: 11, fontWeight: 600, padding: "3px 8px", borderRadius: 20 } as const;
 const REMOVE = { position: "absolute", right: 6, top: 6, border: 0, width: 24, height: 24, borderRadius: 12, background: "rgba(30, 20, 16, .7)", color: "#fff", cursor: "pointer", fontSize: 11, lineHeight: "24px", padding: 0 } as const;
 const SMALL = { border: "1px solid rgba(201, 154, 59, .45)", background: "#fff", borderRadius: 4, padding: "3px 7px", cursor: "pointer", fontSize: 12, color: "#2b1d16" } as const;
+const SLOT = { aspectRatio: "4 / 5", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4, padding: 8, textAlign: "center", border: "1.5px dashed rgba(201, 154, 59, .55)", borderRadius: 6, background: "#fbf3e4", cursor: "pointer" } as const;
+const EMPTY_SLOTS = [
+  ["★ Main photo", "Shown first, on the product card too"],
+  ["2nd photo", "Shows when a shopper points at the card"],
+  ["More photos", "On the product page"],
+] as const;
