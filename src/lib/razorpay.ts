@@ -1,15 +1,18 @@
 import "server-only";
 import Razorpay from "razorpay";
 import crypto from "crypto";
+import { dataset } from "@/sanity/env";
 
-/** Both Razorpay keys are set (checkout refuses to start without them) */
 /** Razorpay test keys: payments made with them move no real money */
 export function isRazorpayTestMode(): boolean {
   return (process.env.RAZORPAY_KEY_ID ?? "").startsWith("rzp_test_");
 }
 
+/** Both Razorpay keys are set, and the right kind for this site: live keys (real money) on the live shop,
+ *  test keys on the dev site and locally. Checkout refuses to start otherwise. */
 export function isRazorpayConfigured(): boolean {
-  return Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET);
+  const keyId = process.env.RAZORPAY_KEY_ID ?? "";
+  return keyId.startsWith(dataset === "production" ? "rzp_live_" : "rzp_test_") && Boolean(process.env.RAZORPAY_KEY_SECRET);
 }
 
 export function getRazorpayClient() {

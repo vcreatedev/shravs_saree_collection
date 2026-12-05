@@ -1,0 +1,15 @@
+# The test (development) dataset keeps nothing for more than an hour: this asks the site to delete
+# whatever the dev site saved there over an hour ago (src/app/api/cron/clear-test-data).
+name: Clear test data
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+jobs:
+  clear:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: curl -fsS -X POST https://www.sravsboutique.com/api/cron/clear-test-data

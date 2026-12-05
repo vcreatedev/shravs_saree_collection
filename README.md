@@ -50,7 +50,8 @@ The site runs at http://localhost:3000. Locally it reads the Sanity **developmen
 Sign in with a Sanity account that is a member of the project (sanity.io/manage → Members). Administrators, editors and developers can use the delivery actions.
 
 - **Live shop** workspace: the `production` dataset, what customers see. Only offered on the live site.
-- **Test** workspace: the `development` dataset, what local development shows.
+- **Test** workspace: the `development` dataset, laid over the live content on the dev site and locally. It keeps nothing for more than an hour: `.github/workflows/clear-test-data.yml` deletes everything changed over an hour ago (test orders, test edits, photos), every 15 minutes.
+- **Payments:** the live shop takes only real payments (Razorpay `rzp_live_` keys); the dev site and local runs take only test payments (`rzp_test_` keys). With the wrong kind of keys, checkout stays off.
 - **Overview**: revenue today, last 7 and 30 days, a 14-day chart, orders waiting to ship, best sellers and low stock.
 - **Orders**: filter (to ship, in transit, delivered, all paid, unpaid), search, change status, and run delivery: compare couriers, book the recommended or a chosen courier, request pickup, print the label and manifest, refresh tracking, cancel, or record a shipment sent another way.
 - **Menu, page by page**: Homepage (each section top to bottom), Header & Menu, Shop & Product Pages, Bag & Checkout, Orders & Tracking, Wishlist, Contact Us, Policy pages, Footer, and SEO (page titles and descriptions). Each page's **Wording** entry holds every label, button and message on that page; an empty field shows the site's own wording.

@@ -97,6 +97,6 @@ const workspace = (options: { name: string; title: string; subtitle: string; dat
   });
 
 const live = workspace({ name: "live", title: "Live shop", subtitle: "Customers see this", dataset: "production" });
-const test = workspace({ name: "test", title: "Test", subtitle: "Only local development shows this", dataset: "development" });
+const test = workspace({ name: "test", title: "Test", subtitle: "Dev site test area, cleared after an hour", dataset: "development" });
 
 export default SITE_DATASET === "production" ? [live, test] : [test];

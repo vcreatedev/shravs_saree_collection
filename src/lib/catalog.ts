@@ -55,8 +55,9 @@ async function isPreview(): Promise<boolean> {
 
 /* The dev site and local development read the live shop's content and lay
    their own dataset over it, so the dev dataset only stores what was added or
-   changed on dev and nothing on dev can alter the live shop. The live site
-   reads only live. */
+   changed on dev and nothing on dev can alter the live shop. Whatever is in it is deleted an hour after
+   it last changed (api/cron/clear-test-data), so otherwise the dev site shows the live shop as it is. The
+   live site reads only live. */
 async function fetchContent<T>(query: string, params: Record<string, unknown> = {}): Promise<T> {
   const preview = await isPreview();
   const fetchFrom = (from: string) =>

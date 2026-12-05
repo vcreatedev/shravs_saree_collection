@@ -42,17 +42,17 @@ export async function GET(request: Request) {
     },
     {
       name: "Online payments (Razorpay)",
-      purpose: "Checkout. Without both keys checkout tells shoppers to order on WhatsApp instead.",
-      status: !allSet("RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET")
-        ? "missing"
-        : (live && razorpayMode === "test") || (!live && razorpayMode === "live")
-          ? "warn"
+      purpose:
+        "Checkout: live keys (real money) on the live shop, test keys on the dev site. Without the right keys checkout tells shoppers to order on WhatsApp instead.",
+      status:
+        !allSet("RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET") || (live && razorpayMode !== "live") || (!live && razorpayMode !== "test")
+          ? "missing"
           : "ok",
       keys: keys("RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET"),
       detail: razorpayMode
         ? `${razorpayMode === "live" ? "Live" : "Test"} keys${
-            live && razorpayMode === "test" ? " on the live shop: real customers can't pay. Use live keys here." : ""
-          }${!live && razorpayMode === "live" ? " on a test site: payments here are real money." : ""}`
+            live && razorpayMode === "test" ? " on the live shop: checkout is off until live keys (rzp_live_…) are set here." : ""
+          }${!live && razorpayMode === "live" ? " on a test site: checkout is off, so no real money is taken. Use test keys (rzp_test_…) here." : ""}`
         : "From dashboard.razorpay.com → Account & Settings → API Keys.",
     },
     {
