@@ -78,6 +78,10 @@ export const structure: StructureResolver = (S) =>
   S.list()
     .title("Shravs Saree Collection")
     .items([
+      // Quick links: every product and every collection, one click from the top
+      ordered(S, "quick-products", "All Products", { type: "product" }),
+      collections(S, "quick-collections", "All Collections / Categories"),
+      S.divider(),
       // As on Mayuri: new products, collections and slides waiting to be published, and unpublished edits
       S.listItem()
         .id("drafts")
