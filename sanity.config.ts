@@ -20,8 +20,8 @@ import { dataset as SITE_DATASET, projectId } from "@/sanity/env";
 /* The Studio at /admin, following VSN Vastraa's. One workspace per dataset:
    "Live shop" (production, what customers see) and "Test" (development,
    what local development and the dev site show). The live site's Studio
-   offers both; any other Studio only Test, so dev work can never change the
-   live shop. */
+   offers only Live shop and any other Studio only Test, so the client never
+   sees the test area and dev work can never change the live shop. */
 
 const workspace = (options: { name: string; title: string; subtitle: string; dataset: string }) =>
   defineConfig({
@@ -82,4 +82,4 @@ const workspace = (options: { name: string; title: string; subtitle: string; dat
 const live = workspace({ name: "live", title: "Live shop", subtitle: "Customers see this", dataset: "production" });
 const test = workspace({ name: "test", title: "Test", subtitle: "Dev site test area, cleared after an hour", dataset: "development" });
 
-export default SITE_DATASET === "production" ? [live, test] : [test];
+export default SITE_DATASET === "production" ? [live] : [test];
