@@ -105,8 +105,8 @@ export const structure: StructureResolver = (S) =>
         S.divider(),
         // Drag to reorder, the eye to show or hide, Publish / Discard on each row (OrderedListPane)
         ordered(S, "home-hero", "1. Hero Slides", { type: "heroBanner" }),
-        productList(S, "home-new", "2. New Collections: products ticked New Arrival", '_type == "product" && isNewArrival == true'),
-        productList(S, "home-best", "3. Best Sellers: products ticked Best Seller", '_type == "product" && isBestSeller == true'),
+        ordered(S, "home-new", "2. New Collections: products ticked New Arrival", { type: "product", filter: "isNewArrival == true" }),
+        ordered(S, "home-best", "3. Best Sellers: products ticked Best Seller", { type: "product", filter: "isBestSeller == true" }),
         collections(S, "home-categories", "4. Shop by Category: collections"),
         singleton(S, "5. Follow on Instagram", "instagramSection"),
       ]),
@@ -166,8 +166,8 @@ export const structure: StructureResolver = (S) =>
               ordered(S, "cat-all", "All Products (drag to reorder)", { type: "product" }),
               byCollection(S, "cat-by-collection", "By Collection (drag to reorder)"),
               S.divider(),
-              productList(S, "cat-new", "✦ New Arrivals", '_type == "product" && isNewArrival == true'),
-              productList(S, "cat-best", "★ Best Sellers", '_type == "product" && isBestSeller == true'),
+              ordered(S, "cat-new", "✦ New Arrivals", { type: "product", filter: "isNewArrival == true" }),
+              ordered(S, "cat-best", "★ Best Sellers", { type: "product", filter: "isBestSeller == true" }),
               productList(
                 S,
                 "cat-low-stock",

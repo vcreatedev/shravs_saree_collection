@@ -222,18 +222,18 @@ export function getAllProductSlugs(): Promise<string[]> {
   return fetchContent<string[]>(`*[_type == "product" && defined(slug.current) && ${SHOWN}].slug.current`);
 }
 
-/** Up to 8 products tagged New for the homepage, newest first. */
+/** Up to 8 products tagged New for the homepage, in the shop's order (dragged in the Studio, else newest first). */
 export function getNewArrivals(): Promise<Product[]> {
   return fetchProducts(
-    `*[_type == "product" && defined(slug.current) && ${SHOWN} && isNewArrival == true] | order(_createdAt desc) [0...8] ${PRODUCT_PROJECTION}`
+    `*[_type == "product" && defined(slug.current) && ${SHOWN} && isNewArrival == true] | order(${PRODUCT_ORDER} asc) [0...8] ${PRODUCT_PROJECTION}`
   );
 }
 
 /** Up to 8 products for the homepage's Best Sellers: those marked Best
- * Seller first, then the newest. */
+ * Seller first, then the rest, each in the shop's order (dragged in the Studio, else newest first). */
 export function getBestSellers(): Promise<Product[]> {
   return fetchProducts(
-    `*[_type == "product" && defined(slug.current) && ${SHOWN}] | order(isBestSeller desc, _createdAt desc) [0...8] ${PRODUCT_PROJECTION}`
+    `*[_type == "product" && defined(slug.current) && ${SHOWN}] | order(isBestSeller desc, ${PRODUCT_ORDER} asc) [0...8] ${PRODUCT_PROJECTION}`
   );
 }
 

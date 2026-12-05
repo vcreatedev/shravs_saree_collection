@@ -42,7 +42,8 @@ type Raw = {
   subtitle?: string;
 };
 
-type Row = { id: string; title: string; details: string; image?: string; key: number; added: string; published: boolean; changed: boolean; shown: boolean };
+/** shown: as edited (its draft); live: as the shop shows it now (null until first published) */
+type Row = { id: string; title: string; details: string; image?: string; key: number; added: string; published: boolean; changed: boolean; shown: boolean; live: boolean | null };
 
 const API = { apiVersion: "2026-02-01" };
 
@@ -100,6 +101,7 @@ function toRows(type: OrderedListOptions["type"], raw: Raw[]): Row[] {
         published: Boolean(pub),
         changed: Boolean(draft),
         shown: r.showInShop !== false,
+        live: pub ? pub.showInShop !== false : null,
       };
     })
     .sort((a, b) => a.key - b.key || b.added.localeCompare(a.added));
@@ -117,6 +119,11 @@ export function OrderedListPane(props: { options?: Record<string, unknown> }) {
   const paramsKey = JSON.stringify(params ?? {});
   const groq = QUERY[type](filter ? ` && (${filter})` : "");
   const words = TYPES[type];
+  // Hidden or not, and when the shop doesn't show it that way yet (until Publish), what it shows now
+  const visibility = (r: Row) =>
+    r.live === null || r.live === r.shown
+      ? r.shown ? "" : " (hidden)"
+      : r.shown ? " (shows when you Publish: hidden now)" : ` (hides when you Publish: still ${words.where} now)`;
 
   const load = useCallback(() => {
     client.fetch<Raw[]>(groq, JSON.parse(paramsKey)).then(
@@ -235,7 +242,7 @@ export function OrderedListPane(props: { options?: Record<string, unknown> }) {
                       <Stack gap={2} style={{ minWidth: 0 }}>
                         <Text size={1} weight="medium" textOverflow="ellipsis">
                           {r.title}
-                          {!r.shown && " (hidden)"}
+                          {visibility(r)}
                         </Text>
                         <Text size={1} muted textOverflow="ellipsis">
                           {r.details}
