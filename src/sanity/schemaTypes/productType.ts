@@ -4,6 +4,7 @@ import { PhotosInput } from "../studio/uploads";
 import { codeTakenBy, nextFreeCode } from "../studio/uploads/data";
 import { CategoryDefaultsInput } from "../studio/CategoryDefaultsInput";
 import { ColourInput } from "../studio/ColourInput";
+import { ColourNameInput, ColourOptionInput, ColoursInput, isShopColour } from "../studio/ColourOptions";
 import { ProductPageForm } from "../studio/ProductPageForm";
 import { choiceInput, templatesInput } from "../studio/ChoiceInput";
 
@@ -141,7 +142,6 @@ export const productType = defineType({
        product's colour in its title and options too (lib/color-swatches coloursOf). ── */
     defineField({ name: "fabric", hidden: true, title: "Fabric", type: "string", components: { input: pick("a fabric", "fabric") } }),
     defineField({ name: "craft", hidden: true, title: "Work / Craft", type: "string", components: { input: pick("the work", "craft") } }),
-    defineField({ name: "color", hidden: true, title: "Colour / Shade", type: "string", components: { input: pick("a colour", "color") } }),
     defineField({
       name: "blousePiece",
       title: "Blouse Piece",
@@ -191,31 +191,42 @@ export const productType = defineType({
       description: "On: shoppers see the video first, in place of the main photo, with the photos after it. Off: the video comes after the photos.",
       hidden: ({ document }) => !document?.videoUrl,
     }),
+    // Every product has a colour, one of the shop's (its Colour filter and Find your colour go by it):
+    // this one for a piece in one colour, or else each of its colours below.
     defineField({
-      name: "optionName",
-      title: "Option Label",
+      name: "color",
+      title: "Colour",
       type: "string",
-      initialValue: "Color",
-      description: "The word above the options on the product page.",
-      components: { input: pick("a label", "optionName") },
+      description: "The colour of this piece. Prints and designs: Multicolour. In several colours? Add each one below instead.",
+      components: { input: ColourNameInput },
+      hidden: ({ document }) => ((document?.variants as unknown[] | undefined)?.length ?? 0) > 0,
+      validation: (rule) =>
+        rule.custom((colour, { document }) =>
+          colour || ((document?.variants as unknown[] | undefined)?.length ?? 0) > 0 ? isShopColour(colour) : "Every product needs its colour"
+        ),
     }),
+    // The options are always colours now; kept (hidden) so older products' saved label isn't flagged
+    defineField({ name: "optionName", title: "Option Label", type: "string", hidden: true }),
     defineField({
       name: "variants",
-      title: "Colour / Option Variants",
+      title: "Colours",
       type: "array",
       description:
         "Each colour this piece comes in, in the order shoppers see them (drag to reorder), with its own stock and, if you like, its own photos: a colour without photos shows the product's.",
+      components: { input: ColoursInput },
       of: [
         defineArrayMember({
           type: "object",
           name: "variant",
+          components: { input: ColourOptionInput },
           fields: [
             defineField({
               name: "name",
-              title: "Option Name",
+              title: "Colour",
               type: "string",
-              components: { input: pick("an option", "color", "variants[].name") },
-              validation: (rule) => rule.required(),
+              description: "Picking it sets the swatch below. Prints and designs: Multicolour.",
+              components: { input: ColourNameInput },
+              validation: (rule) => [rule.required().error("Pick the colour"), rule.custom(isShopColour)],
             }),
             defineField({
               name: "images",
@@ -229,7 +240,7 @@ export const productType = defineType({
               name: "hex",
               title: "Swatch Colour",
               type: "string",
-              description: "Pick the colour as it looks in the photo",
+              description: "Match the shade to the photo if you like: the colour above follows it.",
               components: { input: ColourInput },
               validation: (rule) => rule.regex(/^#[0-9A-Fa-f]{6}$/, { name: "#RRGGBB colour" }),
             }),

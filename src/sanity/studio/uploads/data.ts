@@ -355,7 +355,6 @@ export async function createProductFromPhotos(client: SanityClient, data: NewPro
     images: data.photoIds.map((id, i) => imageRef(id, `${title} - View ${i + 1}`)),
     ...(colours.length
       ? {
-          optionName: "Color",
           variants: colours.map((c) => ({
             _type: "variant",
             _key: crypto.randomUUID().slice(0, 12),

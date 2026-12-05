@@ -50,6 +50,12 @@ export const SHOP_COLOURS: ShopColour[] = (
   ] as const
 ).map(([name, bg]) => ({ id: name.toLowerCase().replace(/\s+/g, "-"), name, bg }));
 
+/** A shop colour's own shade as #RRGGBB, or "" for one without (Multicolour) or a name not in the list */
+export function shadeOf(name: string): string {
+  const bg = SHOP_COLOURS.find((c) => c.name === name)?.bg ?? "";
+  return bg.startsWith("#") ? bg.toUpperCase() : "";
+}
+
 /** The shop colours a product comes in: its title, Colour and options' names, matched by whole words
  *  ("Maroon Silk Saree" is Maroon, "Rose Print" is Rose, "Off White" is also White). */
 export function coloursOf(product: { name: string; color: string | null; variants: { name: string }[] }): string[] {

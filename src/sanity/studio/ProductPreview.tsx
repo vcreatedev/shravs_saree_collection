@@ -18,7 +18,6 @@ export type ProductPreviewProps = {
   /** each colour's photo and its picked swatch colour (#RRGGBB) */
   colours: { name: string; image?: string; hex?: string }[];
   colourIndex?: number;
-  optionName?: string;
   details: { label: string; value?: string }[];
   description?: string;
   videoUrl?: string;
@@ -248,7 +247,7 @@ export function ProductPreview(props: ProductPreviewProps) {
           </Spot>
           <Spot name="colours" focus={focus} label="Colours">
             <div style={{ fontSize: 11, marginBottom: 4 }}>
-              {props.optionName || "Color"}: <strong>{current?.name || placeholder("none yet")}</strong>
+              Color: <strong>{current?.name || placeholder("none yet")}</strong>
               {current?.hex && (
                 <span
                   title={current.hex}

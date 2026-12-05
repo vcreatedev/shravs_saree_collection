@@ -60,7 +60,6 @@ export type Product = {
   /** The video shows first, in place of the main photo */
   videoFirst: boolean;
   color: string | null;
-  optionName: string;
   variants: ProductVariant[];
   sizes: ProductSize[];
   /** Pieces that can be bought now: 0 when sold out. */

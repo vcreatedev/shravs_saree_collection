@@ -26,6 +26,7 @@ import { ProductPreview, type PreviewFocus } from "../ProductPreview";
 import { SWATCH_INPUT, SWATCH_INPUT_CSS } from "../ColourInput";
 import { PRODUCT_DEFAULT_FIELDS, productDefaultsFor } from "@/lib/product-defaults";
 import { colourName, textOn } from "@/lib/colour-names";
+import { SHOP_COLOURS, shadeOf } from "@/lib/color-swatches";
 import {
   createProductFromPhotos,
   codeTakenBy,
@@ -47,9 +48,8 @@ interface Props {
 }
 
 type Details = Record<(typeof PRODUCT_DEFAULT_FIELDS)[number], string>;
-/* one photo per colour, and the colour itself (#RRGGBB) to match it; `autoName` is the name the
-   picker last suggested, replaced again on the next pick unless the editor typed their own */
-type Colour = { key: string; name: string; inStock: boolean; photoId: string | null; hex: string; autoName: string };
+/* one photo per colour, its shop colour name, and its shade (#RRGGBB) to match the photo */
+type Colour = { key: string; name: string; inStock: boolean; photoId: string | null; hex: string };
 
 const EMPTY_DETAILS: Details = {
   fabric: "",
@@ -270,6 +270,8 @@ export function ProductCreatorDialog({ open, onClose, photos, client, onSuccess,
 
   const [gallery, setGallery] = useState<string[]>([]);
   const [colours, setColours] = useState<Colour[]>([]);
+  /* a piece in one colour: its colour, without a colour block */
+  const [colour, setColour] = useState("");
   const [previewColour, setPreviewColour] = useState(0);
   const dragColour = useRef<number | null>(null);
 
@@ -322,6 +324,7 @@ export function ProductCreatorDialog({ open, onClose, photos, client, onSuccess,
       setPicker(null);
       setRepeat(null);
       setColours([]);
+      setColour("");
       setPreviewColour(0);
       setProductCode("");
       nextFreeCode(client).then(setProductCode, () => {});
@@ -374,7 +377,7 @@ export function ProductCreatorDialog({ open, onClose, photos, client, onSuccess,
   const updateColour = (key: string, change: Partial<Colour>) =>
     setColours((list) => list.map((c) => (c.key === key ? { ...c, ...change } : c)));
   const addColour = () => {
-    setColours((list) => [...list, { key: crypto.randomUUID(), name: "", inStock: true, photoId: null, hex: "", autoName: "" }]);
+    setColours((list) => [...list, { key: crypto.randomUUID(), name: "", inStock: true, photoId: null, hex: "" }]);
     setPreviewColour(colours.length);
     setFocus("colours");
   };
@@ -390,12 +393,8 @@ export function ProductCreatorDialog({ open, onClose, photos, client, onSuccess,
 
   const url = (id: string) => byId.get(id)?.url || "";
 
-  /* the colour picker: fills the block and, unless the editor named the colour, names it */
-  const pickHex = (c: Colour, hex: string) => {
-    const suggestion = colourName(hex);
-    const own = c.name.trim() && c.name !== c.autoName;
-    updateColour(c.key, { hex, autoName: suggestion, ...(own ? {} : { name: suggestion }) });
-  };
+  /* the colour picker: fills the block and names its shop colour */
+  const pickHex = (c: Colour, hex: string) => updateColour(c.key, { hex, name: colourName(hex) });
 
   /* photos picked in the Uploads pop-up join the gallery, or replace the photo of the colour that
      opened it */
@@ -444,7 +443,8 @@ export function ProductCreatorDialog({ open, onClose, photos, client, onSuccess,
       (!price || isNaN(numPrice) || numPrice <= 0) && "Enter the selling price in rupees.",
       !productCode.trim() && "Add a product code.",
       !gallery.length && "Keep at least one photo.",
-      colours.some((c) => !c.name.trim()) && "Give every colour a name, or remove it.",
+      !colours.length && !colour && "Pick the piece's colour (Multicolour for prints and designs).",
+      colours.some((c) => !c.name.trim()) && "Pick every colour's name, or remove it.",
       colours.some((c) => !c.photoId) && "Give every colour a photo, or remove it.",
       videoUrl.trim() && !videoUrl.trim().startsWith("https://") && "The video link must start with https://",
       videoUrl.trim() &&
@@ -471,7 +471,7 @@ export function ProductCreatorDialog({ open, onClose, photos, client, onSuccess,
         productCode: productCode.trim(),
         price: numPrice,
         originalPrice: originalPrice ? Number(originalPrice) : undefined,
-        color: colours[0]?.name.trim() || undefined,
+        color: colours[0]?.name.trim() || colour || undefined,
         ...details,
         videoUrl: videoUrl.trim() || undefined,
         inStock,
@@ -637,9 +637,20 @@ export function ProductCreatorDialog({ open, onClose, photos, client, onSuccess,
                   <Button icon={AddIcon} text="Add a colour" mode="ghost" fontSize={1} onClick={addColour} />
                 </Flex>
                 <Text size={1} muted>
-                  Optional. Each colour has one photo, shown when the shopper picks it, and a swatch colour you pick to match it.
-                  Drag colours by the handle to change their order. Without colours, shoppers see the photos above.
+                  Every product has a colour. In one colour: pick it here. In several: add each, with one photo shown when the
+                  shopper picks it and a swatch colour to match it (picking the name sets the swatch, and the other way round).
+                  Drag colours by the handle to change their order.
                 </Text>
+                {!colours.length && (
+                  <Select value={colour} onChange={(e) => setColour(e.currentTarget.value)} aria-label="The piece's colour">
+                    <option value="">Select the colour…</option>
+                    {SHOP_COLOURS.map((c) => (
+                      <option key={c.id} value={c.name}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </Select>
+                )}
                 {colours.map((c, i) => {
                   /* the block is filled with the picked colour; its text turns light or dark to stay readable */
                   const ink = c.hex ? textOn(c.hex) : undefined;
@@ -678,12 +689,22 @@ export function ProductCreatorDialog({ open, onClose, photos, client, onSuccess,
                             {i + 1}
                           </Text>
                           <Box flex={1}>
-                            <TextInput
+                            <Select
                               value={c.name}
-                              placeholder="Colour name, e.g. Ivory"
+                              aria-label="Colour name"
                               onFocus={onFocus("colours")}
-                              onChange={(e) => updateColour(c.key, { name: e.currentTarget.value })}
-                            />
+                              onChange={(e) => {
+                                const name = e.currentTarget.value;
+                                updateColour(c.key, { name, hex: shadeOf(name) });
+                              }}
+                            >
+                              <option value="">Select the colour…</option>
+                              {SHOP_COLOURS.map((sc) => (
+                                <option key={sc.id} value={sc.name}>
+                                  {sc.name}
+                                </option>
+                              ))}
+                            </Select>
                           </Box>
                           <Flex gap={1} align="center">
                             <Checkbox
@@ -822,7 +843,7 @@ export function ProductCreatorDialog({ open, onClose, photos, client, onSuccess,
                                   text="Clear"
                                   mode="bleed"
                                   fontSize={1}
-                                  onClick={() => updateColour(c.key, { hex: "", autoName: "" })}
+                                  onClick={() => updateColour(c.key, { hex: "" })}
                                 />
                               )}
                             </Flex>

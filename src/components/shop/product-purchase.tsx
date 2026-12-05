@@ -215,10 +215,10 @@ export function ProductPurchase({ product, family = [], video }: { product: Prod
           {variants.length > 0 && (
             <div>
               <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">
-                {product.optionName}: <span className="text-ink">{variant?.name}</span>
+                Color: <span className="text-ink">{variant?.name}</span>
               </p>
               {/* A swatch per colour with its name, as on Mayuri: the chosen one ringed, a sold-out one faded */}
-              <div className="mt-3 flex flex-wrap gap-4" role="radiogroup" aria-label={product.optionName}>
+              <div className="mt-3 flex flex-wrap gap-4" role="radiogroup" aria-label="Color">
                 {variants.map((v) => {
                   const here = v.key === variantKey;
                   const out = v.stock === 0;
@@ -233,7 +233,7 @@ export function ProductPurchase({ product, family = [], video }: { product: Prod
                       className="group flex w-14 flex-col items-center gap-2 tap-highlight-none"
                     >
                       <span className={out ? "opacity-40" : ""}>
-                        <ColourDot colour={{ id: v.key, name: v.name, bg: v.hex || getSwatchColor(v.name) }} active={here} size={32} />
+                        <ColourDot colour={{ id: v.key, name: v.name, bg: v.hex || SHOP_COLOURS.find((c) => c.name === v.name)?.bg || getSwatchColor(v.name) }} active={here} size={32} />
                       </span>
                       <span className={`text-[11px] leading-none ${here ? "font-semibold text-ink" : "text-ink-soft"} ${out ? "line-through" : ""}`}>{v.name}</span>
                       {out && <span className="text-[10px] leading-none text-signal">Sold out</span>}

@@ -16,7 +16,6 @@ type ProductDoc = {
   category?: { _ref?: string };
   images?: ImageValue[];
   variants?: Variant[];
-  optionName?: string;
   fabric?: string;
   craft?: string;
   blousePiece?: string;
@@ -74,7 +73,6 @@ export function ProductPreviewView({ document }: { document: { displayed: Produc
           photos={photos}
           colours={variants.map((v) => ({ name: v.name || "Unnamed colour", image: url(v.images?.[0]) ?? photos[0], hex: v.hex }))}
           colourIndex={colourIndex}
-          optionName={doc.optionName}
           details={[
             { label: "Fabric", value: doc.fabric },
             { label: "Weave / Craft", value: doc.craft },

@@ -1,6 +1,8 @@
+import { useContext } from "react";
 import { Button, Flex, Text, TextInput } from "@sanity/ui";
 import { set, unset, type StringInputProps } from "sanity";
 import { colourName, isHex, textOn } from "@/lib/colour-names";
+import { PatchColour } from "./ColourOptions";
 
 /* Browsers draw a colour input as a square of colour inset in a box; these rules make it a round
    swatch, the colour filling the whole circle. Used by every colour picker in the Studio. */
@@ -13,10 +15,14 @@ export const SWATCH_INPUT_CSS = `
 `;
 
 /* A product colour's swatch colour: a colour picker and its #hex code, shown filled in so it can
-   be matched against the colour's photo, with the closest colour name as a hint. */
+   be matched against the colour's photo, with the shop colour it is listed under. In a colour's pop-up,
+   a picked shade also names the colour, so the two always agree (studio/ColourOptions). */
 export function ColourInput(props: StringInputProps) {
+  const patchColour = useContext(PatchColour);
   const value = props.value || "";
   const valid = isHex(value);
+  const pick = (hex: string) =>
+    patchColour && isHex(hex) ? patchColour([set(hex, ["hex"]), set(colourName(hex), ["name"])]) : props.onChange(hex ? set(hex) : unset());
   return (
     <Flex gap={2} align="center" wrap="wrap">
       <style>{SWATCH_INPUT_CSS}</style>
@@ -26,7 +32,7 @@ export function ColourInput(props: StringInputProps) {
         value={valid ? value : "#ffffff"}
         disabled={props.readOnly}
         aria-label="Pick the colour"
-        onChange={(e) => props.onChange(set(e.currentTarget.value.toUpperCase()))}
+        onChange={(e) => pick(e.currentTarget.value.toUpperCase())}
         style={{ width: 38, height: 38, border: "1px solid var(--card-border-color)" }}
       />
       <div style={{ width: 120 }}>
@@ -34,10 +40,7 @@ export function ColourInput(props: StringInputProps) {
           value={value}
           placeholder="#RRGGBB"
           readOnly={props.readOnly}
-          onChange={(e) => {
-            const next = e.currentTarget.value.trim();
-            props.onChange(next ? set(next.toUpperCase()) : unset());
-          }}
+          onChange={(e) => pick(e.currentTarget.value.trim().toUpperCase())}
         />
       </div>
       {valid && (

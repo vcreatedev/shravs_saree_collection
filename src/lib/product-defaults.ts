@@ -1,4 +1,3 @@
-import { SHOP_COLOURS } from "./color-swatches";
 
 /* Starting text for a new product's details, by collection; a collection not listed (a new one)
    starts empty and the product form's dropdowns fill it. Fabric is left to the editor: it differs
@@ -106,11 +105,9 @@ export const CHOICES = {
     "Zari Border", "Zari Weave", "Embroidered", "Hand Embroidery", "Sequin Work", "Stone Work", "Mirror Work",
     "Thread Work", "Lace Border", "Printed", "Digital Print", "Block Print", "Plain",
   ],
-  color: SHOP_COLOURS.map((c) => c.name),
   blousePiece: ["Unstitched blouse piece included", "Stitched blouse included", "Running blouse piece", "No blouse piece"],
   washCare: [...new Set([...usedIn("washCare"), "Dry clean only", "Hand wash in cold water"])],
   occasion: [...new Set([...usedIn("occasion"), "Wedding guest", "Party wear", "Office wear"])],
-  optionName: ["Color", "Design", "Print", "Pattern"],
   size: ALL_SIZES,
 };
 
