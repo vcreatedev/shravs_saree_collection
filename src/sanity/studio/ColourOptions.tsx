@@ -1,32 +1,45 @@
-import { createContext, useContext } from "react";
-import { set, unset, type ArrayOfObjectsInputProps, type FormPatch, type ObjectInputProps, type StringInputProps } from "sanity";
-import { Box, Button, Flex, Select, Stack } from "@sanity/ui";
+import { createContext, useContext, type ComponentProps } from "react";
+import {
+  set,
+  unset,
+  useClient,
+  useFormValue,
+  type ArrayOfObjectsInputProps,
+  type FormPatch,
+  type ObjectInputProps,
+  type Path,
+  type StringInputProps,
+} from "sanity";
+import { Box, Button, Flex, Select, Stack, Text } from "@sanity/ui";
+import { AddIcon } from "@sanity/icons/Add";
 import { CheckmarkIcon } from "@sanity/icons/Checkmark";
 import { SHOP_COLOURS, shadeOf } from "@/lib/color-swatches";
+import { PhotosInput, thumb } from "./uploads";
 
-/* A product's colours (Studio): every colour is one of the shop's colours, the ones its Colour filter
-   and Find your colour list, picked from a dropdown. A colour's name and its swatch shade stay in step:
-   picking the colour sets its shade, and picking a shade names its colour (ColourInput). Each colour's
-   pop-up ends with Save, which closes it. */
+/* A product's colours (Studio): every product has at least one, each one of the shop's colours (the
+   ones its Colour filter and Find your colour list), filled in in its own pop-up: the first colour the
+   same way as the rest. A colour's name and its swatch shade stay in step: picking the colour sets its
+   shade, and picking a shade names its colour (ColourInput). Colour 1's photos are the Product Photos.
+   Each pop-up ends with Save, which closes it. */
 
 /** Inside a colour's pop-up: changes its fields together (paths relative to the colour) */
 export const PatchColour = createContext<((patches: FormPatch[]) => void) | null>(null);
-const CloseColour = createContext<() => void>(() => {});
+const ColourList = createContext<{ open: (path: Path) => void; close: () => void }>({ open: () => {}, close: () => {} });
 
-/** The shop's colours as a dropdown. In a colour's pop-up, picking one also sets its swatch shade. */
+/** The shop's colours as a dropdown; picking one also sets the colour's swatch shade */
 export function ColourNameInput(props: StringInputProps) {
   const patch = useContext(PatchColour);
   const { value, readOnly, elementProps } = props;
   const pick = (name: string) => {
-    if (!name) return props.onChange(unset());
-    if (!patch) return props.onChange(set(name));
     const shade = shadeOf(name);
-    patch([set(name, ["name"]), shade ? set(shade, ["hex"]) : unset(["hex"])]);
+    patch?.([set(name, ["name"]), shade ? set(shade, ["hex"]) : unset(["hex"])]);
   };
   const known = !value || SHOP_COLOURS.some((c) => c.name === value);
   return (
     <Select {...elementProps} disabled={readOnly} value={value ?? ""} onChange={(e) => pick(e.currentTarget.value)}>
-      <option value="">Select a colour…</option>
+      <option value="" disabled>
+        Select a colour…
+      </option>
       {!known && <option value={value}>{value} (not a shop colour: pick one)</option>}
       {SHOP_COLOURS.map((c) => (
         <option key={c.id} value={c.name}>
@@ -41,14 +54,42 @@ export function ColourNameInput(props: StringInputProps) {
 export const isShopColour = (name: unknown) =>
   !name || SHOP_COLOURS.some((c) => c.name === name) || "Pick one of the shop's colours (Multicolour for prints and designs)";
 
-/** The colours list: lets each colour's pop-up close itself */
+/** The colours list, with "Add a colour" in place of the usual add button */
 export function ColoursInput(props: ArrayOfObjectsInputProps) {
-  return <CloseColour.Provider value={props.onItemClose}>{props.renderDefault(props)}</CloseColour.Provider>;
+  return (
+    <ColourList.Provider value={{ open: props.onItemOpen, close: props.onItemClose }}>
+      {props.renderDefault({ ...props, arrayFunctions: AddColour })}
+    </ColourList.Provider>
+  );
+}
+
+/** Adds a colour and opens its pop-up. The first one starts from what the product already has: its stock
+ *  and, on a product from before colours were a list, the colour it had. */
+function AddColour(props: ComponentProps<NonNullable<ArrayOfObjectsInputProps["arrayFunctions"]>>) {
+  const { open } = useContext(ColourList);
+  const product = (useFormValue([]) ?? {}) as { color?: string; stockQuantity?: number };
+  const add = () => {
+    const _key = crypto.randomUUID().slice(0, 12);
+    const first = !props.value?.length;
+    const shade = first && product.color ? shadeOf(product.color) : "";
+    const colour = {
+      _type: "variant",
+      _key,
+      stockQuantity: first ? (product.stockQuantity ?? 1) : 1,
+      ...(first && product.color ? { name: product.color } : {}),
+      ...(shade ? { hex: shade } : {}),
+    };
+    props.onItemAppend(colour);
+    open([...props.path, { _key }]);
+  };
+  return (
+    <Button icon={AddIcon} text={props.value?.length ? "Add another colour" : "Add the colour"} mode="ghost" width="fill" disabled={props.readOnly} onClick={add} />
+  );
 }
 
 /** One colour's pop-up: its fields, then Save. Edits are kept as they are made; Save closes the pop-up. */
 export function ColourOptionInput(props: ObjectInputProps) {
-  const close = useContext(CloseColour);
+  const { close } = useContext(ColourList);
   return (
     <PatchColour.Provider value={props.onChange}>
       <Stack gap={4}>
@@ -60,5 +101,28 @@ export function ColourOptionInput(props: ObjectInputProps) {
         </Flex>
       </Stack>
     </PatchColour.Provider>
+  );
+}
+
+/** A colour's photos. Colour 1's are the Product Photos, shown here and changed there, so the two never
+ *  differ; a colour 1 with photos of its own (dragged up from further down, or from before) keeps them. */
+export function ColourPhotosInput(props: ArrayOfObjectsInputProps) {
+  const key = (props.path[1] as { _key?: string } | undefined)?._key;
+  const firstKey = useFormValue(["variants", 0, "_key"]);
+  const productPhotos = (useFormValue(["images"]) ?? []) as { _key: string; asset?: { _ref?: string } }[];
+  const { projectId, dataset } = useClient({ apiVersion: "2026-02-01" }).config();
+  if (key !== firstKey || props.value?.length) return <PhotosInput {...props} />;
+  return (
+    <Stack gap={3}>
+      <Text size={1} muted>
+        Colour 1 shows the Product Photos. Change them there, and they change here too.
+      </Text>
+      <Flex gap={2} wrap="wrap">
+        {productPhotos.map((p) => {
+          const src = thumb(p.asset?._ref, projectId, dataset);
+          return src && <img key={p._key} src={src} alt="" style={{ width: 60, height: 80, objectFit: "cover", borderRadius: 4 }} />;
+        })}
+      </Flex>
+    </Stack>
   );
 }

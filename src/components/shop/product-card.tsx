@@ -29,7 +29,7 @@ export function productHref(slug: string, from?: ProductCollection | null) {
 const BADGE_CLASS = "absolute left-3 top-3 z-10 inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold";
 
 /** A card's quick "add to bag" button: adds one of the product (in its first
- * photo) without leaving the page, ignoring repeat taps for a moment. The
+ * colour and photo) without leaving the page, ignoring repeat taps for a moment. The
  * button sits inside the card's link, so the click stops there. */
 export function useQuickAdd(product: Product, image: string) {
   const t = useText();
@@ -42,14 +42,17 @@ export function useQuickAdd(product: Product, image: string) {
     e.stopPropagation();
     if (busy) return;
     setBusy(true);
+    // The colour the product page starts on: checkout counts stock by colour
+    const variant = product.variants.find((v) => v.stock > 0) ?? product.variants[0];
     addItem({
       productId: product.id,
       name: product.name,
       slug: product.slug,
-      image,
+      image: variant?.images[0] || image,
       price: product.price,
       quantity: 1,
-      stock: product.stock,
+      color: variant?.name,
+      stock: variant ? Math.min(product.stock, variant.stock) : product.stock,
     });
     openCart();
     toast.success(fillText(t("msg.addedToBag"), { name: product.name }));

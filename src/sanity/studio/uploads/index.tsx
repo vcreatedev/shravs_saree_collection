@@ -35,7 +35,7 @@ export const uploadsAssetSource: AssetSource = { name: "shravs-uploads", title: 
 type Photo = { _key: string; asset?: { _ref?: string } };
 
 /** image-<id>-<w>x<h>-<ext> → a small thumbnail from the CDN */
-function thumb(ref: string | undefined, projectId?: string, dataset?: string) {
+export function thumb(ref: string | undefined, projectId?: string, dataset?: string) {
   const m = ref?.match(/^image-([a-zA-Z0-9]+)-(\d+x\d+)-(\w+)$/);
   return m && projectId && dataset ? `https://cdn.sanity.io/images/${projectId}/${dataset}/${m[1]}-${m[2]}.${m[3]}?w=240&h=320&fit=crop&auto=format` : null;
 }

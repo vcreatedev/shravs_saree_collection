@@ -4,7 +4,7 @@ import { PhotosInput } from "../studio/uploads";
 import { codeTakenBy, nextFreeCode } from "../studio/uploads/data";
 import { CategoryDefaultsInput } from "../studio/CategoryDefaultsInput";
 import { ColourInput } from "../studio/ColourInput";
-import { ColourNameInput, ColourOptionInput, ColoursInput, isShopColour } from "../studio/ColourOptions";
+import { ColourNameInput, ColourOptionInput, ColourPhotosInput, ColoursInput, isShopColour } from "../studio/ColourOptions";
 import { ProductPageForm } from "../studio/ProductPageForm";
 import { choiceInput, templatesInput } from "../studio/ChoiceInput";
 
@@ -191,20 +191,9 @@ export const productType = defineType({
       description: "On: shoppers see the video first, in place of the main photo, with the photos after it. Off: the video comes after the photos.",
       hidden: ({ document }) => !document?.videoUrl,
     }),
-    // Every product has a colour, one of the shop's (its Colour filter and Find your colour go by it):
-    // this one for a piece in one colour, or else each of its colours below.
-    defineField({
-      name: "color",
-      title: "Colour",
-      type: "string",
-      description: "The colour of this piece. Prints and designs: Multicolour. In several colours? Add each one below instead.",
-      components: { input: ColourNameInput },
-      hidden: ({ document }) => ((document?.variants as unknown[] | undefined)?.length ?? 0) > 0,
-      validation: (rule) =>
-        rule.custom((colour, { document }) =>
-          colour || ((document?.variants as unknown[] | undefined)?.length ?? 0) > 0 ? isShopColour(colour) : "Every product needs its colour"
-        ),
-    }),
+    // A product's one colour from before colours were a list: the shop still reads it, and the first colour
+    // added to such a product starts from it (studio/ColourOptions)
+    defineField({ name: "color", title: "Colour (before colours were a list)", type: "string", hidden: true }),
     // The options are always colours now; kept (hidden) so older products' saved label isn't flagged
     defineField({ name: "optionName", title: "Option Label", type: "string", hidden: true }),
     defineField({
@@ -212,8 +201,9 @@ export const productType = defineType({
       title: "Colours",
       type: "array",
       description:
-        "Each colour this piece comes in, in the order shoppers see them (drag to reorder), with its own stock and, if you like, its own photos: a colour without photos shows the product's.",
+        "Every product has a colour: add it here, then any other colours it comes in, in the order shoppers see them (drag to reorder). Each has its own stock and swatch; colour 1 shows the Product Photos, the others their own.",
       components: { input: ColoursInput },
+      validation: (rule) => rule.custom((list) => ((list as unknown[] | undefined)?.length ? true : "Every product needs its colour: press Add the colour")),
       of: [
         defineArrayMember({
           type: "object",
@@ -232,7 +222,7 @@ export const productType = defineType({
               name: "images",
               title: "Photos",
               type: "array",
-              components: { input: PhotosInput },
+              components: { input: ColourPhotosInput },
               of: [defineArrayMember({ type: "image" })],
               description: "Shown when a shopper picks this colour. Leave empty to show the product's photos.",
             }),
@@ -249,7 +239,7 @@ export const productType = defineType({
               title: "Stock",
               type: "number",
               initialValue: 1,
-              description: "Pieces in this colour. Goes down by itself as orders are paid; at 0 it shows Sold out.",
+              description: "Pieces in this colour (with sizes, all sizes together). Goes down by itself as orders are paid; at 0 it shows Sold out.",
               validation: (rule) => rule.required().min(0).integer(),
             }),
           ],

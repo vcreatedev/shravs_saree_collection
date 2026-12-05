@@ -212,7 +212,7 @@ export function ProductPurchase({ product, family = [], video }: { product: Prod
         {product.description && <p className="mt-5 whitespace-pre-line leading-relaxed text-ink-soft">{product.description}</p>}
 
         <div className="mt-8 space-y-6">
-          {variants.length > 0 && (
+          {variants.length > 1 && (
             <div>
               <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">
                 Color: <span className="text-ink">{variant?.name}</span>
@@ -244,9 +244,9 @@ export function ProductPurchase({ product, family = [], video }: { product: Prod
             </div>
           )}
 
-          {/* Colours, as on Mayuri: without options of its own, the same design's other colours as swatches
+          {/* Colours, as on Mayuri: in one colour, the same design's other colours as swatches
               (each its own piece, this one ringed), or else the colours this piece comes in */}
-          {variants.length === 0 &&
+          {variants.length <= 1 &&
             (family.length > 1 ? (
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">

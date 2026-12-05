@@ -258,7 +258,8 @@ export const loadProducts = (client: SanityClient) =>
   );
 
 /** A colour of a new product: its name, its one photo and its swatch colour (#RRGGBB) */
-export type NewColour = { name: string; inStock: boolean; photoId: string; hex?: string };
+/** a colour; without a photo it shows the product's photos, and `stock` (pieces) overrides in stock / sold out */
+export type NewColour = { name: string; inStock: boolean; photoId: string | null; hex?: string; stock?: number };
 
 export type NewProductPayload = {
   title: string;
@@ -268,7 +269,6 @@ export type NewProductPayload = {
   originalPrice?: number;
   fabric?: string;
   craft?: string;
-  color?: string;
   blousePiece?: string;
   washCare?: string;
   occasion?: string;
@@ -333,7 +333,7 @@ export async function releaseFromUploads(client: SanityClient, ids: string[]) {
 export async function createProductFromPhotos(client: SanityClient, data: NewProductPayload) {
   const title = data.title.trim();
   const text = (v?: string) => (v && v.trim() ? v.trim() : undefined);
-  const colours = data.colours.filter((c) => c.name.trim() && c.photoId);
+  const colours = data.colours.filter((c) => c.name.trim());
 
   const doc = {
     _type: "product",
@@ -346,7 +346,7 @@ export async function createProductFromPhotos(client: SanityClient, data: NewPro
     inStock: data.inStock !== false,
     stockQuantity: Number(data.stockQuantity ?? 1),
     ...Object.fromEntries(
-      (["fabric", "craft", "color", "blousePiece", "washCare", "occasion", "description", "videoUrl"] as const)
+      (["fabric", "craft", "blousePiece", "washCare", "occasion", "description", "videoUrl"] as const)
         .map((k) => [k, text(data[k])])
         .filter(([, v]) => v)
     ),
@@ -359,8 +359,8 @@ export async function createProductFromPhotos(client: SanityClient, data: NewPro
             _type: "variant",
             _key: crypto.randomUUID().slice(0, 12),
             name: c.name.trim(),
-            stockQuantity: c.inStock ? 1 : 0,
-            images: [{ _type: "image", _key: crypto.randomUUID().slice(0, 12), asset: { _type: "reference", _ref: c.photoId } }],
+            stockQuantity: c.stock ?? (c.inStock ? 1 : 0),
+            ...(c.photoId ? { images: [{ _type: "image", _key: crypto.randomUUID().slice(0, 12), asset: { _type: "reference", _ref: c.photoId } }] } : {}),
             ...(c.hex ? { hex: c.hex } : {}),
           })),
         }
@@ -368,7 +368,7 @@ export async function createProductFromPhotos(client: SanityClient, data: NewPro
   };
 
   const created = await client.create(doc);
-  await releaseFromUploads(client, [...data.photoIds, ...colours.map((c) => c.photoId)]);
+  await releaseFromUploads(client, [...data.photoIds, ...colours.flatMap((c) => (c.photoId ? [c.photoId] : []))]);
   return created;
 }
 

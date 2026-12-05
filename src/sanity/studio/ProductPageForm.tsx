@@ -25,7 +25,7 @@ const LEFT: Slot[] = [
   {
     id: "photos",
     fields: ["images"],
-    hint: "The ★ Main photo comes first, on the product card too; the next one shows when a shopper points at the card.",
+    hint: "The ★ Main photo comes first, on the product card too; the next one shows when a shopper points at the card. They are colour 1's photos too.",
     essential: true,
   },
 ];
@@ -37,7 +37,7 @@ const RIGHT: Slot[] = [
   { id: "labels", fields: ["showInShop", "isNewArrival", "isBestSeller"] },
   { id: "price", fields: ["price", "originalPrice"], essential: true, filledBy: ["price"] },
   { id: "description", fields: ["description"], essential: true },
-  { id: "options", fields: ["color", "variants"], hint: "Its colour; in several colours, each with its own stock and photos (or the product's).", essential: true },
+  { id: "options", fields: ["variants"], hint: "Its colour, and any others it comes in: each opens to fill in its swatch and stock.", essential: true },
   { id: "sizes", fields: ["sizes"], hint: "Filled in from the collection: set each size's stock." },
   { id: "stock", fields: ["inStock", "stockQuantity"], essential: true, filledBy: ["stockQuantity", "sizes", "variants"] },
   { id: "video", fields: ["videoUrl", "videoFirst"] },

@@ -471,7 +471,6 @@ export function ProductCreatorDialog({ open, onClose, photos, client, onSuccess,
         productCode: productCode.trim(),
         price: numPrice,
         originalPrice: originalPrice ? Number(originalPrice) : undefined,
-        color: colours[0]?.name.trim() || colour || undefined,
         ...details,
         videoUrl: videoUrl.trim() || undefined,
         inStock,
@@ -479,7 +478,10 @@ export function ProductCreatorDialog({ open, onClose, photos, client, onSuccess,
         isNewArrival,
         isBestSeller,
         photoIds: gallery,
-        colours: colours.map((c) => ({ name: c.name, inStock: c.inStock, photoId: c.photoId!, hex: c.hex || undefined })),
+        // In one colour: that colour, with the product's photos and stock
+        colours: colours.length
+          ? colours.map((c) => ({ name: c.name, inStock: c.inStock, photoId: c.photoId, hex: c.hex || undefined }))
+          : [{ name: colour, inStock, photoId: null, hex: shadeOf(colour) || undefined, stock: stockQuantity === "" ? 1 : Number(stockQuantity) }],
       });
       onSuccess(created);
       onClose();
