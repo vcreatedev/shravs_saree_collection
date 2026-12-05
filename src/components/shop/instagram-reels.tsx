@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties, type Ref } from "react
 import { preconnect } from "react-dom";
 import { ChevronLeft, ChevronRight, CirclePlay } from "lucide-react";
 import type { Reel } from "@/lib/reels";
+import { useMounted } from "@/lib/use-mounted";
 
 const ARROW_CLASS =
   "absolute top-1/2 z-10 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border-2 border-line bg-paper/95 text-signal shadow-lg transition-colors hover:bg-paper tap-highlight-none";
@@ -67,21 +68,26 @@ export function ReelFrame({
 }
 
 /** One video filling its (positioned) box: a 9:16 player centred on black, fading in over a play icon
- *  once loaded. The product page's gallery mounts it when the video's thumbnail is picked. */
+ *  once loaded. The product page's gallery mounts it when the video's thumbnail is picked, or at once
+ *  when the video is the main photo. */
 export function ReelPlayer({ reel, title }: { reel: Reel; title: string }) {
   const [loaded, setLoaded] = useState(false);
+  // After hydration only: a player loaded before it would never report onLoad and stay invisible
+  const mounted = useMounted();
   return (
     <div className="absolute inset-0 flex justify-center bg-ink">
       <div aria-hidden="true" className="absolute inset-0 flex items-center justify-center text-gold">
         <CirclePlay className="h-12 w-12" strokeWidth={1} />
       </div>
       <div className="relative aspect-[9/16] h-full overflow-hidden">
-        <ReelFrame
-          reel={reel}
-          title={title}
-          onLoad={() => setLoaded(true)}
-          style={{ opacity: loaded ? 1 : 0, transition: "opacity 400ms ease-out" }}
-        />
+        {mounted && (
+          <ReelFrame
+            reel={reel}
+            title={title}
+            onLoad={() => setLoaded(true)}
+            style={{ opacity: loaded ? 1 : 0, transition: "opacity 400ms ease-out" }}
+          />
+        )}
       </div>
     </div>
   );

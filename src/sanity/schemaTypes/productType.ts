@@ -184,6 +184,14 @@ export const productType = defineType({
         }),
     }),
     defineField({
+      name: "videoFirst",
+      title: "Show the Video as the Main Photo",
+      type: "boolean",
+      initialValue: false,
+      description: "On: shoppers see the video first, in place of the main photo, with the photos after it. Off: the video comes after the photos.",
+      hidden: ({ document }) => !document?.videoUrl,
+    }),
+    defineField({
       name: "optionName",
       title: "Option Label",
       type: "string",

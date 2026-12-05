@@ -24,6 +24,7 @@ type ProductDoc = {
   occasion?: string;
   description?: string;
   videoUrl?: string;
+  videoFirst?: boolean;
   inStock?: boolean;
 };
 
@@ -83,6 +84,7 @@ export function ProductPreviewView({ document }: { document: { displayed: Produc
           ]}
           description={doc.description}
           videoUrl={doc.videoUrl}
+          videoFirst={doc.videoFirst}
           inStock={doc.inStock !== false && (selected?.stockQuantity ?? 1) > 0}
         />
         {variants.length > 1 && (

@@ -40,7 +40,7 @@ const RIGHT: Slot[] = [
   { id: "options", fields: ["optionName", "variants"], hint: "Colours, each with its own stock and photos (or the product's).", filledBy: ["variants"] },
   { id: "sizes", fields: ["sizes"], hint: "Filled in from the collection: set each size's stock." },
   { id: "stock", fields: ["inStock", "stockQuantity"], essential: true, filledBy: ["stockQuantity", "sizes", "variants"] },
-  { id: "video", fields: ["videoUrl"] },
+  { id: "video", fields: ["videoUrl", "videoFirst"] },
 ];
 
 const ALL = [...LEFT, ...RIGHT];

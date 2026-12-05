@@ -22,6 +22,7 @@ export type ProductPreviewProps = {
   details: { label: string; value?: string }[];
   description?: string;
   videoUrl?: string;
+  videoFirst?: boolean;
   inStock?: boolean;
   focus?: PreviewFocus;
 };
@@ -348,7 +349,9 @@ export function ProductPreview(props: ProductPreviewProps) {
           </div>
           {props.videoUrl ? (
             <Spot name="video" focus={focus} label="Video">
-              <div style={{ fontSize: 10, color: GREEN, fontWeight: 600 }}>▶ Plays from a video thumbnail after the photos</div>
+              <div style={{ fontSize: 10, color: GREEN, fontWeight: 600 }}>
+                {props.videoFirst ? "▶ The video shows first, as the main photo" : "▶ Plays from a video thumbnail after the photos"}
+              </div>
             </Spot>
           ) : (
             focus === "video" && (

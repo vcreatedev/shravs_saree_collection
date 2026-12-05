@@ -106,6 +106,7 @@ const PRODUCT_PROJECTION = `{
   "compareAtPrice": originalPrice,
   "images": images[].asset->url,
   "videoUrl": coalesce(videoUrl, null),
+  "videoFirst": videoFirst == true,
   color,
   "optionName": coalesce(optionName, "Color"),
   "variants": variants[defined(name)]{ "key": _key, name, hex, "images": coalesce(images[].asset->url, []), "stock": coalesce(stockQuantity, 0) },

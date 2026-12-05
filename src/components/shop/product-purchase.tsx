@@ -23,7 +23,8 @@ import type { Product } from "@/types";
 /** One colour of this design: its own piece, linked from the colour swatches */
 export type ColourSibling = { slug: string; colour: ShopColour; soldOut: boolean };
 
-/** `video`: the product's video link when it plays on the site; it then plays from a thumbnail after the photos */
+/** `video`: the product's video link when it plays on the site; it then plays from a thumbnail after the photos,
+ *  or first, as the main photo, when the product is set to show it first */
 export function ProductPurchase({ product, family = [], video }: { product: Product; family?: ColourSibling[]; video?: Reel }) {
   const t = useText();
   const settings = useSiteSettings();
@@ -36,7 +37,8 @@ export function ProductPurchase({ product, family = [], video }: { product: Prod
   const size = sizes.find((s) => s.key === sizeKey);
   const [quantity, setQuantity] = useState(1);
   const [activeImage, setActiveImage] = useState(0);
-  const [videoOn, setVideoOn] = useState(false);
+  const videoFirst = Boolean(video && product.videoFirst);
+  const [videoOn, setVideoOn] = useState(videoFirst);
   if (video) preconnectReels([video]);
 
   // The chosen colour's own photos, as on Mayuri; a colour without photos shows the product's
@@ -126,6 +128,20 @@ export function ProductPurchase({ product, family = [], video }: { product: Prod
   );
   const badges = [product.isNew && t("shop.newBadge"), product.isBestSeller && t("shop.bestSeller")].filter(Boolean) as string[];
 
+  const videoThumb = video && (
+    <button
+      onClick={() => setVideoOn(true)}
+      aria-label="Play the video"
+      aria-pressed={videoOn}
+      className={`relative h-20 w-16 overflow-hidden rounded-lg border-2 bg-ink transition-colors ${
+        videoOn ? "border-signal" : "border-transparent"
+      }`}
+    >
+      {images[0] && <Image src={images[0]} alt="" fill sizes="64px" className="object-cover opacity-60" />}
+      <CirclePlay aria-hidden="true" className="absolute inset-0 m-auto h-7 w-7 text-paper" strokeWidth={1.5} />
+    </button>
+  );
+
   return (
     <>
       <div>
@@ -136,7 +152,7 @@ export function ProductPurchase({ product, family = [], video }: { product: Prod
               src={src}
               alt={!videoOn && src === images[activeImage] ? product.name : ""}
               fill
-              preload={src === images[0]}
+              preload={!videoFirst && src === images[0]}
               sizes="(min-width: 1024px) 50vw, 100vw"
               className={`object-cover transition-opacity duration-300 ${
                 !videoOn && src === images[activeImage] ? "opacity-100" : "pointer-events-none opacity-0"
@@ -148,6 +164,7 @@ export function ProductPurchase({ product, family = [], video }: { product: Prod
         </div>
         {(images.length > 1 || video) && (
           <div className="mt-4 flex flex-wrap gap-3">
+            {videoFirst && videoThumb}
             {images.map((img, i) => (
               <button
                 key={img}
@@ -160,19 +177,7 @@ export function ProductPurchase({ product, family = [], video }: { product: Prod
                 <Image src={img} alt="" fill sizes="64px" className="object-cover" />
               </button>
             ))}
-            {video && (
-              <button
-                onClick={() => setVideoOn(true)}
-                aria-label="Play the video"
-                aria-pressed={videoOn}
-                className={`relative h-20 w-16 overflow-hidden rounded-lg border-2 bg-ink transition-colors ${
-                  videoOn ? "border-signal" : "border-transparent"
-                }`}
-              >
-                {images[0] && <Image src={images[0]} alt="" fill sizes="64px" className="object-cover opacity-60" />}
-                <CirclePlay aria-hidden="true" className="absolute inset-0 m-auto h-7 w-7 text-paper" strokeWidth={1.5} />
-              </button>
-            )}
+            {!videoFirst && videoThumb}
           </div>
         )}
       </div>

@@ -57,6 +57,8 @@ export type Product = {
   images: string[];
   /** HTTPS link to an Instagram, YouTube or Facebook video of the product. */
   videoUrl: string | null;
+  /** The video shows first, in place of the main photo */
+  videoFirst: boolean;
   color: string | null;
   optionName: string;
   variants: ProductVariant[];
