@@ -15,6 +15,9 @@ import { choiceInput, templatesInput } from "../studio/ChoiceInput";
 const pick = (what: string, field: keyof typeof CHOICES, used: string = field) =>
   choiceInput({ what, list: CHOICES[field], used });
 
+/** The product video is a link to a social media post, never an uploaded file */
+const SOCIAL_VIDEO_HOST = /^(www\.|m\.)?(instagram\.com|youtube\.com|youtu\.be|facebook\.com|fb\.watch)$/i;
+
 export const productType = defineType({
   name: "product",
   title: "Saree / Product",
@@ -162,17 +165,22 @@ export const productType = defineType({
       name: "videoUrl",
       title: "Social Media Video / Reel Link (HTTPS only)",
       type: "url",
-      description: "An Instagram Reel or YouTube link showing this piece, e.g. https://www.instagram.com/reel/...",
+      description:
+        "A link to this piece's video on Instagram, YouTube or Facebook, e.g. https://www.instagram.com/reel/... Videos can't be uploaded here: post them on social media and paste the link.",
       validation: (rule) =>
         rule.custom((url) => {
           if (!url) return true;
-          if (!url.startsWith("https://")) {
-            return "Only secure HTTPS links are allowed (e.g. https://www.instagram.com/reel/...)";
+          let link: URL;
+          try {
+            link = new URL(url);
+          } catch {
+            return "Paste the whole link, starting with https://";
           }
-          if (/\.(mp4|mov|avi|wmv|flv|mkv|webm|m4v)(\?.*)?$/i.test(url)) {
-            return "Video files cannot be uploaded or stored in the database. Please provide an HTTPS social media link (Instagram Reel, YouTube Short/Video) instead.";
-          }
-          return true;
+          if (link.protocol !== "https:") return "Only secure links, starting with https://";
+          return (
+            SOCIAL_VIDEO_HOST.test(link.hostname) ||
+            "Only an Instagram, YouTube or Facebook link. Videos can't be uploaded: post the video there and paste its link."
+          );
         }),
     }),
     defineField({
