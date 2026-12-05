@@ -1,8 +1,8 @@
 import { createContext, useContext, type ComponentProps } from "react";
 import {
+  PatchEvent,
   set,
   unset,
-  useClient,
   useFormValue,
   type ArrayOfObjectsInputProps,
   type FormPatch,
@@ -14,7 +14,7 @@ import { Box, Button, Flex, Select, Stack, Text } from "@sanity/ui";
 import { AddIcon } from "@sanity/icons/Add";
 import { CheckmarkIcon } from "@sanity/icons/Checkmark";
 import { SHOP_COLOURS, shadeOf } from "@/lib/color-swatches";
-import { PhotosInput, thumb } from "./uploads";
+import { PhotosInput } from "./uploads";
 
 /* A product's colours (Studio): every product has at least one, each one of the shop's colours (the
    ones its Colour filter and Find your colour list), filled in in its own pop-up: the first colour the
@@ -24,6 +24,8 @@ import { PhotosInput, thumb } from "./uploads";
 
 /** Inside a colour's pop-up: changes its fields together (paths relative to the colour) */
 export const PatchColour = createContext<((patches: FormPatch[]) => void) | null>(null);
+/** The whole product form's onChange (ProductPageForm), so colour 1's photo box can change the Product Photos */
+export const PatchProduct = createContext<ObjectInputProps["onChange"] | null>(null);
 const ColourList = createContext<{ open: (path: Path) => void; close: () => void }>({ open: () => {}, close: () => {} });
 
 /** The shop's colours as a dropdown; picking one also sets the colour's swatch shade */
@@ -104,25 +106,20 @@ export function ColourOptionInput(props: ObjectInputProps) {
   );
 }
 
-/** A colour's photos. Colour 1's are the Product Photos, shown here and changed there, so the two never
- *  differ; a colour 1 with photos of its own (dragged up from further down, or from before) keeps them. */
+/** A colour's photos. Colour 1's are the Product Photos: the same box, changed here or there, so the two
+ *  never differ; a colour 1 with photos of its own (dragged up from further down, or from before) keeps them. */
 export function ColourPhotosInput(props: ArrayOfObjectsInputProps) {
   const key = (props.path[1] as { _key?: string } | undefined)?._key;
   const firstKey = useFormValue(["variants", 0, "_key"]);
-  const productPhotos = (useFormValue(["images"]) ?? []) as { _key: string; asset?: { _ref?: string } }[];
-  const { projectId, dataset } = useClient({ apiVersion: "2026-02-01" }).config();
-  if (key !== firstKey || props.value?.length) return <PhotosInput {...props} />;
+  const productPhotos = useFormValue(["images"]) as ArrayOfObjectsInputProps["value"];
+  const patchProduct = useContext(PatchProduct);
+  if (key !== firstKey || props.value?.length || !patchProduct) return <PhotosInput {...props} />;
   return (
     <Stack gap={3}>
       <Text size={1} muted>
-        Colour 1 shows the Product Photos. Change them there, and they change here too.
+        {"Colour 1's photos are the Product Photos: change them here or there, and both change."}
       </Text>
-      <Flex gap={2} wrap="wrap">
-        {productPhotos.map((p) => {
-          const src = thumb(p.asset?._ref, projectId, dataset);
-          return src && <img key={p._key} src={src} alt="" style={{ width: 60, height: 80, objectFit: "cover", borderRadius: 4 }} />;
-        })}
-      </Flex>
+      <PhotosInput {...props} value={productPhotos} onChange={(p) => patchProduct(PatchEvent.from(p).prefixAll("images"))} />
     </Stack>
   );
 }

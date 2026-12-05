@@ -39,7 +39,8 @@ export async function saveAsDraft(client: SanityClient, ids: string[], set: Reco
 /** An entry that could not be published, with the editor's names for the fields to fix */
 export type Blocked = { id: string; name: string; fields: string[] };
 
-function fieldTitles(workspace: Workspace, type: string, paths: unknown[][]) {
+/** The editor's names for the fields these problems are in ("Colours", "Price") */
+export function fieldTitles(workspace: Workspace, type: string, paths: unknown[][]) {
   const fields = (workspace.schema.get(type) as { fields?: { name: string; type: { title?: string } }[] } | undefined)?.fields ?? [];
   return [...new Set(paths.map((p) => String(p?.[0] ?? "")))].map((f) => fields.find((x) => x.name === f)?.type.title || f).filter(Boolean);
 }
@@ -77,4 +78,9 @@ export async function discardChanges(client: SanityClient, ids: string[]) {
   const tx = client.transaction();
   for (const id of live) tx.delete(draftId(id));
   await tx.commit();
+}
+
+/** Deletes a never-published entry: its draft is all there is */
+export async function deleteDraft(client: SanityClient, id: string) {
+  await client.delete(draftId(id));
 }

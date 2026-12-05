@@ -1,4 +1,6 @@
-import { useClient, useDocumentOperation, type DocumentActionComponent, type SanityClient } from "sanity";
+import { useClient, useDocumentOperation, useValidationStatus, useWorkspace, type DocumentActionComponent, type SanityClient } from "sanity";
+import { useToast } from "@sanity/ui/toast";
+import { fieldTitles } from "./publish";
 import { slugify } from "./uploads/data";
 
 /** Types whose web address is made from the title on Publish (their slug field is hidden). */
@@ -35,7 +37,8 @@ export async function slugFromTitle(
 const wrapped = new WeakMap<DocumentActionComponent, DocumentActionComponent>();
 
 /* Wraps Publish, as on Mayuri: fills the web address first (fillSlugFromTitle), then publishes as
-   usual, with the same checks. The bar at the top of the form (DraftBar) does the same. */
+   usual, with the same checks. While a field needs filling in, it stays on and says which ones instead
+   of greying out. The bar at the top of the form (DraftBar) does the same. */
 export function withSlugFromTitle(original: DocumentActionComponent): DocumentActionComponent {
   const cached = wrapped.get(original);
   if (cached) return cached;
@@ -43,7 +46,26 @@ export function withSlugFromTitle(original: DocumentActionComponent): DocumentAc
     const result = original(props);
     const { patch } = useDocumentOperation(props.id, props.type);
     const client = useClient({ apiVersion: "2026-02-01" });
+    const workspace = useWorkspace();
+    const toast = useToast();
+    const { validation } = useValidationStatus(props.draft?._id ?? props.id, props.type);
     if (!result) return result;
+    const problems = validation.filter((v) => v.level === "error");
+    if (result.disabled && props.draft && problems.length) {
+      const fields = fieldTitles(workspace, props.type, problems.map((p) => p.path as unknown[]));
+      return {
+        ...result,
+        disabled: false,
+        title: undefined,
+        onHandle: () =>
+          toast.push({
+            status: "warning",
+            title: "Not published yet",
+            description: `Fill in ${fields.join(", ") || "the fields marked in red"} first (marked in red above).`,
+            duration: 8000,
+          }),
+      };
+    }
     return {
       ...result,
       onHandle: async () => {

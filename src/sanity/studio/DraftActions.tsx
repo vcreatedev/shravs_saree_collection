@@ -2,13 +2,13 @@ import { useState } from "react";
 import { useClient, useWorkspace } from "sanity";
 import { Button, Card, Flex, Text } from "@sanity/ui";
 import { useToast } from "@sanity/ui/toast";
-import { discardChanges, publishDocuments, type Blocked } from "./publish";
+import { deleteDraft, discardChanges, publishDocuments, type Blocked } from "./publish";
 
 const API = { apiVersion: "2026-02-01" };
 
 /* Publish / Discard on every row of the product and collection lists, as on Mayuri (studio/publish).
  * Publish is on while the entry has changes the shop doesn't show yet; Discard while a published entry
- * has some. Publish fills in the web address, checks every field as the editor does, and publishes, or
+ * has some; Delete, in Discard's place, for one never published (its draft is all there is). Publish fills in the web address, checks every field as the editor does, and publishes, or
  * says which fields to fill in. */
 
 function useBlockedToast() {
@@ -27,7 +27,7 @@ export function DraftActions({ id, name, type, published, changed }: { id: strin
   const workspace = useWorkspace();
   const toast = useToast();
   const blockedToast = useBlockedToast();
-  const [busy, setBusy] = useState<"" | "publishing" | "discarding">("");
+  const [busy, setBusy] = useState<"" | "publishing" | "discarding" | "deleting">("");
 
   const onPublish = async () => {
     setBusy("publishing");
@@ -54,6 +54,19 @@ export function DraftActions({ id, name, type, published, changed }: { id: strin
     }
   };
 
+  const onDelete = async () => {
+    if (!window.confirm(`Delete "${name}"? It was never published, so it goes for good.`)) return;
+    setBusy("deleting");
+    try {
+      await deleteDraft(client, id);
+      toast.push({ status: "success", title: `Deleted "${name}"` });
+    } catch (err) {
+      toast.push({ status: "error", title: `Could not delete "${name}"`, description: (err as Error).message });
+    } finally {
+      setBusy("");
+    }
+  };
+
   const canPublish = changed && !busy;
   const canDiscard = changed && published && !busy;
   return (
@@ -68,22 +81,29 @@ export function DraftActions({ id, name, type, published, changed }: { id: strin
         onClick={onPublish}
         title={changed ? "Put these changes in the shop" : "Nothing to publish: the shop already shows it as it is"}
       />
-      <Button
-        text={busy === "discarding" ? "Discarding…" : "Discard"}
-        mode="ghost"
-        tone="critical"
-        fontSize={1}
-        padding={2}
-        disabled={!canDiscard}
-        onClick={onDiscard}
-        title={
-          !changed
-            ? "Nothing to discard"
-            : published
-              ? "Drop the changes that aren't published; the shop keeps showing it as it is now"
-              : "Never published, so there is nothing to go back to"
-        }
-      />
+      {published || !changed ? (
+        <Button
+          text={busy === "discarding" ? "Discarding…" : "Discard"}
+          mode="ghost"
+          tone="critical"
+          fontSize={1}
+          padding={2}
+          disabled={!canDiscard}
+          onClick={onDiscard}
+          title={changed ? "Drop the changes that aren't published; the shop keeps showing it as it is now" : "Nothing to discard"}
+        />
+      ) : (
+        <Button
+          text={busy === "deleting" ? "Deleting…" : "Delete"}
+          mode="ghost"
+          tone="critical"
+          fontSize={1}
+          padding={2}
+          disabled={Boolean(busy)}
+          onClick={onDelete}
+          title="Never published: delete it for good"
+        />
+      )}
     </Flex>
   );
 }

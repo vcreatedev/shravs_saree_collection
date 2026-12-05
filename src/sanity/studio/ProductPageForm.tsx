@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ObjectInputMember, set, useClient, type FieldMember, type ObjectInputProps, type ObjectMember } from "sanity";
 import { Button, Card, Flex, Stack, Text } from "@sanity/ui";
 import { nextFreeCode } from "./uploads/data";
+import { PatchProduct } from "./ColourOptions";
 
 /* The product form laid out like the product page a shopper sees, as on Mayuri: the photos on the left;
    on the right, top to bottom as on the page, the collection, name, code, labels, price, description,
@@ -139,6 +140,7 @@ export function ProductPageForm(props: ObjectInputProps) {
   };
 
   return (
+    <PatchProduct.Provider value={props.onChange}>
     <div className="sp-pf">
       <style>{CSS}</style>
       <Card padding={3} radius={2} tone="primary" border>
@@ -175,6 +177,7 @@ export function ProductPageForm(props: ObjectInputProps) {
         </div>
       )}
     </div>
+    </PatchProduct.Provider>
   );
 }
 
