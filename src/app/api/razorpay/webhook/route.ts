@@ -5,8 +5,10 @@ import { afterPayment } from "@/lib/fulfilment";
 
 /* Razorpay calls this for payment events, signed with RAZORPAY_WEBHOOK_SECRET
    (Razorpay dashboard → Settings → Webhooks, events payment.captured,
-   order.paid and payment.failed). It confirms an order the shopper's browser
-   didn't - e.g. the tab was closed right after paying. */
+   order.paid, payment.failed, refund.created, refund.processed and refund.failed).
+   It confirms an order the shopper's browser didn't - e.g. the tab was closed
+   right after paying - and marks an order refunded when its payment is refunded
+   in full, including by hand in the Razorpay Dashboard. */
 export async function POST(request: Request) {
   const rawBody = await request.text();
   const signature = request.headers.get("x-razorpay-signature") ?? "";
@@ -16,7 +18,11 @@ export async function POST(request: Request) {
 
   let event: {
     event?: string;
-    payload?: { payment?: { entity?: Record<string, unknown> }; order?: { entity?: Record<string, unknown> } };
+    payload?: {
+      payment?: { entity?: Record<string, unknown> };
+      order?: { entity?: Record<string, unknown> };
+      refund?: { entity?: Record<string, unknown> };
+    };
   };
   try {
     event = JSON.parse(rawBody);
@@ -37,6 +43,29 @@ export async function POST(request: Request) {
   } else if (event.event === "payment.failed") {
     const order = await getOrderByRazorpayOrderId(razorpayOrderId);
     if (order && order.paymentStatus === "PENDING") await updateOrder(order.id, { paymentStatus: "FAILED" });
+  } else if (event.event === "refund.created" || event.event === "refund.processed") {
+    // A part refund leaves the order PAID; a refund the shop already recorded (Reject Order) is left as it is
+    const refund = event.payload?.refund?.entity ?? {};
+    const order = await getOrderByRazorpayOrderId(razorpayOrderId);
+    if (order && order.paymentStatus === "PAID" && Number(payment.amount_refunded) >= Number(payment.amount)) {
+      await updateOrder(order.id, {
+        paymentStatus: "REFUNDED",
+        "payment.refundId": String(refund.id ?? ""),
+        "payment.refundStatus": String(refund.status ?? ""),
+        "payment.refundedAt": new Date(Number(refund.created_at) * 1000 || Date.now()).toISOString(),
+      });
+    }
+  } else if (event.event === "refund.failed") {
+    // Only the refund this order recorded: it shows as paid again, with the Studio's "refund it by hand" note
+    const refund = event.payload?.refund?.entity ?? {};
+    const order = await getOrderByRazorpayOrderId(razorpayOrderId);
+    if (order && order.paymentStatus === "REFUNDED" && order.payment?.refundId === refund.id) {
+      await updateOrder(order.id, {
+        paymentStatus: "PAID",
+        "payment.refundStatus": "failed",
+        "payment.refundError": "Razorpay couldn't complete the refund.",
+      });
+    }
   }
 
   return NextResponse.json({ received: true });
