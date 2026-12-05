@@ -71,18 +71,6 @@ interface ShiprocketCourier {
   rating: number;
 }
 
-const PRESET_COURIERS = [
-  "Delhivery",
-  "Blue Dart",
-  "DTDC",
-  "India Post (Speed Post)",
-  "The Professional Couriers",
-  "Shadowfax",
-  "Trackon",
-  "Local Atelier Pickup",
-  "Other / Custom",
-];
-
 export function OrdersTool() {
   const client = useClient({ apiVersion: ORDERS_API_VERSION });
   const dataset = useDataset();
@@ -301,7 +289,6 @@ function OrderDetail({ order, canAct, onChanged }: { order: StudioOrder; canAct:
   const toast = useToast();
   const [busy, setBusy] = useState<string | null>(null);
   const [quote, setQuote] = useState<CourierQuote | null>(null);
-  const [manual, setManual] = useState({ courierName: "", awb: "", trackingUrl: "" });
   const [approveModalOpen, setApproveModalOpen] = useState(false);
   const s = order.shipment;
   const paid = order.paymentStatus === "PAID";
@@ -321,23 +308,6 @@ function OrderDetail({ order, canAct, onChanged }: { order: StudioOrder; canAct:
       onChanged();
     } catch (error) {
       toast.push({ status: "error", title: label, description: error instanceof Error ? error.message : String(error) });
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  async function handleApproveManual(carrier: string, trackingNumber: string, estimatedDelivery: string) {
-    setBusy("Approving");
-    try {
-      await run("Approve with " + carrier, {
-        action: "manual",
-        courierName: carrier,
-        awb: trackingNumber,
-        trackingUrl: "",
-        estimatedDelivery,
-        status: "READY_TO_SHIP",
-      });
-      setApproveModalOpen(false);
     } finally {
       setBusy(null);
     }
@@ -619,35 +589,6 @@ function OrderDetail({ order, canAct, onChanged }: { order: StudioOrder; canAct:
                       </Card>
                     )
                   )}
-
-                  <Card padding={3} radius={2} tone="transparent" border>
-                    <Stack gap={3}>
-                      <Text size={1} weight="semibold">
-                        Sent another way? (India Post, a local courier)
-                      </Text>
-                      <Grid gridTemplateColumns={[1, 3]} gap={2}>
-                        <TextInput placeholder="Courier" value={manual.courierName} onChange={(e) => setManual({ ...manual, courierName: e.currentTarget.value })} />
-                        <TextInput placeholder="Tracking number" value={manual.awb} onChange={(e) => setManual({ ...manual, awb: e.currentTarget.value })} />
-                        <TextInput placeholder="Tracking link (optional)" value={manual.trackingUrl} onChange={(e) => setManual({ ...manual, trackingUrl: e.currentTarget.value })} />
-                      </Grid>
-                      <Box>
-                        <Button
-                          text="Mark shipped and email the customer"
-                          mode="ghost"
-                          disabled={!canAct || !manual.courierName.trim() || !manual.awb.trim() || !!busy}
-                          loading={busy === "Marked shipped"}
-                          onClick={() =>
-                            run("Marked shipped", {
-                              action: "manual",
-                              courierName: manual.courierName.trim(),
-                              awb: manual.awb.trim(),
-                              trackingUrl: manual.trackingUrl.trim(),
-                            })
-                          }
-                        />
-                      </Box>
-                    </Stack>
-                  </Card>
                 </Stack>
               )}
 
@@ -699,7 +640,6 @@ function OrderDetail({ order, canAct, onChanged }: { order: StudioOrder; canAct:
           order={order}
           saving={busy !== null}
           onClose={() => setApproveModalOpen(false)}
-          onApproveManual={handleApproveManual}
           onApproveShiprocket={handleApproveShiprocket}
         />
       )}
@@ -711,21 +651,13 @@ function ApproveModal({
   order,
   saving,
   onClose,
-  onApproveManual,
   onApproveShiprocket,
 }: {
   order: StudioOrder;
   saving: boolean;
   onClose: () => void;
-  onApproveManual: (carrier: string, trackingNumber: string, estimatedDelivery: string) => Promise<void>;
   onApproveShiprocket: (courierId?: number) => Promise<void>;
 }) {
-  const [mode, setMode] = useState<"manual" | "shiprocket">("manual");
-  const [selectedCourier, setSelectedCourier] = useState("Delhivery");
-  const [customCourier, setCustomCourier] = useState("");
-  const [trackingNumber, setTrackingNumber] = useState("");
-  const [estimatedDelivery, setEstimatedDelivery] = useState("3 to 5 Business Days");
-
   const [loadingCouriers, setLoadingCouriers] = useState(false);
   const [shiprocketConfigured, setShiprocketConfigured] = useState<boolean | null>(null);
   const [shiprocketCouriers, setShiprocketCouriers] = useState<ShiprocketCourier[]>([]);
@@ -762,8 +694,6 @@ function ApproveModal({
       active = false;
     };
   }, [order]);
-
-  const activeCarrier = selectedCourier === "Other / Custom" ? customCourier : selectedCourier;
 
   return (
     <div
@@ -858,157 +788,6 @@ function ApproveModal({
           </p>
         </div>
 
-        <div style={{ display: "flex", gap: 8, marginBottom: 20 }}>
-          <button
-            type="button"
-            onClick={() => setMode("manual")}
-            style={{
-              flex: 1,
-              padding: "10px 12px",
-              borderRadius: 6,
-              border: `1px solid ${mode === "manual" ? "#64132f" : "#e8dfd5"}`,
-              background: mode === "manual" ? "#64132f" : "#FAFBF9",
-              color: mode === "manual" ? "#fff8ec" : "#1f110a",
-              fontWeight: 600,
-              fontSize: 12.5,
-              cursor: "pointer",
-            }}
-          >
-            📦 Standard Courier Partner
-          </button>
-          <button
-            type="button"
-            onClick={() => setMode("shiprocket")}
-            style={{
-              flex: 1,
-              padding: "10px 12px",
-              borderRadius: 6,
-              border: `1px solid ${mode === "shiprocket" ? "#64132f" : "#e8dfd5"}`,
-              background: mode === "shiprocket" ? "#64132f" : "#FAFBF9",
-              color: mode === "shiprocket" ? "#fff8ec" : "#1f110a",
-              fontWeight: 600,
-              fontSize: 12.5,
-              cursor: "pointer",
-            }}
-          >
-            ⚡ Shiprocket Auto-Dispatch
-          </button>
-        </div>
-
-        {mode === "manual" ? (
-          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-            <div>
-              <label style={{ display: "block", margin: "0 0 6px", fontSize: 10.5, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", color: "#c99a3b" }}>
-                Select Courier Partner
-              </label>
-              <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 10 }}>
-                {PRESET_COURIERS.map((c) => {
-                  const active = selectedCourier === c;
-                  return (
-                    <button
-                      key={c}
-                      type="button"
-                      onClick={() => setSelectedCourier(c)}
-                      style={{
-                        padding: "6px 12px",
-                        borderRadius: 100,
-                        border: `1px solid ${active ? "#64132f" : "#e8dfd5"}`,
-                        background: active ? "#64132f" : "#FFFFFF",
-                        color: active ? "#fff8ec" : "rgba(26,46,38,0.8)",
-                        fontSize: 12,
-                        fontWeight: 600,
-                        cursor: "pointer",
-                      }}
-                    >
-                      {c}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {selectedCourier === "Other / Custom" && (
-                <input
-                  type="text"
-                  placeholder="Enter custom courier name (e.g. Blazeflash, Porter, Speed Post)"
-                  value={customCourier}
-                  onChange={(e) => setCustomCourier(e.target.value)}
-                  style={{ width: "100%", padding: "10px 12px", border: "1px solid #e8dfd5", borderRadius: 6, fontSize: 13, boxSizing: "border-box" }}
-                  autoFocus
-                />
-              )}
-            </div>
-
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-              <div>
-                <label style={{ display: "block", margin: "0 0 6px", fontSize: 10.5, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", color: "#c99a3b" }}>
-                  Tracking No. (Optional)
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. 123456789"
-                  value={trackingNumber}
-                  onChange={(e) => setTrackingNumber(e.target.value)}
-                  style={{ width: "100%", padding: "10px 12px", border: "1px solid #e8dfd5", borderRadius: 6, fontSize: 13, boxSizing: "border-box" }}
-                />
-                <span style={{ fontSize: 11, color: "rgba(26,46,38,0.5)", marginTop: 4, display: "block" }}>
-                  Can also be added later once parcel is packed.
-                </span>
-              </div>
-              <div>
-                <label style={{ display: "block", margin: "0 0 6px", fontSize: 10.5, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", color: "#c99a3b" }}>
-                  Estimated Delivery
-                </label>
-                <input
-                  type="text"
-                  value={estimatedDelivery}
-                  onChange={(e) => setEstimatedDelivery(e.target.value)}
-                  style={{ width: "100%", padding: "10px 12px", border: "1px solid #e8dfd5", borderRadius: 6, fontSize: 13, boxSizing: "border-box" }}
-                />
-              </div>
-            </div>
-
-            <div style={{ display: "flex", gap: 10, marginTop: 10 }}>
-              <button
-                type="button"
-                disabled={saving || !activeCarrier.trim()}
-                onClick={() => onApproveManual(activeCarrier, trackingNumber, estimatedDelivery)}
-                style={{
-                  flex: 1,
-                  padding: "12px 18px",
-                  background: "#64132f",
-                  color: "#fff8ec",
-                  border: "none",
-                  borderRadius: 6,
-                  fontSize: 13,
-                  fontWeight: 700,
-                  letterSpacing: "0.08em",
-                  textTransform: "uppercase",
-                  cursor: saving ? "default" : "pointer",
-                  opacity: saving || !activeCarrier.trim() ? 0.6 : 1,
-                }}
-              >
-                {saving ? "Approving…" : `✓ Approve Order with ${activeCarrier || "Courier"}`}
-              </button>
-              <button
-                type="button"
-                disabled={saving}
-                onClick={onClose}
-                style={{
-                  padding: "12px 18px",
-                  background: "transparent",
-                  color: "rgba(26,46,38,0.65)",
-                  border: "1px solid #e8dfd5",
-                  borderRadius: 6,
-                  fontSize: 13,
-                  fontWeight: 600,
-                  cursor: "pointer",
-                }}
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
             {loadingCouriers && (
               <p style={{ fontSize: 13.5, color: "rgba(26,46,38,0.7)", textAlign: "center", padding: "24px 0" }}>
@@ -1031,25 +810,9 @@ function ApproveModal({
                 <p style={{ margin: "0 0 6px", fontWeight: 700, color: "#c99a3b" }}>
                   Shiprocket API is not configured yet
                 </p>
-                <p style={{ margin: "0 0 12px", color: "rgba(26,46,38,0.75)" }}>
+                <p style={{ margin: 0, color: "rgba(26,46,38,0.75)" }}>
                   Add <code>SHIPROCKET_EMAIL</code> and <code>SHIPROCKET_PASSWORD</code> to your environment settings to automatically fetch live courier rates, book pickups, and print labels with 1 click.
                 </p>
-                <button
-                  type="button"
-                  onClick={() => setMode("manual")}
-                  style={{
-                    padding: "8px 14px",
-                    background: "#64132f",
-                    color: "#fff8ec",
-                    border: "none",
-                    borderRadius: 4,
-                    fontSize: 12,
-                    fontWeight: 600,
-                    cursor: "pointer",
-                  }}
-                >
-                  Use Standard Courier Partner Instead
-                </button>
               </div>
             )}
 
@@ -1155,7 +918,6 @@ function ApproveModal({
               Cancel
             </button>
           </div>
-        )}
       </div>
     </div>
   );

@@ -7,7 +7,7 @@ import {
   sendStoreOrderAlert,
   type DeliveryEmail,
 } from "./email";
-import { getOrderById, markEmailSent, updateShipment, updateOrder } from "./orders";
+import { getOrderById, markEmailSent, updateShipment } from "./orders";
 import {
   assignCourier,
   cancelShiprocketOrder,
@@ -278,28 +278,6 @@ export async function setOrderStatus(orderId: string, status: OrderStatus): Prom
     if (result.sent) await markEmailSent(order.id, kind);
   }
   return (await getOrderById(orderId))!;
-}
-
-/** Records a parcel sent outside Shiprocket (e.g. India Post, a local
- * courier): its courier and tracking number, marking the order shipped and
- * emailing the customer. */
-export async function recordManualShipment(
-  orderId: string,
-  details: { courierName: string; awb?: string; trackingUrl?: string; status?: OrderStatus; estimatedDelivery?: string }
-): Promise<Order> {
-  const awb = details.awb?.trim() || `SHR${Date.now().toString().slice(-8)}IN`;
-  await updateShipment(orderId, {
-    provider: "manual",
-    courierName: details.courierName,
-    awb,
-    trackingUrl: details.trackingUrl ?? "",
-    lastError: "",
-  });
-  if (details.estimatedDelivery) {
-    await updateOrder(orderId, { estimatedDelivery: details.estimatedDelivery });
-  }
-  const targetStatus = details.status || (details.awb ? "SHIPPED" : "READY_TO_SHIP");
-  return setOrderStatus(orderId, targetStatus);
 }
 
 /** Asks the courier where the order's parcel is now and saves the answer. */
