@@ -11,7 +11,6 @@ import {
   quoteForOrder,
   refreshTracking,
   resendConfirmation,
-  setOrderStatus,
 } from "@/lib/fulfilment";
 import { isShiprocketConfigured, ShiprocketApiError, ShiprocketConfigError } from "@/lib/shiprocket";
 import { rateLimit } from "@/lib/rate-limit";
@@ -29,10 +28,6 @@ const actionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("cancel") }),
   z.object({ action: z.literal("track") }),
   z.object({ action: z.literal("email") }),
-  z.object({
-    action: z.literal("status"),
-    status: z.enum(["CONFIRMED", "READY_TO_SHIP", "SHIPPED", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED", "RETURNED"]),
-  }),
 ]);
 
 function failure(error: unknown) {
@@ -87,8 +82,6 @@ export async function POST(request: Request, { params }: Params) {
         return NextResponse.json({ order: await refreshTracking(id) });
       case "email":
         return NextResponse.json({ order: await resendConfirmation(id) });
-      case "status":
-        return NextResponse.json({ order: await setOrderStatus(id, body.status) });
     }
   } catch (error) {
     return failure(error);

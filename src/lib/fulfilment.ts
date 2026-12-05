@@ -3,7 +3,6 @@ import { getSiteSettings } from "./catalog";
 import {
   sendDeliveryEmail,
   sendOrderConfirmation,
-  sendOrderCancelledEmail,
   sendStoreOrderAlert,
   type DeliveryEmail,
 } from "./email";
@@ -258,26 +257,6 @@ export async function applyTrackingUpdate(order: Order, update: TrackingUpdate):
     else console.error(`[delivery] ${kind} email for ${saved.orderNumber} not sent: ${result.reason}`);
   }
   return (await getOrderById(order.id))!;
-}
-
-/** Sets an order's status by hand from the Studio, emailing the customer
- * when that's a delivery stage they haven't heard about yet. */
-export async function setOrderStatus(orderId: string, status: OrderStatus): Promise<Order> {
-  const order = await updateShipment(orderId, {}, { status });
-  if (!order) throw new Error("Order not found.");
-  const settings = await getSiteSettings();
-
-  if (status === "CANCELLED" && !order.emails?.cancellation) {
-    const result = await sendOrderCancelledEmail(order, settings);
-    if (result.sent) await markEmailSent(order.id, "cancellation");
-  }
-
-  const kind = EMAIL_FOR[status];
-  if (kind && !order.emails?.[kind]) {
-    const result = await sendDeliveryEmail(order, kind, settings);
-    if (result.sent) await markEmailSent(order.id, kind);
-  }
-  return (await getOrderById(orderId))!;
 }
 
 /** Asks the courier where the order's parcel is now and saves the answer. */

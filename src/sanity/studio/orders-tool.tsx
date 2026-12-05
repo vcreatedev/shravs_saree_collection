@@ -11,7 +11,6 @@ import {
   Grid,
   Heading,
   Label,
-  Select,
   Spinner,
   Stack,
   Text,
@@ -388,23 +387,6 @@ function OrderDetail({ order, canAct, onChanged }: { order: StudioOrder; canAct:
               disabled={!canAct || busy !== null}
             />
           )}
-          <Text size={1} muted>
-            Status
-          </Text>
-          <Select
-            value={order.status}
-            disabled={!canAct || !paid || busy !== null}
-            onChange={(e) => run("Status changed", { action: "status", status: e.currentTarget.value })}
-            fontSize={1}
-          >
-            {Object.entries(STATUS_LABEL)
-              .filter(([value]) => value !== "PENDING")
-              .map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-          </Select>
           <Button
             as="a"
             href={`/orders/${order.id}`}
