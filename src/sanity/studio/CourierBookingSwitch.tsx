@@ -18,7 +18,7 @@ const READ = `{
 }`;
 
 /* At the top of Orders: whether each paid order's courier is booked automatically (sent to Shiprocket with
-   the chosen courier and a pickup request, lib/fulfilment) or by hand with the order's Book button. The same
+   the chosen courier and a pickup request, lib/fulfilment) or by hand with the order's Approve & Book Courier button. The same
    setting as Storefront Settings → Shipping & Delivery, saved at once like the Theme: on the published
    settings, and on their draft if there is one, so publishing that draft later keeps it. */
 export function CourierBookingSwitch() {
@@ -80,7 +80,7 @@ export function CourierBookingSwitch() {
         <Text size={1} muted style={{ flex: 1, minWidth: 220 }}>
           {booking.auto
             ? "Every paid order is sent to Shiprocket on its own: courier booked and pickup requested."
-            : "Book each paid order yourself with its Book button below."}
+            : "Book each paid order yourself below, with ⚡ Approve & Book Courier."}
         </Text>
       </Flex>
     </Card>
