@@ -18,6 +18,7 @@ export const FOOTER_QUICK_LINKS: SiteLink[] = [
   { href: "/shop?tag=new", label: "New Arrivals" },
   { href: "/shop?sort=rating", label: "Best Sellers" },
   { href: "/orders/track", label: "Track Order" },
+  { href: "/orders/my", label: "My Orders" },
   { href: "/contact-us", label: "Contact" },
 ];
 
