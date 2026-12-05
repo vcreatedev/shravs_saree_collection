@@ -8,6 +8,7 @@ import { getSiteSettings } from "./catalog";
 import { testPrice } from "./test-mode";
 import { bookShipment, cancelShipment, STAGE_FOR_COURIER_STATUS } from './shiprocket';
 import { sendOrderCancelledEmail } from './email';
+import { getRazorpayClient } from './razorpay';
 import type { CartLine, CheckoutAddress, Order, OrderLine, OrderStatus, Shipment, ShipmentEvent } from "@/types";
 
 /* Orders are private Sanity documents, id "orders.<id>": Sanity never lets
@@ -401,6 +402,39 @@ export async function finishRejection(orderId: string, reason = "") {
     }
   }
 
+  // The full payment goes back to the shopper, once: before the email that says it's on its way
+  let refund: "done" | "failed" | "none" = "none";
+  let refundError = "";
+  const paymentId = order.payment?.razorpayPaymentId;
+  if (order.paymentStatus === "PAID" && paymentId && !order.payment.refundId) {
+    try {
+      const made = await getRazorpayClient().payments.refund(paymentId, {
+        speed: "normal",
+        receipt: order.orderNumber,
+        notes: { orderNumber: order.orderNumber, reason: cancelReason.slice(0, 250) },
+      });
+      await writeClient
+        .patch(order._id)
+        .set({
+          paymentStatus: "REFUNDED",
+          "payment.refundId": made.id,
+          "payment.refundStatus": made.status,
+          "payment.refundedAt": new Date().toISOString(),
+        })
+        .unset(["payment.refundError"])
+        .commit();
+      refund = "done";
+    } catch (err: unknown) {
+      // Razorpay's errors are plain objects: { statusCode, error: { description } }, with no description on a 404
+      const e = err as { statusCode?: number; error?: { description?: string } };
+      refundError =
+        e?.error?.description ||
+        (err instanceof Error ? err.message : e?.statusCode === 404 ? "Razorpay couldn't find this payment." : `Razorpay answered ${e?.statusCode ?? "with an error"}.`);
+      await writeClient.patch(order._id).set({ "payment.refundError": refundError }).commit();
+      refund = "failed";
+    }
+  }
+
   const settings = await getSiteSettings();
   const sent = await sendOrderCancelledEmail(order, settings, cancelReason);
   const result = sent.sent ? "sent" : "failed";
@@ -416,7 +450,7 @@ export async function finishRejection(orderId: string, reason = "") {
       updatedAt: new Date().toISOString(),
     })
     .commit();
-  return { status: 200, result };
+  return { status: 200, result, refund, refundError };
 }
 
 export async function applyCourierUpdate(update: Record<string, unknown> | null | undefined) {

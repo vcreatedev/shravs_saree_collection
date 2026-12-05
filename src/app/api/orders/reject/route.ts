@@ -16,8 +16,8 @@ export async function POST(req: Request) {
   }
 
   try {
-    const { status, result } = await finishRejection(String(orderId), typeof reason === "string" ? reason.trim().slice(0, 300) : "");
-    return NextResponse.json({ result }, { status });
+    const { status, ...outcome } = await finishRejection(String(orderId), typeof reason === "string" ? reason.trim().slice(0, 300) : "");
+    return NextResponse.json(outcome, { status });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : String(error);
     console.error("[orders] Could not finish the rejection:", message);

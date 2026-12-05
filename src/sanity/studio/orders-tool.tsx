@@ -335,7 +335,12 @@ function OrderDetail({ order, canAct, onChanged }: { order: StudioOrder; canAct:
   }
 
   async function handleReject() {
-    const reason = window.prompt("Reason for cancellation (will be included in customer apology email):", "Out of stock");
+    const reason = window.prompt(
+      `Cancel this order and refund the full ${formatINR(order.total)} to the customer through Razorpay?
+
+Reason (goes in the customer's email):`,
+      "Out of stock"
+    );
     if (reason === null) return;
     setBusy("Rejecting");
     try {
@@ -347,7 +352,19 @@ function OrderDetail({ order, canAct, onChanged }: { order: StudioOrder; canAct:
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to reject order");
-      toast.push({ status: "success", title: "Order rejected and apology email dispatched" });
+      if (data.refund === "failed")
+        toast.push({
+          status: "warning",
+          title: "Order cancelled, but the refund didn't go through",
+          description: `${data.refundError} Refund it in the Razorpay Dashboard (Transactions → Payments).`,
+          duration: 15000,
+        });
+      else
+        toast.push({
+          status: "success",
+          title: data.refund === "done" ? `Order cancelled and ${formatINR(order.total)} refunded` : "Order cancelled",
+          description: data.result === "failed" ? "The cancellation email didn't send." : "The customer has been emailed.",
+        });
       onChanged();
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err);
@@ -364,8 +381,13 @@ function OrderDetail({ order, canAct, onChanged }: { order: StudioOrder; canAct:
           <Heading size={2}>#{order.orderNumber}</Heading>
           <Text size={1} muted>
             Placed {formatDate(order.createdAt)} · {formatINR(order.total)} ·{" "}
-            {order.paymentStatus === "PAID" ? `Paid by ${order.payment?.method || "Razorpay"}` : order.paymentStatus}
+            {order.paymentStatus === "PAID" ? `Paid by ${order.payment?.method || "Razorpay"}` : order.paymentStatus === "REFUNDED" ? "Refunded" : order.paymentStatus}
           </Text>
+          {order.payment?.refundError && order.paymentStatus === "PAID" && (
+            <Text size={1} style={{ color: "#9e1b32" }}>
+              The automatic refund didn&apos;t go through ({order.payment.refundError}). Refund it in the Razorpay Dashboard.
+            </Text>
+          )}
         </Stack>
         <Flex gap={2} align="center" wrap="wrap">
           {order.status === "CONFIRMED" && (

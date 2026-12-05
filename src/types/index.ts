@@ -183,6 +183,12 @@ export type Order = {
     razorpayPaymentId?: string;
     method?: string;
     paidAt?: string;
+    /** Set when Reject Order refunds the payment through Razorpay */
+    refundId?: string;
+    refundStatus?: string;
+    refundedAt?: string;
+    /** Why the automatic refund didn't go through (then it is refunded by hand in Razorpay) */
+    refundError?: string;
   };
   shipment?: Shipment;
   carrier?: string;
