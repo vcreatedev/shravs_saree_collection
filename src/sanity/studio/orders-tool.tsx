@@ -23,6 +23,7 @@ import { LaunchIcon } from "@sanity/icons/Launch";
 import { RefreshIcon } from "@sanity/icons/Refresh";
 import { SearchIcon } from "@sanity/icons/Search";
 import { STATUS_LABEL } from "@/lib/order-status";
+import { CourierBookingSwitch } from "./CourierBookingSwitch";
 import type { OrderStatus } from "@/types";
 import type { CourierQuote } from "@/lib/shiprocket";
 import {
@@ -161,6 +162,7 @@ export function OrdersTool() {
 
   return (
     <Card height="fill" overflow="auto">
+      <CourierBookingSwitch />
       {orders && (
         <Grid gridTemplateColumns={[2, 3, 5]} gap={3} padding={3} style={{ borderBottom: "1px solid var(--card-border-color)" }}>
           {stats.map((card) => (

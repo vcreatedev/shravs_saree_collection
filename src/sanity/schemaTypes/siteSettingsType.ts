@@ -175,7 +175,7 @@ export const siteSettingsType = defineType({
       group: "delivery",
       initialValue: false,
       description:
-        "On: every paid order is sent to Shiprocket, a courier is chosen as set below and a pickup is requested. Off: book each order from Orders in the Studio.",
+        "On: every paid order is sent to Shiprocket, a courier is chosen as set below and a pickup is requested. Off: book each order from Orders in the Studio. Also switched at the top of Orders.",
     }),
     defineField({
       name: "courierChoice",
