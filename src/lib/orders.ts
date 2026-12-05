@@ -436,7 +436,8 @@ export async function finishRejection(orderId: string, reason = "") {
   }
 
   const settings = await getSiteSettings();
-  const sent = await sendOrderCancelledEmail(order, settings, cancelReason);
+  // "initiated" only when Razorpay took the refund, now or on an earlier try
+  const sent = await sendOrderCancelledEmail(order, settings, cancelReason, refund === "done" || Boolean(order.payment?.refundId));
   const result = sent.sent ? "sent" : "failed";
   await writeClient
     .patch(order._id)

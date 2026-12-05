@@ -2,6 +2,8 @@
    Text entry per group below, "siteText-<group>"); whatever it leaves empty shows the wording here.
    "{name}" in a wording is filled in by the site (a pincode, a price, ...). Following VSN Vastraa's. */
 
+import { formatPrice } from "./utils";
+
 export const TEXT_GROUPS = [
   { name: "header", title: "Header & Menu" },
   { name: "shop", title: "Shop & Product Pages" },
@@ -221,6 +223,8 @@ export const SITE_TEXT = {
   "status.DELIVERED": ["orders", "Delivered"],
   "status.CANCELLED": ["orders", "Cancelled"],
   "status.RETURNED": ["orders", "Returned"],
+  /* A cancelled order the shop refunded, on My Orders, Track Order and the order's page */
+  "order.refunded": ["orders", "Refunded {amount} on {date}"],
   "order.invoiceReady": ["orders", "Official Invoice Generated"],
   "order.download": ["orders", "⬇ Download Invoice (PDF)"],
   "order.continue": ["orders", "Continue Shopping"],
@@ -319,6 +323,18 @@ export const statusText = (t: (key: TextKey) => string, status: string) => {
   const key = `status.${status}`;
   return key in SITE_TEXT ? t(key as TextKey) : status;
 };
+
+/** "Refunded ₹2,499 on 06 Dec 2026" for an order the shop refunded; "" for any other */
+export const refundText = (
+  t: (key: TextKey) => string,
+  order: { paymentStatus: string; total: number; payment?: { refundedAt?: string } }
+) =>
+  order.paymentStatus === "REFUNDED" && order.payment?.refundedAt
+    ? fillText(t("order.refunded"), {
+        amount: formatPrice(order.total),
+        date: new Date(order.payment.refundedAt).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Kolkata" }),
+      })
+    : "";
 
 /** The Studio entry holding a group's wording */
 export const textDocId = (group: string) => `siteText-${group}`;

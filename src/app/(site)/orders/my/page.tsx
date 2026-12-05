@@ -5,7 +5,7 @@ import { useState } from "react";
 import toast from "react-hot-toast";
 import { Download, Package } from "lucide-react";
 import { formatPrice } from "@/lib/utils";
-import { statusText } from "@/lib/site-text";
+import { refundText, statusText } from "@/lib/site-text";
 import type { OrderStatus } from "@/types";
 import { useText } from "@/components/site-settings";
 
@@ -14,6 +14,8 @@ type OrderSummary = {
   id: string;
   orderNumber: string;
   status: OrderStatus;
+  paymentStatus: string;
+  payment: { refundedAt?: string };
   total: number;
   createdAt: string;
   items: { _key: string; name: string; image: string; quantity: number }[];
@@ -108,6 +110,7 @@ export default function MyOrdersPage() {
                     })}{" "}
                     · {order.items.length} item{order.items.length === 1 ? "" : "s"} ·{" "}
                     {statusText(t, order.status)}
+                    {refundText(t, order) && ` · ${refundText(t, order)}`}
                   </p>
                 </div>
               </div>

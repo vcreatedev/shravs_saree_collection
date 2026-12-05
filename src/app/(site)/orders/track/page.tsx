@@ -8,7 +8,7 @@ import { Package, Truck, FileText, ArrowRight, MessageCircle } from "lucide-reac
 import { formatPrice } from "@/lib/utils";
 import type { Order, OrderStatus } from "@/types";
 import { useSiteSettings, useText } from "@/components/site-settings";
-import { fillText, statusText } from "@/lib/site-text";
+import { fillText, refundText, statusText } from "@/lib/site-text";
 import { buildWhatsAppLink } from "@/lib/whatsapp";
 
 const STEPS: OrderStatus[] = ["CONFIRMED", "READY_TO_SHIP", "SHIPPED", "OUT_FOR_DELIVERY", "DELIVERED"];
@@ -181,6 +181,7 @@ function TrackOrderContent() {
               <p className="text-xs text-ink-soft mt-1">
                 {t("track.placedOn")} {new Date(order.createdAt).toLocaleDateString("en-IN", { day: "2-digit", month: "long", year: "numeric" })} · {formatPrice(order.total)}
               </p>
+              {refundText(t, order) && <p className="mt-1 text-xs font-semibold text-signal">{refundText(t, order)}</p>}
             </div>
             <span className="rounded-full border border-forest/30 bg-forest/10 px-4 py-1.5 text-xs font-semibold uppercase tracking-wider text-forest">
               {statusText(t, order.status)}

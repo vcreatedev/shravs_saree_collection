@@ -5,7 +5,7 @@ import { CheckCircle2, Truck, FileText, ArrowRight } from "lucide-react";
 import { getOrderById } from "@/lib/orders";
 import { formatPrice } from "@/lib/utils";
 import { getSiteSettings } from "@/lib/catalog";
-import { fillText, siteText, statusText, type TextKey } from "@/lib/site-text";
+import { fillText, refundText, siteText, statusText, type TextKey } from "@/lib/site-text";
 import { OrderActions } from "@/components/order-actions";
 import { PostPurchaseActions } from "@/components/post-purchase-actions";
 import type { OrderStatus } from "@/types";
@@ -60,6 +60,11 @@ export default async function OrderDetailsPage({
         <p className="mt-1 text-sm font-medium text-ink-soft">
           {t("order.confirmed")} · {formatPrice(order.total)}
         </p>
+        {refundText(t, order) && (
+          <p className="mt-1 text-sm font-semibold text-signal">
+            {statusText(t, order.status)} · {refundText(t, order)}
+          </p>
+        )}
 
         <div className="mx-auto mt-4 max-w-xl rounded-xl border border-line bg-cream/60 p-4 text-xs sm:text-sm leading-relaxed text-ink-soft">
           <div className="flex items-center justify-center gap-1.5 font-semibold text-ink mb-1">

@@ -394,7 +394,7 @@ export async function sendStoreOrderAlert(order: Order, settings: SiteSettings):
 }
 
 /** Sends an apology cancellation and refund notice when an order is cancelled or rejected (e.g. out of stock). */
-export async function sendOrderCancelledEmail(order: Order, settings: SiteSettings, reason?: string): Promise<SendResult> {
+export async function sendOrderCancelledEmail(order: Order, settings: SiteSettings, reason: string | undefined, refunded: boolean): Promise<SendResult> {
   const storeName = settings.storeName || "Shravs Saree Collection";
   const customReason = reason || "inventory constraints";
 
@@ -407,9 +407,13 @@ export async function sendOrderCancelledEmail(order: Order, settings: SiteSettin
       </p>
       
       <div style="background-color: #fbf5f5; border: 1px solid #f0d0d0; border-left: 4px solid #c0392b; border-radius: 6px; padding: 14px 16px; margin: 20px 0;">
-        <strong style="color: #c0392b; font-size: 14px; display: block; margin-bottom: 4px;">100% Full Refund Initiated</strong>
+        <strong style="color: #c0392b; font-size: 14px; display: block; margin-bottom: 4px;">${refunded ? "100% Full Refund Initiated" : "100% Full Refund Coming Shortly"}</strong>
         <p style="margin: 0; font-size: 13px; color: #5a201c; line-height: 1.5;">
-          A full refund of <strong>${formatPrice(order.total)}</strong> has been initiated to your original payment method via Razorpay. It typically reflects in your bank account or card within 5 to 7 business days.
+          ${
+            refunded
+              ? `A full refund of <strong>${formatPrice(order.total)}</strong> has been initiated to your original payment method via Razorpay. It typically reflects in your bank account or card within 5 to 7 business days.`
+              : `We will refund the full <strong>${formatPrice(order.total)}</strong> to your original payment method shortly. It typically reflects in your bank account or card within 5 to 7 business days of being processed.`
+          }
         </p>
       </div>
 

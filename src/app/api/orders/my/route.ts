@@ -25,6 +25,8 @@ export async function POST(request: Request) {
       id: o.id,
       orderNumber: o.orderNumber,
       status: o.status,
+      paymentStatus: o.paymentStatus,
+      payment: { refundedAt: o.payment?.refundedAt },
       total: o.total,
       createdAt: o.createdAt,
       items: o.items.map((i) => ({ _key: i._key, name: i.name, image: i.image, quantity: i.quantity })),
