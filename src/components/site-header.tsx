@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ShoppingBag, Search, Menu, X, Heart } from "lucide-react";
 import { useWishlistStore } from "@/store/wishlist-store";
 import { useCartStore, cartCount } from "@/store/cart-store";
 import { useMounted } from "@/lib/use-mounted";
+import { setPageScrollLocked } from "@/lib/scroll-lock";
 import { useSiteSettings } from "@/components/site-settings";
 import { SearchButton } from "@/components/search-overlay";
 
@@ -39,6 +40,13 @@ export function SiteHeader() {
   const count = mounted ? cartCount(items) : 0;
   const lastNavClick = useRef(0);
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  // The open menu covers the page, so the page behind it stays put
+  useEffect(() => {
+    if (!mobileOpen) return;
+    setPageScrollLocked(true);
+    return () => setPageScrollLocked(false);
+  }, [mobileOpen]);
 
   function guardNavClick(e: React.MouseEvent) {
     const now = Date.now();
@@ -162,7 +170,11 @@ export function SiteHeader() {
         </div>
 
         {mobileOpen && (
-          <nav className="border-t border-band-line px-4 pb-4 pt-2 text-sm font-semibold uppercase tracking-wide lg:hidden">
+          // The rest of the screen below the header; scrolls itself if the links don't fit (a phone on its side)
+          <nav
+            data-lenis-prevent
+            className="absolute inset-x-0 top-full h-[calc(100dvh-100%)] overflow-y-auto overscroll-contain border-t border-band-line bg-band px-4 pb-24 pt-2 text-sm font-semibold uppercase tracking-wide lg:hidden"
+          >
             {NAV_LINKS.map((link) => (
               <Link
                 key={`${link.href}-${link.label}`}
