@@ -2,11 +2,8 @@
 
 import { defineConfig } from "sanity";
 import { structureTool } from "sanity/structure";
-import { presentationTool, defineDocuments } from "sanity/presentation";
 import { DashboardIcon } from "@sanity/icons/Dashboard";
 import { PackageIcon } from "@sanity/icons/Package";
-import { CogIcon } from "@sanity/icons/Cog";
-import { SetupTool } from "@/sanity/studio/setup-tool";
 import { schemaTypes, SINGLETON_TYPES } from "@/sanity/schemaTypes";
 import { structure } from "@/sanity/studio/structure";
 import { OrdersTool } from "@/sanity/studio/orders-tool";
@@ -26,21 +23,6 @@ import { dataset as SITE_DATASET, projectId } from "@/sanity/env";
    offers both; any other Studio only Test, so dev work can never change the
    live shop. */
 
-/* Presentation: edit beside the site and see unpublished changes there, to you only (as on VSN
-   Vastraa). Opening a product page brings up its document. Needs SANITY_API_READ_TOKEN on the site. */
-const livePreview = presentationTool({
-  previewUrl: {
-    origin: typeof location === "undefined" ? undefined : location.origin,
-    previewMode: { enable: "/api/draft-mode/enable", disable: "/api/draft-mode/disable" },
-  },
-  resolve: {
-    mainDocuments: defineDocuments([
-      { route: "/", filter: `_id == "homePage"` },
-      { route: "/product/:slug", filter: `_type == "product" && slug.current == $slug` },
-    ]),
-  },
-});
-
 const workspace = (options: { name: string; title: string; subtitle: string; dataset: string }) =>
   defineConfig({
     ...options,
@@ -53,15 +35,16 @@ const workspace = (options: { name: string; title: string; subtitle: string; dat
     // The Orders tool sends the editor's own login to the site's delivery
     // routes, which ask Sanity who it is - a token login makes that possible.
     auth: { loginMethod: "token" },
-    // Only what the shop uses in the top bar: no Releases or Scheduled Drafts; Publish is enough
+    // Only what the shop uses: no Releases, Scheduled Drafts, Tasks, Comments or Sanity's news pop-ups
     releases: { enabled: false },
     scheduledDrafts: { enabled: false },
+    tasks: { enabled: false },
+    announcements: { enabled: false },
     tools: (prev) => [
       { name: "overview", title: "Overview", icon: DashboardIcon, component: OverviewTool },
       { name: "orders", title: "Orders", icon: PackageIcon, component: OrdersTool },
       uploadsTool,
       ...prev,
-      { name: "setup", title: "Setup", icon: CogIcon, component: SetupTool },
     ],
     form: {
       image: {
@@ -79,8 +62,6 @@ const workspace = (options: { name: string; title: string; subtitle: string; dat
             ? S.document().views([S.view.form(), S.view.component(ProductPreviewView).title("Preview")])
             : S.document(),
       }),
-      // Live preview beside the editor, of the site itself - only for the dataset this site shows.
-      ...(options.dataset === SITE_DATASET ? [livePreview] : []),
     ],
     schema: {
       types: schemaTypes,
@@ -88,6 +69,7 @@ const workspace = (options: { name: string; title: string; subtitle: string; dat
       templates: (prev) => prev.filter((template) => !SINGLETON_TYPES.includes(template.schemaType)),
     },
     document: {
+      comments: { enabled: false },
       actions: (prev, { schemaType }) =>
         SINGLETON_TYPES.includes(schemaType)
           ? prev.filter(({ action }) => action && ["publish", "discardChanges", "restore"].includes(action))
