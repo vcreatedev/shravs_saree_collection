@@ -348,12 +348,12 @@ export function ProductPreview(props: ProductPreviewProps) {
           </div>
           {props.videoUrl ? (
             <Spot name="video" focus={focus} label="Video">
-              <div style={{ fontSize: 10, color: GREEN, fontWeight: 600 }}>▶ Watch Video / Reel on Social Media ↗</div>
+              <div style={{ fontSize: 10, color: GREEN, fontWeight: 600 }}>▶ Plays from a video thumbnail after the photos</div>
             </Spot>
           ) : (
             focus === "video" && (
               <Spot name="video" focus={focus} label="Video">
-                <div style={{ fontSize: 10, color: "#8A7F6E" }}>▶ The video button appears here</div>
+                <div style={{ fontSize: 10, color: "#8A7F6E" }}>▶ The video plays from a thumbnail after the photos</div>
               </Spot>
             )
           )}

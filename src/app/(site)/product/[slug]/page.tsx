@@ -13,6 +13,7 @@ import {
 import { SHOP_COLOURS, coloursOf, designKey } from "@/lib/color-swatches";
 import { squareImage } from "@/sanity/image";
 import { ProductPurchase } from "@/components/shop/product-purchase";
+import { playsHere, toReel } from "@/lib/reels";
 import { SimilarProductsFor } from "@/components/shop/similar-products";
 
 // Pages refresh when content is published in the Studio (app/api/revalidate),
@@ -89,11 +90,14 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const product = await getProductBySlug(slug);
   if (!product) notFound();
 
-  const [related, newArrivals, bestSellers, all] = await Promise.all([
+  // The video link plays in the photo gallery when it is a reel or YouTube video that plays off Instagram's app
+  const reel = product.videoUrl ? toReel(product.videoUrl) : null;
+  const [related, newArrivals, bestSellers, all, reelPlays] = await Promise.all([
     getRelatedProducts(product.category.id, product.id),
     getNewArrivals(),
     getBestSellers(),
     getProducts({}),
+    reel ? playsHere(reel) : false,
   ]);
   const others = (list: typeof related) => list.filter((p) => p.id !== product.id);
 
@@ -175,7 +179,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         dangerouslySetInnerHTML={{ __html: jsonLd(breadcrumbSchema) }}
       />
       <div className="grid gap-12 lg:grid-cols-2">
-        <ProductPurchase product={product} family={family.length > 1 ? family : []} />
+        <ProductPurchase product={product} family={family.length > 1 ? family : []} video={reel && reelPlays ? reel : undefined} />
       </div>
 
       <SimilarProductsFor

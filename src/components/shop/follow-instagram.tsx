@@ -1,43 +1,11 @@
 import Image from "next/image";
 import type { InstagramSection } from "@/lib/catalog";
 import { SECTION_CLASS, SECTION_INNER_CLASS, SectionHeading } from "./home-sections";
-import { InstagramReels, type Reel } from "./instagram-reels";
-
-/** The reel or post code in an Instagram link: /reel/CODE/, /username/reel/CODE/, /reels/CODE/ or /p/CODE/. */
-function reelCode(url: string): string | null {
-  return url.match(/instagram\.com\/(?:[^/]+\/)?(?:reels?|p)\/([A-Za-z0-9_-]+)/)?.[1] ?? null;
-}
-
-/** The video id in a YouTube link: youtube.com/shorts/ID, youtu.be/ID, youtube.com/watch?v=ID or /embed/ID. */
-function youtubeId(url: string): string | null {
-  return url.match(/(?:youtube\.com\/(?:shorts\/|embed\/|watch\?(?:.*&)?v=)|youtu\.be\/)([A-Za-z0-9_-]{6,})/)?.[1] ?? null;
-}
+import { playsHere, toReel, type Reel } from "@/lib/reels";
+import { InstagramReels } from "./instagram-reels";
 
 /** Up to 5 videos before the footer, as on Mayuri (the Studio allows no more) */
 const MAX_REELS = 5;
-
-/** Instagram lets some reels play only in its own app (often ones with licensed music): their player
- *  shows "Watch on Instagram", and a click would leave the site, so they are left out. Checked once a
- *  day; when Instagram can't be reached the reel is kept. */
-async function playsHere(reel: Reel): Promise<boolean> {
-  if (reel.kind !== "instagram") return true;
-  try {
-    const res = await fetch(`https://www.instagram.com/reel/${reel.id}/embed/`, {
-      headers: { "User-Agent": "Mozilla/5.0" },
-      next: { revalidate: 86400 },
-    });
-    return !res.ok || !(await res.text()).includes("WatchOnInstagram");
-  } catch {
-    return true;
-  }
-}
-
-function toReel(url: string): Reel | null {
-  const yt = youtubeId(url);
-  if (yt) return { kind: "youtube", id: yt, key: `yt-${yt}` };
-  const code = reelCode(url);
-  return code ? { kind: "instagram", id: code, key: code } : null;
-}
 
 /** The homepage's "Follow on Instagram" row (Studio: Homepage, Follow on
  * Instagram), following VSN Vastraa's. Reel links play in Instagram's own
