@@ -13,14 +13,14 @@ import { useDragSort } from "./useDragSort";
 import { saveAsDraft } from "./publish";
 import { DraftActions, PublishAllBar } from "./DraftActions";
 
-/* Products or collections in the shop's order, as on Mayuri (Structure → All Products, each collection's
- * products, Collections). Drag a row by its handle (or focus the handle and press ↑ / ↓) to move it, or
+/* Products, collections or homepage slides in the shop's order, as on Mayuri (Structure → All Products,
+ * each collection's products, Collections, Hero Slides). Drag a row by its handle (or focus the handle and press ↑ / ↓) to move it, or
  * click the eye to show or hide it: like any edit, that goes into the entry's draft, and the row's Publish
  * (or "Publish all") puts it in the shop; Discard drops it (studio/publish, DraftActions). A click opens
  * the entry beside the list. New products start at the top (lib/product-order). */
 
 export type OrderedListOptions = {
-  type: "product" | "category";
+  type: "product" | "category" | "heroBanner";
   /** Extra GROQ filter, e.g. one collection's products */
   filter?: string;
   params?: Record<string, string>;
@@ -39,6 +39,7 @@ type Raw = {
   stock?: number;
   count?: number;
   showInShop?: boolean;
+  subtitle?: string;
 };
 
 type Row = { id: string; title: string; details: string; image?: string; key: number; added: string; published: boolean; changed: boolean; shown: boolean };
@@ -55,7 +56,18 @@ const QUERY = {
     _id, title, "image": image.asset->url, "added": _createdAt, orderRank, showInShop,
     "count": count(*[_type == "product" && !(_id in path("drafts.**")) && category._ref == ^._id])
   }`,
+  // A slide's Slide Order and Show on Storefront, under the names the rows use
+  heroBanner: (filter: string) => `*[_type == "heroBanner"${filter}]{
+    _id, title, subtitle, "image": image.asset->url, "added": _createdAt, "orderRank": order, "showInShop": isActive
+  }`,
 };
+
+/** Each type's field for its place in the list and for shown / hidden, and its words */
+const TYPES = {
+  product: { rank: "orderRank", shown: "showInShop", search: "Search name or code", add: "New product", what: "products", where: "in the shop" },
+  category: { rank: "orderRank", shown: "showInShop", search: "Search", add: "New collection", what: "collections", where: "in the shop" },
+  heroBanner: { rank: "order", shown: "isActive", search: "Search", add: "New slide", what: "slides", where: "on the homepage" },
+} as const;
 
 /** One row per entry (its draft over its published version), in the shop's order */
 function toRows(type: OrderedListOptions["type"], raw: Raw[]): Row[] {
@@ -74,13 +86,15 @@ function toRows(type: OrderedListOptions["type"], raw: Raw[]): Row[] {
       const details =
         type === "product"
           ? [r.code || "No code", r.category, r.price != null && `₹${r.price.toLocaleString("en-IN")}`, soldOut ? "Sold out" : `${r.stock} in stock`]
-          : [`${r.count ?? 0} product${r.count === 1 ? "" : "s"}`];
+          : type === "category"
+            ? [`${r.count ?? 0} product${r.count === 1 ? "" : "s"}`]
+            : [r.subtitle];
       return {
         id,
         title: r.title || "Untitled",
         details: [...details, !pub && "Draft", pub && draft && "Changes not published"].filter(Boolean).join(" · "),
         image: r.image,
-        // Products: dragged place or newest first; collections: their Display Order
+        // Products: dragged place or newest first; collections and slides: their order number
         key: type === "product" ? productKey(r.orderRank, r.added) : (r.orderRank ?? 0),
         added: r.added ?? "",
         published: Boolean(pub),
@@ -102,6 +116,7 @@ export function OrderedListPane(props: { options?: Record<string, unknown> }) {
   const [error, setError] = useState("");
   const paramsKey = JSON.stringify(params ?? {});
   const groq = QUERY[type](filter ? ` && (${filter})` : "");
+  const words = TYPES[type];
 
   const load = useCallback(() => {
     client.fetch<Raw[]>(groq, JSON.parse(paramsKey)).then(
@@ -139,7 +154,7 @@ export function OrderedListPane(props: { options?: Record<string, unknown> }) {
     setRows((rs) => rs && rs.map((r) => (r.id === moved.id ? { ...r, key } : r)).sort((a, b) => a.key - b.key || b.added.localeCompare(a.added)));
     setError("");
     try {
-      await saveAsDraft(client, [moved.id], { orderRank: key });
+      await saveAsDraft(client, [moved.id], { [words.rank]: key });
     } catch (err) {
       setError(`Could not save the new order: ${(err as Error).message}`);
       load();
@@ -152,7 +167,7 @@ export function OrderedListPane(props: { options?: Record<string, unknown> }) {
     setRows((rs) => rs && rs.map((r) => (r.id === row.id ? { ...r, shown: !row.shown } : r)));
     setError("");
     try {
-      await saveAsDraft(client, [row.id], { showInShop: !row.shown });
+      await saveAsDraft(client, [row.id], { [words.shown]: !row.shown });
     } catch (err) {
       setError(`Could not change it: ${(err as Error).message}`);
       load();
@@ -168,17 +183,17 @@ export function OrderedListPane(props: { options?: Record<string, unknown> }) {
           <TextInput
             icon={SearchIcon}
             value={query}
-            placeholder={type === "product" ? "Search name or code" : "Search"}
+            placeholder={words.search}
             onChange={(e) => setQuery(e.currentTarget.value)}
             fontSize={1}
           />
         </Box>
-        <Button icon={AddIcon} text={type === "product" ? "New product" : "New collection"} tone="primary" fontSize={1} onClick={() => router.navigateIntent("create", { type })} />
+        <Button icon={AddIcon} text={words.add} tone="primary" fontSize={1} onClick={() => router.navigateIntent("create", { type })} />
       </Flex>
       <Text size={1} muted>
         Drag ⋮⋮ to change the order, or click the eye to show or hide one; then Publish to put it in the shop, or Discard.
       </Text>
-      <PublishAllBar type={type} what={type === "product" ? "products" : "collections"} ids={(rows ?? []).filter((r) => r.changed).map((r) => r.id)} />
+      <PublishAllBar type={type} what={words.what} ids={(rows ?? []).filter((r) => r.changed).map((r) => r.id)} />
       {error && (
         <Card padding={3} radius={2} tone="critical">
           <Text size={1}>{error}</Text>
@@ -235,8 +250,8 @@ export function OrderedListPane(props: { options?: Record<string, unknown> }) {
                   tone={r.shown ? "positive" : "caution"}
                   icon={r.shown ? EyeOpenIcon : EyeClosedIcon}
                   onClick={() => toggleShown(r)}
-                  title={r.shown ? "Shown in the shop. Click to hide it, then Publish." : "Hidden from the shop. Click to show it, then Publish."}
-                  aria-label={r.shown ? `Hide ${r.title} from the shop` : `Show ${r.title} in the shop`}
+                  title={r.shown ? `Shown ${words.where}. Click to hide it, then Publish.` : `Hidden. Click to show it ${words.where}, then Publish.`}
+                  aria-label={r.shown ? `Hide ${r.title}` : `Show ${r.title} ${words.where}`}
                 />
               </Flex>
             </Card>

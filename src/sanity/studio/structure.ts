@@ -103,17 +103,8 @@ export const structure: StructureResolver = (S) =>
       page(S, "page-home", "Homepage", [
         singleton(S, "Layout: order, show/hide & headings", "homePage"),
         S.divider(),
-        S.listItem()
-          .id("home-hero")
-          .title("1. Hero Slides")
-          .schemaType("heroBanner")
-          .child(
-            S.documentList()
-              .title("Hero Slides")
-              .schemaType("heroBanner")
-              .filter('_type == "heroBanner"')
-              .defaultOrdering([{ field: "order", direction: "asc" }])
-          ),
+        // Drag to reorder, the eye to show or hide, Publish / Discard on each row (OrderedListPane)
+        ordered(S, "home-hero", "1. Hero Slides", { type: "heroBanner" }),
         productList(S, "home-new", "2. New Collections: products ticked New Arrival", '_type == "product" && isNewArrival == true'),
         productList(S, "home-best", "3. Best Sellers: products ticked Best Seller", '_type == "product" && isBestSeller == true'),
         collections(S, "home-categories", "4. Shop by Category: collections"),
