@@ -359,7 +359,7 @@ const DEFAULT_SETTINGS: SiteSettings = {
   youtubeUrl: "",
   shippingFee: 99,
   freeShippingThreshold: 2000,
-  autoBookShipment: false,
+  autoBookShipment: true,
   courierChoice: "recommended",
   announcements: [],
   trustBadges: [],

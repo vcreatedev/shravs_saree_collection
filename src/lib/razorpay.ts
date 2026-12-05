@@ -3,6 +3,11 @@ import Razorpay from "razorpay";
 import crypto from "crypto";
 
 /** Both Razorpay keys are set (checkout refuses to start without them) */
+/** Razorpay test keys: payments made with them move no real money */
+export function isRazorpayTestMode(): boolean {
+  return (process.env.RAZORPAY_KEY_ID ?? "").startsWith("rzp_test_");
+}
+
 export function isRazorpayConfigured(): boolean {
   return Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET);
 }

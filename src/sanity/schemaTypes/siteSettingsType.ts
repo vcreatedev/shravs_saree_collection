@@ -173,7 +173,7 @@ export const siteSettingsType = defineType({
       title: "Book the Courier Automatically After Payment",
       type: "boolean",
       group: "delivery",
-      initialValue: false,
+      initialValue: true,
       description:
         "On: every paid order is sent to Shiprocket, a courier is chosen as set below and a pickup is requested. Off: book each order from Orders in the Studio (Approve & Book Courier). Also switched at the top of Orders.",
     }),

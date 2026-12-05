@@ -13,7 +13,7 @@ const CHOICES = [
 ] as const;
 
 const READ = `{
-  "auto": coalesce(*[_id == "drafts.siteSettings"][0].autoBookShipment, *[_id == "siteSettings"][0].autoBookShipment, false),
+  "auto": coalesce(*[_id == "drafts.siteSettings"][0].autoBookShipment, *[_id == "siteSettings"][0].autoBookShipment, true),
   "choice": coalesce(*[_id == "drafts.siteSettings"][0].courierChoice, *[_id == "siteSettings"][0].courierChoice, "recommended")
 }`;
 

@@ -24,6 +24,7 @@ import {
   type CourierQuote,
   type TrackingUpdate,
 } from "./shiprocket";
+import { isRazorpayTestMode } from "./razorpay";
 import type { Order, OrderStatus } from "@/types";
 
 /* What happens to an order after it's paid: emails, booking its courier,
@@ -49,6 +50,11 @@ export async function afterPayment(orderId: string) {
   }
 
   if (settings.autoBookShipment && isShiprocketConfigured() && !order.shipment?.awb) {
+    // A test payment (Razorpay test keys) brought in no money: never book a real courier for it
+    if (isRazorpayTestMode()) {
+      await updateShipment(order.id, { lastError: "Not booked automatically: this was a test payment (Razorpay test keys). Book it by hand if it is real." });
+      return;
+    }
     try {
       await bookShipment(order.id, { choice: settings.courierChoice });
     } catch (error) {
