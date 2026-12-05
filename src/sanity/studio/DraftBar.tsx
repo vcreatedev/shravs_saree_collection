@@ -23,7 +23,8 @@ function Bar(props: InputProps) {
   const type = props.schemaType.name;
   const { draft, published } = useEditState(id, type);
   const { publish, discardChanges, patch } = useDocumentOperation(id, type);
-  const { validation, isValidating } = useValidationStatus(id, type);
+  // The version being edited: its draft once there is one (the published copy may predate a newer rule)
+  const { validation, isValidating } = useValidationStatus(draft?._id ?? id, type);
   const client = useClient({ apiVersion: "2026-02-01" });
   const [busy, setBusy] = useState(false);
 
