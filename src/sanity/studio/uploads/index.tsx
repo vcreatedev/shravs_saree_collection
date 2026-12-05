@@ -1,7 +1,8 @@
 import { useRef, useState } from "react";
 import { insert, set, setIfMissing, unset, useClient, type ArrayOfObjectsInputProps, type AssetSource, type AssetSourceComponentProps, type Tool } from "sanity";
-import { Box, Button, Card, Dialog, Flex, Stack, Text } from "@sanity/ui";
+import { Box, Button, Card, Dialog, Flex, Stack, Text, TextInput } from "@sanity/ui";
 import { FolderIcon } from "@sanity/icons/Folder";
+import { LinkIcon } from "@sanity/icons/Link";
 import { UploadIcon } from "@sanity/icons/Upload";
 import { Library } from "./Library";
 
@@ -42,7 +43,8 @@ export function thumb(ref: string | undefined, projectId?: string, dataset?: str
 
 /* The product's photos, as on Mayuri: the first is the main photo ("★ Main photo", shown first on cards
    and the product page); every other photo has "Make main", move left/right and remove. Add photos by
-   uploading (several at once, or drag them in) or from Uploads. */
+   uploading (several at once, or drag them in), from Uploads, or from a link (pasted, or a photo dragged
+   in from another tab), which the site fetches (api/admin/photo-link). */
 export function PhotosInput(props: ArrayOfObjectsInputProps) {
   const { onChange, readOnly } = props;
   const photos = (props.value ?? []) as Photo[];
@@ -53,6 +55,7 @@ export function PhotosInput(props: ArrayOfObjectsInputProps) {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [over, setOver] = useState(false);
+  const [link, setLink] = useState("");
 
   const addPhotos = (ids: string[]) => {
     const have = new Set(photos.map((p) => p.asset?._ref));
@@ -83,6 +86,28 @@ export function PhotosInput(props: ArrayOfObjectsInputProps) {
     setBusy("");
   };
 
+  const fromLink = async (url: string) => {
+    if (!url || readOnly) return;
+    setError("");
+    setBusy("Getting the photo from the link…");
+    try {
+      const token = client.config().token;
+      const res = await fetch("/api/admin/photo-link", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({ url }),
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? "Couldn't get a photo from that link.");
+      const name = decodeURIComponent(new URL(url).pathname.split("/").pop() || "") || "photo-from-link";
+      const asset = await client.assets.upload("image", await res.blob(), { filename: name });
+      addPhotos([asset._id]);
+      setLink("");
+    } catch (err) {
+      setError((err as Error).message);
+    }
+    setBusy("");
+  };
+
   const move = (from: number, to: number) => {
     if (to < 0 || to >= photos.length || from === to) return;
     const next = [...photos];
@@ -102,7 +127,10 @@ export function PhotosInput(props: ArrayOfObjectsInputProps) {
         onDrop={(e) => {
           e.preventDefault();
           setOver(false);
-          upload([...e.dataTransfer.files]);
+          // A photo dragged in from another tab comes as its link
+          const dragged = e.dataTransfer.getData("text/uri-list").split(/\r?\n/).find((l) => l && !l.startsWith("#"));
+          if (e.dataTransfer.files.length) upload([...e.dataTransfer.files]);
+          else if (dragged) fromLink(dragged.trim());
         }}
         style={{ border: `1.5px dashed ${over ? "#64132f" : "rgba(201, 154, 59, .5)"}`, borderRadius: 8, padding: 10 }}
       >
@@ -167,6 +195,25 @@ export function PhotosInput(props: ArrayOfObjectsInputProps) {
             <Text size={1} muted>
               {busy || "Photos only: select several at once, or drag them here."}
             </Text>
+            {/* Not a <form>: the Studio's document view may be one already, and forms can't nest */}
+            <Flex gap={2} style={{ flex: "1 1 100%" }}>
+              <Box flex={1}>
+                <TextInput
+                  icon={LinkIcon}
+                  type="url"
+                  value={link}
+                  placeholder="…or paste a photo link (http:// or https://)"
+                  disabled={Boolean(busy)}
+                  onChange={(e) => setLink(e.currentTarget.value)}
+                  onKeyDown={(e) => {
+                    if (e.key !== "Enter") return;
+                    e.preventDefault();
+                    fromLink(link.trim());
+                  }}
+                />
+              </Box>
+              <Button text="Add" mode="ghost" disabled={Boolean(busy) || !link.trim()} onClick={() => fromLink(link.trim())} />
+            </Flex>
             <input
               ref={picker}
               type="file"
