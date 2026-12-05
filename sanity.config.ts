@@ -2,7 +2,6 @@
 
 import { defineConfig } from "sanity";
 import { structureTool } from "sanity/structure";
-import { visionTool } from "@sanity/vision";
 import { presentationTool, defineDocuments } from "sanity/presentation";
 import { DashboardIcon } from "@sanity/icons/Dashboard";
 import { PackageIcon } from "@sanity/icons/Package";
@@ -54,6 +53,8 @@ const workspace = (options: { name: string; title: string; subtitle: string; dat
     // The Orders tool sends the editor's own login to the site's delivery
     // routes, which ask Sanity who it is - a token login makes that possible.
     auth: { loginMethod: "token" },
+    // Only what the shop uses in the top bar: no Releases (scheduled bundles of changes); Publish is enough
+    releases: { enabled: false },
     tools: (prev) => [
       { name: "overview", title: "Overview", icon: DashboardIcon, component: OverviewTool },
       { name: "orders", title: "Orders", icon: PackageIcon, component: OrdersTool },
@@ -77,7 +78,6 @@ const workspace = (options: { name: string; title: string; subtitle: string; dat
             ? S.document().views([S.view.form(), S.view.component(ProductPreviewView).title("Preview")])
             : S.document(),
       }),
-      visionTool(),
       // Live preview beside the editor, of the site itself - only for the dataset this site shows.
       ...(options.dataset === SITE_DATASET ? [livePreview] : []),
     ],
