@@ -242,10 +242,16 @@ export async function assignCourier(shipmentId: string, courierId?: number): Pro
 
 /** Asks the courier to collect the parcel from the pickup address. */
 export async function schedulePickup(shipmentId: string): Promise<{ scheduledFor: string }> {
-  const data = await request<{ response?: { pickup_scheduled_date?: string; data?: string } }>("/courier/generate/pickup", {
-    body: { shipment_id: [Number(shipmentId)] },
-  });
-  return { scheduledFor: String(data.response?.pickup_scheduled_date ?? "") };
+  try {
+    const data = await request<{ response?: { pickup_scheduled_date?: string; data?: string } }>("/courier/generate/pickup", {
+      body: { shipment_id: [Number(shipmentId)] },
+    });
+    return { scheduledFor: String(data.response?.pickup_scheduled_date ?? "") };
+  } catch (error) {
+    // Shiprocket queues the pickup itself when some couriers are booked: that is a scheduled pickup, not a failure
+    if (error instanceof ShiprocketApiError && /already in pickup queue/i.test(error.message)) return { scheduledFor: "" };
+    throw error;
+  }
 }
 
 export async function generateLabel(shipmentId: string): Promise<string> {
