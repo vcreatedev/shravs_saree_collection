@@ -4,7 +4,7 @@ import React, { useEffect, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { X, Minus, Plus, Trash2, ArrowRight, Sparkles, ShoppingBag } from "lucide-react";
-import { useCartStore, cartSubtotal } from "@/store/cart-store";
+import { useCartStore, cartSubtotal, refreshCartPrices } from "@/store/cart-store";
 import { formatPrice } from "@/lib/utils";
 import { useMounted } from "@/lib/use-mounted";
 import { setPageScrollLocked } from "@/lib/scroll-lock";
@@ -33,6 +33,10 @@ export function CartDrawer() {
       setPageScrollLocked(false);
       (window as unknown as { __lenis?: { start: () => void } }).__lenis?.start();
     };
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (isOpen) refreshCartPrices();
   }, [isOpen]);
 
   /* Close drawer when Escape key is pressed */

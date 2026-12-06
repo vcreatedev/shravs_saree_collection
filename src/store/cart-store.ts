@@ -3,6 +3,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { CartLine } from "@/types";
+import type { SearchItem } from "@/app/api/search/route";
 
 type CartState = {
   items: CartLine[];
@@ -66,6 +67,21 @@ export const useCartStore = create<CartState>()(
     }
   )
 );
+
+/** Brings the bag's saved prices up to date, so a piece added before a price change doesn't show its old price
+ * (the server always charges the current one). Uses the site search's product index: cached, refreshed on Publish. */
+export async function refreshCartPrices(): Promise<void> {
+  if (useCartStore.getState().items.length === 0) return;
+  const data: { items?: Pick<SearchItem, "slug" | "price">[] } | null = await fetch("/api/search")
+    .then((res) => (res.ok ? res.json() : null))
+    .catch(() => null);
+  if (!data?.items) return;
+  const prices = new Map(data.items.map((p) => [p.slug, p.price]));
+  const { items } = useCartStore.getState();
+  if (items.some((i) => prices.has(i.slug) && prices.get(i.slug) !== i.price)) {
+    useCartStore.setState({ items: items.map((i) => ({ ...i, price: prices.get(i.slug) ?? i.price })) });
+  }
+}
 
 export function cartSubtotal(items: CartLine[]): number {
   return items.reduce((sum, i) => sum + i.price * i.quantity, 0);

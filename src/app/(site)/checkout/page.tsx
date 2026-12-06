@@ -4,9 +4,9 @@ import Script from "next/script";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
-import { useCartStore, cartSubtotal } from "@/store/cart-store";
+import { useCartStore, cartSubtotal, refreshCartPrices } from "@/store/cart-store";
 import { formatPrice } from "@/lib/utils";
 import { useMounted } from "@/lib/use-mounted";
 import { useSiteSettings, useText } from "@/components/site-settings";
@@ -37,6 +37,10 @@ export default function CheckoutPage() {
   const [submitting, setSubmitting] = useState(false);
   const [delivery, setDelivery] = useState<Delivery>({ status: "idle" });
   const settings = useSiteSettings();
+
+  useEffect(() => {
+    refreshCartPrices();
+  }, []);
 
   const subtotal = useMemo(() => cartSubtotal(items), [items]);
   // The same rule the server charges by (lib/orders computeShipping), from
