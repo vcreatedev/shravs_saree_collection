@@ -41,7 +41,7 @@ export const SITE_TEXT = {
   "bag.subtotal": ["bag", "Subtotal"],
   "bag.checkout": ["bag", "Proceed to Checkout"],
   "bag.continue": ["bag", "Continue Shopping"],
-  "bag.shippingNote": ["bag", "Free Express Shipping Across India • Taxes Included"],
+  "bag.shippingNote": ["bag", "Taxes Included"],
 
   "checkout.title": ["checkout", "Checkout"],
   "checkout.emptyTitle": ["checkout", "Your bag is empty"],

@@ -18,7 +18,7 @@ const EXIT_MS = 600;
  * since it's server-rendered it starts on first paint, before JavaScript has
  * even loaded. Hidden entirely for prefers-reduced-motion (globals.css). */
 export function SplashScreen() {
-  const { logo } = useSiteSettings();
+  const { logo, storeName } = useSiteSettings();
   const [phase, setPhase] = useState<"showing" | "leaving" | "gone">("showing");
 
   useEffect(() => {
@@ -38,9 +38,11 @@ export function SplashScreen() {
         phase === "leaving" ? "pointer-events-none opacity-0" : "opacity-100"
       }`}
     >
-      <div className="splash-logo relative h-28 w-28 overflow-hidden rounded-full ring-2 ring-gold/60 sm:h-36 sm:w-36">
-        {logo && <Image src={logo} alt="" fill sizes="144px" className="object-cover" preload />}
+      <div className="splash-logo relative h-[min(51.7vw,12.9rem)] w-[min(51.7vw,12.9rem)] overflow-hidden rounded-full ring-2 ring-gold/60 shadow-[0_0_60px_rgb(212_175_105/0.25)] sm:h-[13.7rem] sm:w-[13.7rem]">
+        {logo && <Image src={logo} alt="" fill sizes="(min-width: 640px) 220px, 52vw" className="object-cover" preload />}
       </div>
+
+      <p className="px-6 text-center font-display text-xl font-bold tracking-wide text-gold sm:text-2xl">{storeName}</p>
 
       <div className="h-px w-40 overflow-hidden rounded-full bg-band-fg/15 sm:w-48">
         <div className="splash-bar h-full bg-gold" />

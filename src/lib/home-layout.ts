@@ -17,6 +17,12 @@ export type HomeSection = {
 export const HOME_SECTIONS: HomeSection[] = [
   { kind: "hero", title: "Hero Slides" },
   {
+    kind: "categories",
+    title: "Shop by Category",
+    heading: "Shop by Category",
+    subtitle: "Explore our handpicked sarees and ethnic wear, for every occasion.",
+  },
+  {
     kind: "newArrivals",
     title: "New Collections",
     eyebrow: "New Arrivals",
@@ -29,12 +35,6 @@ export const HOME_SECTIONS: HomeSection[] = [
     eyebrow: "Best Seller",
     heading: "Best Sellers",
     linkLabel: "View All Best Sellers",
-  },
-  {
-    kind: "categories",
-    title: "Shop by Category",
-    heading: "Shop by Category",
-    subtitle: "Explore our handpicked sarees and ethnic wear, for every occasion.",
   },
   {
     kind: "colours",

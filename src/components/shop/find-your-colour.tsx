@@ -8,6 +8,7 @@ import type { ShopColour } from "@/lib/color-swatches";
 import { fillText } from "@/lib/site-text";
 import { ProductCard } from "./product-card";
 import { ColourDot } from "./colour-dot";
+import { EYEBROW_CLASS, SECTION_CLASS, SECTION_INNER_CLASS, SectionOrnament, TITLE_CLASS } from "./home-sections";
 
 const ARROW =
   "absolute top-[26px] z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border hairline bg-paper text-ink shadow-sm transition-colors hover:border-signal hover:text-signal lg:hidden";
@@ -61,11 +62,11 @@ export function FindYourColour({
   };
 
   return (
-    <section className="mx-auto w-full max-w-7xl px-4 py-12 lg:py-16">
+    <section className={`${SECTION_CLASS} ${SECTION_INNER_CLASS}`}>
       <div className="text-center">
-        {eyebrow && <p className="text-xs font-semibold uppercase tracking-wider text-signal">{eyebrow}</p>}
+        {eyebrow && <p className={EYEBROW_CLASS}>{eyebrow}</p>}
         <div className="mt-1 flex items-center justify-center gap-2">
-          <h2 className="font-display text-2xl font-bold text-ink sm:text-3xl">{heading}</h2>
+          <h2 className={TITLE_CLASS}>{heading}</h2>
           <button
             type="button"
             onClick={() => (searching ? closeSearch() : setSearching(true))}
@@ -76,6 +77,7 @@ export function FindYourColour({
             {searching ? <X className="h-4 w-4" /> : <Search className="h-4 w-4" />}
           </button>
         </div>
+        <SectionOrnament />
         {searching && (
           <label className="mx-auto mt-4 flex max-w-xs items-center gap-2 rounded-full border hairline bg-paper px-4 focus-within:border-signal">
             <Search className="h-4 w-4 shrink-0 text-ink-soft" aria-hidden />
@@ -125,7 +127,7 @@ export function FindYourColour({
                 data-colour={colour.id}
                 aria-checked={colour.id === group.colour.id}
                 onClick={() => pick(colour.id)}
-                className="group flex snap-center flex-col items-center gap-2 tap-highlight-none"
+                className="group flex snap-center flex-col items-center gap-2 rounded-xl px-1.5 py-1 tap-highlight-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-gold"
               >
                 <ColourDot colour={colour} active={colour.id === group.colour.id} size={36} />
                 <span className={`text-xs transition-colors ${colour.id === group.colour.id ? "font-semibold text-ink" : "text-ink-soft"}`}>{colour.name}</span>
@@ -140,7 +142,7 @@ export function FindYourColour({
         <>
           {/* Keyed by colour, so the new pieces fade in (CSS, colour-swap in globals.css); a colour with
               fewer than 4 pieces keeps them centred */}
-          <div key={group.colour.id} className="colour-swap mx-auto mt-10 flex max-w-6xl flex-wrap justify-center gap-4">
+          <div key={group.colour.id} className="colour-swap mx-auto mt-10 flex max-w-6xl flex-wrap justify-start gap-4 sm:justify-center">
             {group.products.map((product) => (
               <div key={product.id} className="w-[calc(50%-8px)] sm:w-[calc(33.333%-11px)] md:w-[calc(25%-12px)] lg:w-[calc(20%-13px)]">
                 <ProductCard product={product} />

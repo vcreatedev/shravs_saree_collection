@@ -61,6 +61,8 @@ export type Product = {
   videoFirst: boolean;
   color: string | null;
   variants: ProductVariant[];
+  /** Colour ids for the card's dots: this piece's own, then those of the same design's other pieces */
+  swatches?: string[];
   sizes: ProductSize[];
   /** Pieces that can be bought now: 0 when sold out. */
   stock: number;

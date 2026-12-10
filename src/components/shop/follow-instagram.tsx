@@ -36,8 +36,8 @@ export async function FollowInstagram({
 
   return (
     <section className={SECTION_CLASS}>
-      <div className={`${SECTION_INNER_CLASS} mx-auto max-w-[1400px]`}>
-        <SectionHeading eyebrow={section.eyebrow || undefined} title={heading} serif />
+      <div className={SECTION_INNER_CLASS}>
+        <SectionHeading eyebrow={section.eyebrow || undefined} title={heading} />
 
         {reels.length > 0 ? (
           <InstagramReels

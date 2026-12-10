@@ -552,3 +552,26 @@ button:not(:disabled) {
     animation: none;
   }
 }
+
+/* Phone menu (components/site-header.tsx): rows slide in one after another, and the floating
+   WhatsApp button steps aside because the menu has its own. */
+@keyframes menu-row-in {
+  from {
+    opacity: 0;
+    transform: translate3d(-12px, 0, 0);
+  }
+}
+
+.menu-row {
+  animation: menu-row-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+body:has([data-mobile-menu]) .whatsapp-float {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu-row {
+    animation: none;
+  }
+}

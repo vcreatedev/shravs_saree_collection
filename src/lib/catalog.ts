@@ -14,10 +14,16 @@ import {
 } from "./site-links";
 import { SITE_TEXT, TEXT_GROUPS, textDocId, textField, type SiteTextValues } from "./site-text";
 import { testPrice } from "./test-mode";
+import { coloursOf, designKey } from "./color-swatches";
 import { PRODUCT_ORDER } from "./product-order";
 
 /** A product or collection is in the shop unless "Show in shop" is turned off (the Studio's eye) */
 const SHOWN = "showInShop != false";
+
+const FREE_SHIPPING = /free\s+(express\s+)?shipping/i;
+
+/** Ticker lines about the shop, after the Studio's own */
+const SHOP_CAPTIONS = ["🪷 Elegance woven for every occasion", "💬 Need help choosing? Chat with us on WhatsApp"];
 import { DEFAULT_THEME, isThemeId, type ThemeId } from "./theme";
 import type { Category, Product, ProductFilters, ProductSort } from "@/types";
 
@@ -168,8 +174,29 @@ function toProduct(raw: RawProduct): Product {
 }
 
 async function fetchProducts(query: string, params: Record<string, unknown> = {}): Promise<Product[]> {
-  const raw = await fetchContent<RawProduct[]>(query, params);
-  return raw.map(toProduct);
+  const [raw, designs] = await Promise.all([fetchContent<RawProduct[]>(query, params), getDesignColours()]);
+  return raw.map(toProduct).map((p) => ({
+    ...p,
+    swatches: [...new Set([...coloursOf(p), ...(designs.get(`${p.category.id}|${designKey(p.name)}`) ?? [])])],
+  }));
+}
+
+/** The colours each design comes in, counted as the product page does: pieces in one collection whose
+ *  names differ only by colour are one design, each piece adding its colour (lib/color-swatches). */
+async function getDesignColours(): Promise<Map<string, string[]>> {
+  const pieces = await fetchContent<{ name: string; color: string | null; variants: { name: string }[] | null; category: string | null }[]>(
+    `*[_type == "product" && defined(slug.current) && ${SHOWN}] {
+      "id": _id, "name": title, color, "variants": variants[defined(name)]{ name }, "category": category._ref
+    }`
+  );
+  const designs = new Map<string, string[]>();
+  for (const piece of pieces) {
+    const [colour] = coloursOf({ ...piece, variants: piece.variants ?? [] });
+    if (!colour) continue;
+    const key = `${piece.category ?? ""}|${designKey(piece.name)}`;
+    designs.set(key, [...(designs.get(key) ?? []), colour]);
+  }
+  return designs;
 }
 
 /** How each collections sort orders the catalog. "featured" is the order set by
@@ -411,6 +438,11 @@ export async function getSiteSettings(): Promise<SiteSettings> {
   }
   settings.text = text;
   if (!isThemeId(settings.siteTheme)) settings.siteTheme = DEFAULT_THEME;
+  /* The shop doesn't advertise free shipping (the rule at checkout stays): its ticker line and badge are left out */
+  // Its payment line gives way to captions about the shop itself; the Studio's other lines come first
+  const kept = settings.announcements.filter((line) => !FREE_SHIPPING.test(line) && !/razorpay/i.test(line));
+  settings.announcements = [...new Set([...kept, ...SHOP_CAPTIONS])];
+  settings.trustBadges = settings.trustBadges.filter((badge) => !FREE_SHIPPING.test(badge.title));
   if (testPrice) settings.freeShippingThreshold = 0;
   const phoneDigits = settings.displayPhone.replace(/[^\d+]/g, "");
   settings.phoneLink = phoneDigits ? `tel:${phoneDigits}` : "";
@@ -428,14 +460,18 @@ export type PolicyPageContent = {
   sections: PageSection[];
 };
 
-export function getPolicyPage(slug: string): Promise<PolicyPageContent | null> {
-  return fetchContent<PolicyPageContent | null>(
+export async function getPolicyPage(slug: string): Promise<PolicyPageContent | null> {
+  const page = await fetchContent<PolicyPageContent | null>(
     `*[_type == "policyPage" && slug.current == $slug][0]{
       title, "intro": coalesce(intro, ""), "updatedDate": coalesce(updatedDate, ""),
       "sections": coalesce(sections[]{ "title": coalesce(title, ""), "content": coalesce(content, "") }, [])
     }`,
     { slug }
   );
+  if (!page) return page;
+  // The free-shipping line goes with the ticker and badge (see getSiteSettings)
+  const kept = (text: string) => text.split("\n").filter((line) => !FREE_SHIPPING.test(line)).join("\n");
+  return { ...page, sections: page.sections.map((s) => ({ ...s, content: kept(s.content) })) };
 }
 
 export type ContactPageContent = PolicyPageContent & { whatsappButtonText: string; mapsUrl: string };

@@ -33,7 +33,7 @@ export function NewsletterForm() {
   return (
     <div className="flex flex-col items-center gap-3 text-center lg:flex-row lg:justify-between lg:text-left">
       <div>
-        <h3 className="text-sm font-semibold">{t("footer.newsletterTitle")}</h3>
+        <h3 className="font-display text-lg font-bold">{t("footer.newsletterTitle")}</h3>
         <p className="mt-0.5 text-xs text-band-soft">{t("footer.newsletterText")}</p>
       </div>
       {state === "done" ? (
@@ -52,12 +52,12 @@ export function NewsletterForm() {
               placeholder={t("footer.newsletterPlaceholder")}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="min-w-0 flex-1 rounded-full border border-band-line bg-band-hover px-4 py-2 text-xs text-band-fg placeholder:text-band-soft/70 focus:border-band-accent focus:outline-none"
+              className="min-w-0 flex-1 rounded-full border border-band-line bg-band px-4 py-2.5 text-[13px] text-band-fg placeholder:text-band-soft/70 focus:border-band-accent focus:outline-none"
             />
             <button
               type="submit"
               disabled={state === "sending"}
-              className="shrink-0 rounded-full bg-gold px-4 py-2 text-xs font-semibold text-band transition-opacity hover:opacity-90 disabled:opacity-60"
+              className="shrink-0 rounded-full bg-gold px-5 py-2.5 text-[13px] font-semibold text-band transition-opacity hover:opacity-90 disabled:opacity-60"
             >
               {t("footer.newsletterButton")}
             </button>

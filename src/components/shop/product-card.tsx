@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { ShoppingBag, Heart } from "lucide-react";
 import { formatPrice } from "@/lib/utils";
+import { SHOP_COLOURS, coloursOf } from "@/lib/color-swatches";
+import { ColourDot } from "./colour-dot";
 import { useText } from "@/components/site-settings";
 import { fillText } from "@/lib/site-text";
 import type { Product } from "@/types";
@@ -25,6 +27,9 @@ export const COLLECTION_PARAM = "from";
 export function productHref(slug: string, from?: ProductCollection | null) {
   return from ? `/product/${slug}?${COLLECTION_PARAM}=${from}` : `/product/${slug}`;
 }
+
+/** The most colour dots a card shows before "+N" */
+const MAX_DOTS = 4;
 
 const BADGE_CLASS = "absolute left-3 top-3 z-10 inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold";
 
@@ -81,6 +86,9 @@ export function ProductCard({
     product.compareAtPrice && product.compareAtPrice > product.price ? product.compareAtPrice : null;
   const discount = compareAt ? Math.round(100 - (product.price / compareAt) * 100) : null;
   const compact = badge?.type === "bestseller";
+  // A card saved to the wishlist before swatches existed falls back to its own colours
+  const ids = product.swatches ?? coloursOf(product);
+  const colours = ids.flatMap((id) => SHOP_COLOURS.find((c) => c.id === id) ?? []);
   const isWished = useWishlistStore((s) => s.hasItem(product.id));
   const toggleWishlist = useWishlistStore((s) => s.toggleItem);
 
@@ -127,6 +135,12 @@ export function ProductCard({
             <span className={`${BADGE_CLASS} bg-signal text-band-fg`}>{t("shop.newBadge")}</span>
           ) : null}
 
+          {discount && (
+            <span className="absolute bottom-2.5 left-2.5 z-10 rounded-full bg-paper/90 px-2 py-0.5 text-[11px] font-semibold text-ink shadow-sm">
+              {discount}% OFF
+            </span>
+          )}
+
           <div className="absolute right-2.5 top-2.5 z-10 flex flex-col gap-1.5">
             <button
               onClick={handleHeart}
@@ -146,17 +160,30 @@ export function ProductCard({
           </div>
         </div>
 
-        <div className={compact ? "p-2 md:p-3" : "p-4"}>
-          <h3 className={`line-clamp-2 font-medium ${compact ? "mb-1 text-xs md:text-sm" : "mb-2 text-sm"}`}>
+        <div className={compact ? "p-2 md:p-3" : "p-3 md:p-4"}>
+          {/* Name, price and colours each keep their room, so cards side by side line up */}
+          <h3 className={`line-clamp-2 min-h-[2lh] font-medium ${compact ? "text-xs leading-snug md:text-sm" : "text-sm leading-snug"} mb-1`}>
             {product.name}
           </h3>
-          <div className="flex flex-wrap items-center gap-1">
+          <div className="flex h-6 items-center gap-1.5 overflow-hidden whitespace-nowrap">
             <span className={`font-semibold ${compact ? "text-sm" : ""}`}>{formatPrice(product.price)}</span>
             {compareAt && (
               <>
                 <span className="text-[10px] text-ink-soft line-through">{formatPrice(compareAt)}</span>
-                <span className="rounded-full bg-surface px-1 text-[9px] font-medium">{discount}% OFF</span>
               </>
+            )}
+          </div>
+          <div className="mt-1.5 flex h-[18px] items-center gap-1.5">
+            {colours.length > 0 && <span className="sr-only">Colours: {colours.map((c) => c.name).join(", ")}</span>}
+            {colours.slice(0, MAX_DOTS).map((c) => (
+              <span key={c.id} title={c.name} className="rounded-full p-0.5 ring-1 ring-ink/20">
+                <ColourDot colour={c} size={compact ? 12 : 14} />
+              </span>
+            ))}
+            {colours.length > MAX_DOTS && (
+              <span aria-hidden className="text-xs text-ink-soft">
+                {colours.length - MAX_DOTS}+
+              </span>
             )}
           </div>
         </div>

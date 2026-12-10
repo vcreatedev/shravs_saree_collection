@@ -3,7 +3,9 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { ShoppingBag, Search, Menu, X, Heart } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { ShoppingBag, Search, Menu, X, Heart, House, LayoutGrid, Sparkles, Star, Phone, ChevronRight, MessageCircle, AtSign } from "lucide-react";
+import { buildWhatsAppLink, generalInquiryMessage } from "@/lib/whatsapp";
 import { useWishlistStore } from "@/store/wishlist-store";
 import { useCartStore, cartCount } from "@/store/cart-store";
 import { useMounted } from "@/lib/use-mounted";
@@ -25,9 +27,21 @@ const MARQUEE_MIN_PER_COPY = 8;
 const NAV_CLICK_COOLDOWN_MS = 500;
 
 const ICON_BUTTON =
-  "relative inline-flex h-9 w-9 items-center justify-center rounded-md transition-colors hover:bg-band-hover tap-highlight-none";
+  "relative inline-flex h-9 w-9 items-center justify-center rounded-md transition-colors hover:bg-band-hover tap-highlight-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-gold";
+
+/** The phone menu's icon for a link, from where it goes or what it is called (both editable in the Studio) */
+function menuIcon(href: string, label: string) {
+  if (href === "/") return House;
+  const text = `${href} ${label}`.toLowerCase();
+  if (text.includes("new")) return Sparkles;
+  if (text.includes("best")) return Star;
+  if (text.includes("wishlist")) return Heart;
+  if (text.includes("contact")) return Phone;
+  return LayoutGrid;
+}
 
 export function SiteHeader() {
+  const pathname = usePathname();
   const settings = useSiteSettings();
   // Storefront Settings → Menu & Footer Links (lib/site-links.ts when empty)
   const NAV_LINKS = settings.menuLinks;
@@ -93,7 +107,7 @@ export function SiteHeader() {
     <>
       {/* Scrolls away with the page; only the bar below stays pinned. WhatsApp is the floating button. */}
       {announcements.length > 0 && (
-        <div className="overflow-hidden bg-signal-dark py-0.5 text-band-fg md:py-1.5">
+        <div className="overflow-hidden border-b border-gold/30 bg-band py-0.5 text-gold md:py-1.5">
           <div className="relative flex min-w-0 items-center overflow-hidden">
             <div className="marquee-track flex">
               {Array.from({ length: 3 }).map((_, copy) => (
@@ -173,18 +187,63 @@ export function SiteHeader() {
           // The rest of the screen below the header; scrolls itself if the links don't fit (a phone on its side)
           <nav
             data-lenis-prevent
-            className="absolute inset-x-0 top-full h-[calc(100dvh-100%)] overflow-y-auto overscroll-contain border-t border-band-line bg-band px-4 pb-24 pt-2 text-sm font-semibold uppercase tracking-wide lg:hidden"
+            data-mobile-menu
+            className="absolute inset-x-0 top-full flex h-[calc(100dvh-100%)] flex-col overflow-y-auto overscroll-contain border-t border-band-line bg-band px-4 pb-24 pt-2 lg:hidden"
           >
-            {NAV_LINKS.map((link) => (
-              <Link
-                key={`${link.href}-${link.label}`}
-                href={link.href}
-                onClick={guardNavClick}
-                className="block rounded-md px-2 py-3 transition-colors hover:bg-band-hover hover:text-band-accent"
-              >
-                {link.label}
-              </Link>
-            ))}
+            <ul className="mx-auto w-full max-w-md">
+              {NAV_LINKS.map((link, i) => {
+                const Icon = menuIcon(link.href, link.label);
+                const here = pathname === link.href;
+                return (
+                  <li key={`${link.href}-${link.label}`} className="menu-row border-b border-band-line" style={{ animationDelay: `${i * 45}ms` }}>
+                    <Link
+                      href={link.href}
+                      onClick={guardNavClick}
+                      aria-current={here ? "page" : undefined}
+                      className="group flex items-center gap-4 py-3 tap-highlight-none"
+                    >
+                      <span
+                        className={`grid h-10 w-10 shrink-0 place-items-center rounded-full border ${here ? "border-gold bg-gold text-band" : "border-gold/30 text-gold"}`}
+                      >
+                        <Icon aria-hidden className="h-[18px] w-[18px]" strokeWidth={1.75} />
+                      </span>
+                      <span className={`font-display text-lg ${here ? "text-gold" : "text-band-fg group-hover:text-band-accent"}`}>{link.label}</span>
+                      <ChevronRight aria-hidden className="ml-auto h-4 w-4 text-band-fg/40" />
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+
+            {(settings.whatsappNumber || settings.instagramUrl) && (
+              <div className="mx-auto mt-auto w-full max-w-md pt-6">
+                <p className="mb-3 text-center text-xs uppercase tracking-[0.2em] text-band-fg/60">Need help choosing?</p>
+                <div className="flex gap-3">
+                  {settings.whatsappNumber && (
+                    <a
+                      href={buildWhatsAppLink(settings.whatsappNumber, settings.whatsappDefaultMessage || generalInquiryMessage(STORE_NAME))}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex flex-1 items-center justify-center gap-2 rounded-full bg-gold px-4 py-3 text-sm font-semibold text-band"
+                    >
+                      <MessageCircle aria-hidden className="h-4 w-4" />
+                      WhatsApp us
+                    </a>
+                  )}
+                  {settings.instagramUrl && (
+                    <a
+                      href={settings.instagramUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex flex-1 items-center justify-center gap-2 rounded-full border border-gold/50 px-4 py-3 text-sm font-semibold text-gold"
+                    >
+                      <AtSign aria-hidden className="h-4 w-4" />
+                      Instagram
+                    </a>
+                  )}
+                </div>
+              </div>
+            )}
           </nav>
         )}
       </header>

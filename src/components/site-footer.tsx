@@ -32,7 +32,7 @@ const BADGE_ICONS: Record<string, LucideIcon> = {
 };
 
 // py-1 makes each link a comfortable tap target on phones (WCAG 2.2 target size)
-const LINK_CLASS = "inline-block py-1 text-xs text-band-soft transition-colors hover:text-band-accent";
+const LINK_CLASS = "inline-block py-1 text-[13px] text-band-fg/70 transition-colors hover:text-band-accent";
 
 function LinkList({ links }: { links: { href: string; label: string }[] }) {
   return (
@@ -86,35 +86,35 @@ const SOCIALS = [
 
 function ContactList({ settings }: { settings: SiteSettings }) {
   return (
-    <div className="space-y-1 text-xs text-band-soft [&>*]:py-1">
+    <div className="space-y-1.5 text-[13px] text-band-fg/70 [&>*]:py-1 [&_svg]:text-gold">
       {settings.whatsappNumber && (
         <a
           href={buildWhatsAppLink(settings.whatsappNumber, settings.whatsappDefaultMessage || generalInquiryMessage(settings.storeName))}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex items-center gap-2 transition-colors hover:text-band-accent"
+          className="flex items-center gap-2.5 transition-colors hover:text-band-accent"
         >
-          <MessageCircle className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+          <MessageCircle className="h-4 w-4 shrink-0" strokeWidth={1.75} />
           {siteText(settings.text, "footer.whatsapp")}
         </a>
       )}
-      <a href={settings.phoneLink} className="flex items-center gap-2 transition-colors hover:text-band-accent">
-        <Phone className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+      <a href={settings.phoneLink} className="flex items-center gap-2.5 transition-colors hover:text-band-accent">
+        <Phone className="h-4 w-4 shrink-0" strokeWidth={1.75} />
         {settings.displayPhone}
       </a>
       <a
         href={`mailto:${settings.supportEmail}`}
-        className="flex items-center gap-2 break-all transition-colors hover:text-band-accent"
+        className="flex items-center gap-2.5 break-all transition-colors hover:text-band-accent"
       >
-        <Mail className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+        <Mail className="h-4 w-4 shrink-0" strokeWidth={1.75} />
         {settings.supportEmail}
       </a>
-      <p className="flex items-center gap-2">
-        <MapPin className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+      <p className="flex items-center gap-2.5">
+        <MapPin className="h-4 w-4 shrink-0" strokeWidth={1.75} />
         {settings.location}
       </p>
-      <p className="flex items-center gap-2">
-        <Clock className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+      <p className="flex items-center gap-2.5">
+        <Clock className="h-4 w-4 shrink-0" strokeWidth={1.75} />
         {settings.supportHours}
       </p>
     </div>
@@ -123,11 +123,48 @@ function ContactList({ settings }: { settings: SiteSettings }) {
 
 function Logo({ src, size, alt }: { src: string; size: string; alt: string }) {
   return (
-    <span className={`relative mb-3 block overflow-hidden rounded-full ring-1 ring-gold/70 ${size}`}>
-      {src && <Image src={src} alt={alt} fill sizes="64px" className="object-cover" />}
+    <span className={`relative block shrink-0 overflow-hidden rounded-full ring-1 ring-gold/70 ${size}`}>
+      {src && <Image src={src} alt={alt} fill sizes="80px" className="object-cover" />}
     </span>
   );
 }
+
+/** The store's logo, name and line about itself, over its social links */
+function Brand({ settings }: { settings: SiteSettings }) {
+  const socials = SOCIALS.filter((s) => settings[s.key]);
+  return (
+    <div className="flex flex-col items-center text-center lg:items-start lg:text-left">
+      <div className="flex flex-col items-center gap-3 lg:flex-row">
+        <Logo src={settings.logo} size="h-16 w-16" alt="" />
+        <p className="font-display text-xl font-bold leading-snug">{settings.storeName}</p>
+      </div>
+      <p className="mt-4 max-w-xs text-[13px] leading-relaxed text-band-fg/70">{settings.footerAbout}</p>
+      {/* Storefront Settings → Footer: Instagram, Facebook, YouTube; each shows once it has a link */}
+      {socials.length > 0 && (
+        <ul className="mt-5 flex gap-3">
+          {socials.map((s) => (
+            <li key={s.key}>
+              <a
+                href={settings[s.key]}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`${settings.storeName} on ${s.label}`}
+                title={s.label}
+                className="group relative grid h-10 w-10 place-items-center rounded-full border border-gold/40 text-gold"
+              >
+                {/* The hover fill fades in with opacity only, so it stays on the compositor */}
+                <span aria-hidden className="absolute inset-0 rounded-full bg-gold/15 opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
+                {s.icon}
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+const HEADING_CLASS = "text-xs font-semibold uppercase tracking-[0.18em] text-gold";
 
 export function SiteFooter({ settings }: { settings: SiteSettings }) {
   const SECTIONS = [
@@ -140,34 +177,49 @@ export function SiteFooter({ settings }: { settings: SiteSettings }) {
     // The bottom padding is the phone tab bar's height, so the copyright keeps the same gap below it as above;
     // the copyright's side padding keeps it clear of the WhatsApp button beside it.
     <footer className="w-full border-t border-gold/40 bg-band pb-[calc(4.25rem+1px+env(safe-area-inset-bottom,0px))] text-band-fg lg:pb-0 [@media(orientation:landscape)_and_(max-height:500px)]:pb-0">
-      {/* Bottom padding = the copyright's top padding (pt-5), so its lines sit in the middle of their band */}
-      <div className="w-full px-4 pb-5 pt-5 lg:pt-6">
-        <div className="hidden items-start justify-between gap-10 lg:flex">
-          <div className="max-w-[280px] flex-shrink-0">
-            <Logo src={settings.logo} size="h-16 w-16" alt={settings.storeName} />
-            <p className="text-xs leading-relaxed text-band-soft">{settings.footerAbout}</p>
+      {/* The shop's promises first, in a strip of their own */}
+      {settings.trustBadges.length > 0 && (
+        <div className="border-b border-band-line">
+          {/* One equal column per badge from sm up, however many the Studio lists; on phones two
+              per row, with an odd last badge centred across the row */}
+          <div className="mx-auto grid max-w-7xl grid-cols-2 gap-5 px-4 py-6 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2 sm:auto-cols-fr sm:grid-flow-col sm:grid-cols-none lg:px-8">
+            {settings.trustBadges.map((badge) => {
+              const Icon = BADGE_ICONS[badge.icon] ?? Sparkles;
+              return (
+                <div key={badge.title} className="flex flex-col items-center gap-2 text-center lg:flex-row lg:justify-center lg:gap-3 lg:text-left">
+                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-gold/40">
+                    <Icon className="h-5 w-5 text-gold" strokeWidth={1.5} />
+                  </span>
+                  <span>
+                    <span className="block text-[13px] font-semibold">{badge.title}</span>
+                    <span className="block text-xs text-band-fg/60">{badge.subtitle}</span>
+                  </span>
+                </div>
+              );
+            })}
           </div>
-          <div className="grid flex-1 grid-cols-3 gap-8">
-            {SECTIONS.map((section) => (
-              <div key={section.title}>
-                <h3 className="mb-3 text-sm font-semibold">{section.title}</h3>
-                {section.body}
-              </div>
-            ))}
-          </div>
+        </div>
+      )}
+
+      <div className="mx-auto w-full max-w-7xl px-4 lg:px-8">
+        <div className="hidden grid-cols-[1.4fr_1fr_1fr_1.3fr] gap-10 py-12 lg:grid">
+          <Brand settings={settings} />
+          {SECTIONS.map((section) => (
+            <div key={section.title}>
+              <h3 className={`mb-4 ${HEADING_CLASS}`}>{section.title}</h3>
+              {section.body}
+            </div>
+          ))}
         </div>
 
         {/* Phones and tablets: centred brand, then collapsible link groups -
             native <details>, so they open and close without any JavaScript. */}
-        <div className="lg:hidden">
-          <div className="mb-6 flex flex-col items-center text-center">
-            <Logo src={settings.logo} size="h-14 w-14" alt={settings.storeName} />
-            <p className="max-w-[280px] text-xs leading-relaxed text-band-soft">{settings.footerAbout}</p>
-          </div>
-          <div className="border-t border-band-line">
+        <div className="py-8 lg:hidden">
+          <Brand settings={settings} />
+          <div className="mt-7 border-t border-band-line">
             {SECTIONS.map((section) => (
               <details key={section.title} className="group border-b border-band-line">
-                <summary className="flex cursor-pointer list-none items-center justify-between py-3.5 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+                <summary className={`flex cursor-pointer list-none items-center justify-between py-4 [&::-webkit-details-marker]:hidden ${HEADING_CLASS}`}>
                   {section.title}
                   <ChevronDown className="h-4 w-4 text-gold transition-transform duration-200 group-open:rotate-180" />
                 </summary>
@@ -177,51 +229,11 @@ export function SiteFooter({ settings }: { settings: SiteSettings }) {
           </div>
         </div>
 
-        <div className="mt-6 border-t border-band-line pt-5">
+        <div className="rounded-2xl border border-gold/25 p-5 lg:px-8 lg:py-6">
           <NewsletterForm />
         </div>
 
-        {settings.trustBadges.length > 0 && (
-          <div className="mt-6 border-t border-band-line pt-5">
-            {/* One equal column per badge from sm up, however many the Studio lists; on phones two
-                per row, with an odd last badge centred across the row */}
-            <div className="grid grid-cols-2 gap-4 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2 sm:auto-cols-fr sm:grid-flow-col sm:grid-cols-none sm:gap-2">
-              {settings.trustBadges.map((badge) => {
-                const Icon = BADGE_ICONS[badge.icon] ?? Sparkles;
-                return (
-                  <div key={badge.title} className="flex flex-col items-center text-center sm:px-1">
-                    <Icon className="mb-1.5 h-5 w-5 text-gold" strokeWidth={1.5} />
-                    <span className="text-[11px] font-medium">{badge.title}</span>
-                    <span className="text-[10px] text-band-soft">{badge.subtitle}</span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        <div className="mt-6 space-y-1.5 border-t border-band-line px-14 pt-5 text-center text-[11px] leading-relaxed text-band-soft sm:text-xs lg:px-2">
-          {/* Storefront Settings → Footer: Instagram, Facebook, YouTube; each shows once it has a link */}
-          {SOCIALS.some((s) => settings[s.key]) && (
-            <ul className="mb-4 flex justify-center gap-3">
-              {SOCIALS.filter((s) => settings[s.key]).map((s) => (
-                <li key={s.key}>
-                  <a
-                    href={settings[s.key]}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={`${settings.storeName} on ${s.label}`}
-                    title={s.label}
-                    className="group relative grid h-10 w-10 place-items-center rounded-full border border-gold/40 text-gold"
-                  >
-                    {/* The hover fill fades in with opacity only, so it stays on the compositor */}
-                    <span aria-hidden className="absolute inset-0 rounded-full bg-gold/15 opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
-                    {s.icon}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          )}
+        <div className="mt-8 flex flex-col items-center gap-1.5 border-t border-band-line px-14 py-5 text-center text-xs leading-relaxed text-band-fg/60 lg:flex-row lg:justify-between lg:px-0 lg:pr-24">
           <p>© {new Date().getFullYear()} {settings.storeName}. {siteText(settings.text, "footer.rights")}</p>
           <p>
             Website developed by{" "}

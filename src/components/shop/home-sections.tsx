@@ -4,40 +4,53 @@ import type { Product } from "@/types";
 import { ProductCarousel, SwitchableProducts, type RowBadges } from "./product-rows";
 
 /** Vertical rhythm and full-width gutter shared by every homepage section. */
-export const SECTION_CLASS = "w-full py-5 sm:py-6 lg:py-8";
-export const SECTION_INNER_CLASS = "w-full px-4";
+export const SECTION_CLASS = "w-full py-8 lg:py-10";
+export const SECTION_INNER_CLASS = "mx-auto w-full max-w-7xl px-4 lg:px-8";
 
-/** The centred heading every homepage section opens with: an optional pill
- * label, the title, and an optional line of copy. `highlight` makes the pill
- * gold with a star (the best-seller row); `serif` sets the title in the
- * display face. */
+/** The small gold line of text over a section's title */
+export const EYEBROW_CLASS = "mb-2 inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.2em] text-gold";
+export const TITLE_CLASS = "font-display text-3xl font-bold leading-tight md:text-4xl";
+
+/** The dotted rule with three diamonds that closes every section heading */
+export function SectionOrnament() {
+  const dots = <span className="w-10 border-t-2 border-dotted border-gold/70" />;
+  const diamond = <span className="h-2 w-2 rotate-45 border border-gold" />;
+  return (
+    <div aria-hidden className="mt-4 flex items-center justify-center gap-2">
+      {dots}
+      {diamond}
+      <span className="h-1.5 w-1.5 rotate-45 bg-gold" />
+      {diamond}
+      {dots}
+    </div>
+  );
+}
+
+/** The centred heading every homepage section opens with: an optional small
+ * label, the title, an optional line of copy and the ornament. `highlight`
+ * adds a star to the label (the best-seller row). */
 export function SectionHeading({
   eyebrow,
   title,
   subtitle,
   highlight,
-  serif,
 }: {
   eyebrow?: string;
   title: string;
   subtitle?: string;
   highlight?: boolean;
-  serif?: boolean;
 }) {
   return (
-    <div className="mb-6 text-center sm:mb-8 lg:mb-12">
+    <div className="mb-7 text-center lg:mb-10">
       {eyebrow && (
-        <span
-          className={`mb-4 inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
-            highlight ? "border-gold bg-paper text-ink" : "border-transparent bg-surface text-ink"
-          }`}
-        >
-          {highlight && <Star className="mr-1 h-3 w-3 fill-current text-gold" />}
+        <p className={EYEBROW_CLASS}>
+          {highlight && <Star aria-hidden className="h-3 w-3 fill-current" />}
           {eyebrow}
-        </span>
+        </p>
       )}
-      <h2 className={`mb-4 text-3xl font-bold md:text-4xl ${serif ? "font-display" : ""}`}>{title}</h2>
-      {subtitle && <p className="mx-auto max-w-2xl text-ink-soft">{subtitle}</p>}
+      <h2 className={TITLE_CLASS}>{title}</h2>
+      {subtitle && <p className="mx-auto mt-3 max-w-2xl text-sm text-ink-soft lg:text-base">{subtitle}</p>}
+      <SectionOrnament />
     </div>
   );
 }
@@ -68,7 +81,6 @@ export function ProductRailSection({
   badges,
   highlight,
   layoutSwitch,
-  tone,
 }: {
   eyebrow: string;
   title: string;
@@ -80,12 +92,11 @@ export function ProductRailSection({
   layoutSwitch?: boolean;
   /** A cream beige section instead of the ivory one, to set it apart from
    * its neighbours. */
-  tone?: "cream";
 }) {
   if (products.length === 0) return null;
 
   return (
-    <section className={`${SECTION_CLASS} ${tone === "cream" ? "bg-surface" : "bg-cream"}`}>
+    <section className={SECTION_CLASS}>
       <div className={SECTION_INNER_CLASS}>
         <SectionHeading eyebrow={eyebrow} title={title} highlight={highlight} />
         {layoutSwitch ? (

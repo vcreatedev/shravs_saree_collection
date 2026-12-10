@@ -13,6 +13,7 @@ import { fillText, type TextKey } from "@/lib/site-text";
 import { useText } from "@/components/site-settings";
 import { ProductCard, type ProductCollection } from "./product-card";
 import { ColourDot } from "./colour-dot";
+import { SortMenu } from "./sort-menu";
 
 const SORT_OPTIONS: { value: ProductSort; label: TextKey }[] = [
   { value: "featured", label: "shop.sortFeatured" },
@@ -328,24 +329,15 @@ export function CollectionView({
             {result.length} {result.length === 1 ? t("shop.itemOne") : t("shop.itemMany")}
           </span>
         </div>
-        <div className="relative flex-shrink-0">
-          <select
-            aria-label="Sort by"
-            value={sort}
-            onChange={(e) => {
-              toResults();
-              setSort(e.target.value as ProductSort);
-            }}
-            className="h-8 appearance-none rounded-md border hairline bg-cream pl-3 pr-9 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal"
-          >
-            {SORT_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {t(o.label)}
-              </option>
-            ))}
-          </select>
-          <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 opacity-50" />
-        </div>
+        <SortMenu
+          label="Sort by"
+          value={sort}
+          options={SORT_OPTIONS.map((o) => ({ value: o.value, label: t(o.label) }))}
+          onChange={(next) => {
+            toResults();
+            setSort(next);
+          }}
+        />
       </div>
 
       <div className="flex gap-8 pt-6">

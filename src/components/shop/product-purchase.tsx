@@ -1,8 +1,7 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Truck, ShieldCheck, MessageCircle, Minus, Plus, Heart, CirclePlay } from "lucide-react";
 import toast from "react-hot-toast";
@@ -14,8 +13,9 @@ import { useSiteSettings, useText } from "@/components/site-settings";
 import { fillText } from "@/lib/site-text";
 import { APP_URL } from "@/lib/site-url";
 import { DeliveryCheck } from "./delivery-check";
-import { ReelPlayer, preconnectReels } from "./instagram-reels";
+import { preconnectReels } from "./instagram-reels";
 import { ColourDot } from "./colour-dot";
+import { ProductGallery } from "./product-gallery";
 import { SHOP_COLOURS, coloursOf, getSwatchColor, type ShopColour } from "@/lib/color-swatches";
 import type { Reel } from "@/lib/reels";
 import type { Product } from "@/types";
@@ -36,20 +36,11 @@ export function ProductPurchase({ product, family = [], video }: { product: Prod
   const [sizeKey, setSizeKey] = useState(sizes.find((s) => s.stock > 0)?.key ?? sizes[0]?.key);
   const size = sizes.find((s) => s.key === sizeKey);
   const [quantity, setQuantity] = useState(1);
-  const [activeImage, setActiveImage] = useState(0);
   const videoFirst = Boolean(video && product.videoFirst);
-  const [videoOn, setVideoOn] = useState(videoFirst);
   if (video) preconnectReels([video]);
 
   // The chosen colour's own photos, as on Mayuri; a colour without photos shows the product's
   const images = variant?.images.length ? variant.images : product.images;
-  // Every photo - all options' too - mounted (invisibly) from the first
-  // render, so switching photo or option is just a fade, not a fresh download.
-  const allImages = useMemo(
-    () => [...new Set([...product.images, ...variants.flatMap((v) => v.images)])],
-    [product.images, variants]
-  );
-
   // The colour's and the size's own stock when it has them (with both, whichever is lower)
   const availableStock = Math.min(product.stock, variant ? variant.stock : Infinity, size ? size.stock : Infinity);
   const outOfStock = availableStock === 0;
@@ -74,14 +65,8 @@ export function ProductPurchase({ product, family = [], video }: { product: Prod
     }
   }
 
-  function showPhoto(i: number) {
-    setActiveImage(i);
-    setVideoOn(false);
-  }
-
   function selectVariant(key: string) {
     setVariantKey(key);
-    showPhoto(0);
     setQuantity(1);
   }
 
@@ -128,59 +113,9 @@ export function ProductPurchase({ product, family = [], video }: { product: Prod
   );
   const badges = [product.isNew && t("shop.newBadge"), product.isBestSeller && t("shop.bestSeller")].filter(Boolean) as string[];
 
-  const videoThumb = video && (
-    <button
-      onClick={() => setVideoOn(true)}
-      aria-label="Play the video"
-      aria-pressed={videoOn}
-      className={`relative h-20 w-16 overflow-hidden rounded-lg border-2 bg-ink transition-colors ${
-        videoOn ? "border-signal" : "border-transparent"
-      }`}
-    >
-      {images[0] && <Image src={images[0]} alt="" fill sizes="64px" className="object-cover opacity-60" />}
-      <CirclePlay aria-hidden="true" className="absolute inset-0 m-auto h-7 w-7 text-paper" strokeWidth={1.5} />
-    </button>
-  );
-
   return (
     <>
-      <div>
-        <div className="relative mx-auto aspect-[4/5] w-full max-w-md overflow-hidden rounded-2xl bg-surface lg:max-w-none">
-          {allImages.map((src) => (
-            <Image
-              key={src}
-              src={src}
-              alt={!videoOn && src === images[activeImage] ? product.name : ""}
-              fill
-              preload={!videoFirst && src === images[0]}
-              sizes="(min-width: 1024px) 50vw, 100vw"
-              className={`object-cover transition-opacity duration-300 ${
-                !videoOn && src === images[activeImage] ? "opacity-100" : "pointer-events-none opacity-0"
-              }`}
-            />
-          ))}
-          {/* Mounted only while picked, so leaving it stops the video */}
-          {video && videoOn && <ReelPlayer reel={video} title={`${product.name}: video`} />}
-        </div>
-        {(images.length > 1 || video) && (
-          <div className="mt-4 flex flex-wrap gap-3">
-            {videoFirst && videoThumb}
-            {images.map((img, i) => (
-              <button
-                key={img}
-                onClick={() => showPhoto(i)}
-                aria-label={`Show photo ${i + 1}`}
-                className={`relative h-20 w-16 overflow-hidden rounded-lg border-2 transition-colors ${
-                  !videoOn && activeImage === i ? "border-signal" : "border-transparent"
-                }`}
-              >
-                <Image src={img} alt="" fill sizes="64px" className="object-cover" />
-              </button>
-            ))}
-            {!videoFirst && videoThumb}
-          </div>
-        )}
-      </div>
+      <ProductGallery name={product.name} images={images} video={video} videoFirst={videoFirst} />
 
       <div>
         <p className="text-xs font-semibold uppercase tracking-wide text-signal">{product.category.name}</p>
