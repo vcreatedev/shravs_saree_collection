@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Playfair_Display, Inter } from "next/font/google";
+import { Playfair_Display, Inter, Italiana, Jost } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/components/providers";
 import { STORE_EMAIL, STORE_PHONE_LINK } from "@/lib/contact";
@@ -9,7 +9,9 @@ import { IS_PRODUCTION_DEPLOY, SITE_URL } from "@/lib/site-url";
 import { logoShareImages, squareImage } from "@/sanity/image";
 import { BACK_NAV_SCRIPT } from "@/lib/back-nav";
 
+// The Studio's own fonts (studio/theme.ts): not preloaded, so shoppers never download them
 const playfairDisplay = Playfair_Display({
+  preload: false,
   variable: "--font-playfair",
   subsets: ["latin"],
   style: ["normal", "italic"],
@@ -17,9 +19,14 @@ const playfairDisplay = Playfair_Display({
 });
 
 const inter = Inter({
+  preload: false,
   variable: "--font-inter",
   subsets: ["latin"],
 });
+
+// The whole storefront is set in Jost; only the homepage hero's headline is in Italiana
+const jost = Jost({ variable: "--font-jost", subsets: ["latin"] });
+const italiana = Italiana({ variable: "--font-italiana", subsets: ["latin"], weight: "400" });
 
 /* Titles and descriptions come from the Studio (Wording: SEO); the store name from Storefront
    Settings. Search engines may index only the live shop (previews: robots.ts and a noindex header). */
@@ -131,7 +138,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     // The Site Theme, set in the Studio (Theme): every visitor sees it.
     <html
       lang="en"
-      className={`${playfairDisplay.variable} ${inter.variable} h-full`}
+      className={`${playfairDisplay.variable} ${inter.variable} ${italiana.variable} ${jost.variable} h-full`}
       data-theme={settings.siteTheme === "current" ? undefined : settings.siteTheme}
       suppressHydrationWarning
     >
