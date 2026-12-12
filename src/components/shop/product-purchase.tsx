@@ -119,7 +119,7 @@ export function ProductPurchase({ product, family = [], video }: { product: Prod
 
       <div>
         <p className="text-xs font-semibold uppercase tracking-wide text-signal">{product.category.name}</p>
-        <h1 className="mt-2 font-display text-3xl font-bold leading-tight sm:text-4xl">{product.name}</h1>
+        <h1 className="mt-2 font-display text-3xl !normal-case leading-tight sm:text-4xl">{product.name}</h1>
         {product.code && <p className="mt-1 text-xs text-ink-soft">Code: {product.code}</p>}
 
         <div className="mt-3 flex flex-wrap items-center gap-4">

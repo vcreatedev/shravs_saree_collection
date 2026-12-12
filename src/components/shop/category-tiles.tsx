@@ -3,8 +3,9 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { Category } from "@/types";
-import { SECTION_CLASS, SECTION_INNER_CLASS, SectionHeading } from "./home-sections";
+import { SECTION_CLASS, SECTION_INNER_CLASS } from "./home-sections";
 
 type CategoryTile = Pick<Category, "id" | "name" | "slug" | "image">;
 
@@ -16,9 +17,9 @@ const pageWidth = (el: HTMLElement) => el.clientWidth + parseFloat(getComputedSt
 const scrollToPage = (el: HTMLElement | null, index: number) =>
   el?.scrollTo({ left: index * pageWidth(el), behavior: "smooth" });
 
-/** The homepage's "Shop by category" slider: tall photo cards with the name
- * on the photo, two to a screen on phones and up to five on desktop, with a dot
- * per screenful. Swipes by hand and moves on by itself, except while it is being
+/** The homepage's "Shop by category" slider: round photos with the name below,
+ * three to a screen on phones and seven on desktop, where arrows turn the pages.
+ * The title is the small line; the subtitle is set large under it. Swipes by hand and moves on by itself, except while it is being
  * touched, hovered or focused, or when the shopper prefers reduced motion. */
 export function CategoryTiles({
   categories,
@@ -68,59 +69,68 @@ export function CategoryTiles({
   return (
     <section className={SECTION_CLASS}>
       <div className={SECTION_INNER_CLASS}>
-        <SectionHeading title={title} subtitle={subtitle} />
-        <div
-          ref={track}
-          role="region"
-          aria-label="Categories"
-          onScroll={measure}
-          onPointerEnter={pause}
-          onPointerLeave={resume}
-          onPointerCancel={resume}
-          onFocus={pause}
-          onBlur={resume}
-          className="flex snap-x snap-mandatory gap-3 overflow-x-auto py-1 [scrollbar-width:none] md:gap-5 [&::-webkit-scrollbar]:hidden"
-        >
-          {categories.map((cat) => (
-            <Link
-              key={cat.id}
-              href={`/shop?category=${cat.slug}`}
-              className="group relative block aspect-[3/4] shrink-0 basis-[calc((100%-0.75rem)/2)] snap-start overflow-hidden rounded-3xl bg-cream md:basis-[calc((100%-2.5rem)/3)] lg:basis-[calc((100%-3.75rem)/4)] xl:basis-[calc((100%-5rem)/5)]"
-            >
-              {cat.image && (
-                <Image
-                  src={cat.image}
-                  alt=""
-                  fill
-                  sizes="(min-width: 1280px) 20vw, (min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50vw"
-                  className="object-cover object-center transition-transform duration-500 group-hover:scale-105"
-                />
-              )}
-              <span aria-hidden className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/75 to-transparent" />
-              <span className="absolute inset-x-3 bottom-6 flex justify-center">
-                <span className="border-b border-white pb-1 text-center text-base font-medium tracking-wide text-white md:text-lg">
+        <div className="mb-5 text-center lg:mb-7">
+          <p className="text-sm text-ink-soft lg:text-base">{title}</p>
+          <h2 className="mx-auto mt-1.5 max-w-5xl text-balance font-display text-[19px] leading-snug md:text-2xl lg:mt-2 lg:text-[28px]">
+            {subtitle}
+          </h2>
+        </div>
+        <div className="relative">
+          <div
+            ref={track}
+            role="region"
+            aria-label="Categories"
+            onScroll={measure}
+            onPointerEnter={pause}
+            onPointerLeave={resume}
+            onPointerCancel={resume}
+            onFocus={pause}
+            onBlur={resume}
+            className="flex snap-x snap-mandatory gap-2 overflow-x-auto py-1 [scrollbar-width:none] md:gap-4 [&::-webkit-scrollbar]:hidden"
+          >
+            {categories.map((cat) => (
+              <Link
+                key={cat.id}
+                href={`/shop?category=${cat.slug}`}
+                // The outer auto margins centre the row when it doesn't fill the width
+                className="group block shrink-0 basis-[calc((100%-1rem)/3)] snap-start first:ml-auto last:mr-auto focus-visible:outline-none md:basis-[calc((100%-4rem)/5)] lg:basis-[calc((100%-6rem)/7)]"
+              >
+                <span className="relative block aspect-square overflow-hidden rounded-full bg-surface group-focus-visible:ring-2 group-focus-visible:ring-inset group-focus-visible:ring-gold">
+                  {cat.image && (
+                    <Image
+                      src={cat.image}
+                      alt=""
+                      fill
+                      sizes="(min-width: 1024px) 170px, (min-width: 768px) 20vw, 33vw"
+                      className="object-cover object-top transition-transform duration-500 group-hover:scale-105"
+                    />
+                  )}
+                </span>
+                <span className="mt-3 block text-balance text-center text-[15px] leading-tight transition-colors group-hover:text-signal lg:mt-5 lg:text-base">
                   {cat.name}
                 </span>
-              </span>
-            </Link>
-          ))}
-        </div>
-        {pages > 1 && (
-          <div className="mt-4 flex justify-center">
-            {Array.from({ length: pages }, (_, i) => (
-              <button
-                key={i}
-                type="button"
-                onClick={() => scrollToPage(track.current, i)}
-                aria-label={`Show categories page ${i + 1} of ${pages}`}
-                aria-current={i === page}
-                className="grid h-8 w-7 place-items-center"
-              >
-                <span className={`rounded-full transition-all ${i === page ? "h-3 w-3 bg-ink" : "h-2.5 w-2.5 bg-ink/20"}`} />
-              </button>
+              </Link>
             ))}
           </div>
-        )}
+          {pages > 1 &&
+            ([-1, 1] as const).map((by) => {
+              const Icon = by === 1 ? ChevronRight : ChevronLeft;
+              return (
+                <button
+                  key={by}
+                  type="button"
+                  onClick={() => scrollToPage(track.current, (page + by + pages) % pages)}
+                  aria-label={by === 1 ? "More categories" : "Previous categories"}
+                  // Level with the middle of the circles, in the page's side margin
+                  className={`absolute top-[calc((100%-2.5rem)/2)] hidden h-9 w-9 -translate-y-1/2 place-items-center rounded-full border border-ink/30 bg-cream text-ink transition-colors hover:border-gold hover:text-gold lg:grid ${
+                    by === 1 ? "-right-5" : "-left-5"
+                  }`}
+                >
+                  <Icon aria-hidden className="h-4 w-4" />
+                </button>
+              );
+            })}
+        </div>
       </div>
     </section>
   );

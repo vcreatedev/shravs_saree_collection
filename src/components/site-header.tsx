@@ -54,6 +54,15 @@ export function SiteHeader() {
   const count = mounted ? cartCount(items) : 0;
   const lastNavClick = useRef(0);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+
+  // See-through over the homepage hero, solid once the page moves (.site-header in globals.css)
+  useEffect(() => {
+    const check = () => setScrolled(window.scrollY > 40);
+    check();
+    window.addEventListener("scroll", check, { passive: true });
+    return () => window.removeEventListener("scroll", check);
+  }, []);
 
   // The open menu covers the page, so the page behind it stays put
   useEffect(() => {
@@ -130,7 +139,7 @@ export function SiteHeader() {
         </div>
       )}
 
-      <header className="sticky top-0 z-30 w-full border-b border-gold/30 bg-band text-band-fg">
+      <header data-solid={scrolled || mobileOpen ? "" : undefined} className="site-header sticky top-0 z-30 w-full border-b border-gold/30 bg-band text-band-fg">
         <div className="w-full px-4">
           {/* lg and up: logo, then the links and Track button, then icons. */}
           <div className="hidden min-h-[70px] items-center justify-between py-2.5 lg:flex">

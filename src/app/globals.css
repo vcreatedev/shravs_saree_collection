@@ -279,8 +279,9 @@
 }
 
 @theme inline {
-  --font-display: var(--font-playfair);
-  --font-sans: var(--font-inter);
+  --font-display: var(--font-jost);
+  --font-sans: var(--font-jost);
+  --font-hero-display: var(--font-italiana);
 
   --color-ink: var(--raw-ink);
   --color-ink-soft: var(--raw-ink-soft);
@@ -308,6 +309,7 @@ body {
   background: var(--color-cream);
   color: var(--color-ink);
   font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: -0.01em;
   /* At least one screen tall, so the footer sits at the bottom of short
      pages. dvh follows mobile browser bars as they show and hide; the vh
      line is the fallback for browsers without it. */
@@ -332,7 +334,24 @@ button:not(:disabled) {
 }
 
 .font-display {
-  font-family: var(--font-display), Georgia, serif;
+  font-family: var(--font-display), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Page and section headings: light capitals, whatever weight their classes ask for */
+:is(h1, h2).font-display {
+  font-weight: 300;
+  text-transform: uppercase;
+  letter-spacing: -0.02em;
+}
+
+/* When the homepage opens with the hero, the header is see-through over it
+   until the page is scrolled or the phone menu is open (site-header.tsx). */
+.site-header {
+  transition: background-color 0.3s, border-color 0.3s;
+}
+body:has([data-under-header]) .site-header:not([data-solid]) {
+  background-color: rgb(0 0 0 / 0.2);
+  border-color: rgb(255 255 255 / 0.12);
 }
 
 ::selection {

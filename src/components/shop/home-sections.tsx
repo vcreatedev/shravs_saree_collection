@@ -4,7 +4,7 @@ import type { Product } from "@/types";
 import { ProductCarousel, SwitchableProducts, type RowBadges } from "./product-rows";
 
 /** Vertical rhythm and full-width gutter shared by every homepage section. */
-export const SECTION_CLASS = "w-full py-8 lg:py-10";
+export const SECTION_CLASS = "w-full py-5 lg:py-6";
 export const SECTION_INNER_CLASS = "mx-auto w-full max-w-7xl px-4 lg:px-8";
 
 /** The small gold line of text over a section's title */
@@ -16,7 +16,7 @@ export function SectionOrnament() {
   const dots = <span className="w-10 border-t-2 border-dotted border-gold/70" />;
   const diamond = <span className="h-2 w-2 rotate-45 border border-gold" />;
   return (
-    <div aria-hidden className="mt-4 flex items-center justify-center gap-2">
+    <div aria-hidden className="mt-3 flex items-center justify-center gap-2">
       {dots}
       {diamond}
       <span className="h-1.5 w-1.5 rotate-45 bg-gold" />
@@ -41,7 +41,7 @@ export function SectionHeading({
   highlight?: boolean;
 }) {
   return (
-    <div className="mb-7 text-center lg:mb-10">
+    <div className="mb-5 text-center lg:mb-7">
       {eyebrow && (
         <p className={EYEBROW_CLASS}>
           {highlight && <Star aria-hidden className="h-3 w-3 fill-current" />}

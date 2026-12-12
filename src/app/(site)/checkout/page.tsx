@@ -6,7 +6,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
-import { useCartStore, cartSubtotal, refreshCartPrices } from "@/store/cart-store";
+import { useCartStore, cartCount, cartSubtotal, refreshCartPrices } from "@/store/cart-store";
+import { shippingFor } from "@/lib/shipping";
 import { formatPrice } from "@/lib/utils";
 import { useMounted } from "@/lib/use-mounted";
 import { useSiteSettings, useText } from "@/components/site-settings";
@@ -43,9 +44,9 @@ export default function CheckoutPage() {
   }, []);
 
   const subtotal = useMemo(() => cartSubtotal(items), [items]);
-  // The same rule the server charges by (lib/orders computeShipping), from
-  // Storefront Settings.
-  const shipping = subtotal >= settings.freeShippingThreshold ? 0 : settings.shippingFee;
+  // The same rule the server charges by
+  const pieces = cartCount(items);
+  const shipping = shippingFor(pieces, settings);
   const total = subtotal + shipping;
 
   function updateField<K extends keyof CheckoutAddress>(key: K, value: CheckoutAddress[K]) {
@@ -319,6 +320,9 @@ export default function CheckoutPage() {
               <span>{t("checkout.shippingFee")}</span>
               <span>{shipping === 0 ? t("checkout.free") : formatPrice(shipping)}</span>
             </div>
+            {shipping > 0 && (
+              <p className="text-xs text-gold">{fillText(t("bag.addForFree"), { count: String(settings.freeShippingItems - pieces) })}</p>
+            )}
             <div className="flex justify-between border-t hairline pt-2 text-lg font-semibold">
               <span>{t("checkout.total")}</span>
               <span>{formatPrice(total)}</span>

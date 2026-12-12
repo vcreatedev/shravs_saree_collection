@@ -160,14 +160,16 @@ export const siteSettingsType = defineType({
       validation: (rule) => rule.min(0),
     }),
     defineField({
-      name: "freeShippingThreshold",
-      title: "Free Shipping From (INR ₹)",
+      name: "freeShippingItems",
+      title: "Free Shipping From (number of pieces)",
       type: "number",
       group: "delivery",
-      initialValue: 2000,
-      description: "Orders at or above this amount ship free. Keep it in step with the Shipping Policy page.",
-      validation: (rule) => rule.min(0),
+      initialValue: 2,
+      description: "Orders with this many pieces or more ship free; smaller orders pay the fee above. Empty: 2. Keep it in step with the Shipping Policy page.",
+      validation: (rule) => rule.integer().min(1),
     }),
+    // The earlier rule (free from an amount): no longer used, kept so its saved value isn't flagged as unknown
+    defineField({ name: "freeShippingThreshold", type: "number", group: "delivery", hidden: true }),
     defineField({
       name: "autoBookShipment",
       title: "Book the Courier Automatically After Payment",

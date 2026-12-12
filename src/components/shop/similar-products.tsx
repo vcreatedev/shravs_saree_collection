@@ -164,7 +164,7 @@ export function SimilarProducts({
   return (
     <section className="mt-6 sm:mt-8 lg:mt-12">
       <div className="mb-3 text-center sm:mb-4 lg:mb-6">
-        <h2 className="mb-1 text-xl font-bold sm:mb-2 sm:text-2xl lg:text-3xl">{t("product.similar")}</h2>
+        <h2 className="mb-1 font-display text-xl sm:mb-2 sm:text-2xl lg:text-3xl">{t("product.similar")}</h2>
         <p className="text-sm text-ink-soft sm:text-base">{t("product.similarText")}</p>
       </div>
       {/* The inset is margin around the scroller, not padding inside it, so
@@ -224,7 +224,7 @@ function SimilarProductsPlaceholder() {
   return (
     <section aria-hidden className="mt-6 sm:mt-8 lg:mt-12">
       <div className="mb-3 text-center sm:mb-4 lg:mb-6">
-        <h2 className="mb-1 text-xl font-bold sm:mb-2 sm:text-2xl lg:text-3xl">{t("product.similar")}</h2>
+        <h2 className="mb-1 font-display text-xl sm:mb-2 sm:text-2xl lg:text-3xl">{t("product.similar")}</h2>
         <p className="text-sm text-ink-soft sm:text-base">{t("product.similarText")}</p>
       </div>
       <div className="mx-2 flex gap-3 overflow-hidden sm:mx-4 sm:gap-6">

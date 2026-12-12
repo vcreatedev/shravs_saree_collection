@@ -2,7 +2,7 @@ import { defineField, defineType } from "sanity";
 import { linkInput } from "../studio/ChoiceInput";
 
 /* Shravs Saree Collection - homepage hero slides. Each document is one photo of the carousel; slides
-   change every 5 seconds in "Slide Order". A new slide starts filled in, last in the order: add its
+   hold for 2 seconds each in "Slide Order". A new slide starts filled in, last in the order: add its
    photo, change the words. The optional extras sit folded under "More options". */
 export const heroBannerType = defineType({
   name: "heroBanner",

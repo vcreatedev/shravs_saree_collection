@@ -21,6 +21,9 @@ type Group = (typeof TEXT_GROUPS)[number]["name"];
 
 /* key: [group, wording] */
 export const SITE_TEXT = {
+  /* First line of the strip above the header; {count} is the Studio's "Free Shipping From" */
+  "header.freeDelivery": ["header", "🚚 Order {count} sarees & get FREE delivery"],
+
   /* The floating WhatsApp button's label (hover, and for screen readers) */
   "header.whatsapp": ["header", "Chat with us"],
 
@@ -34,7 +37,10 @@ export const SITE_TEXT = {
   "search.viewAll": ["header", "View all {count} results"],
 
   "bag.title": ["bag", "Your Bag"],
-  "bag.strip": ["bag", "Free Express Delivery Across India • Silk Mark Assured"],
+  "bag.strip": ["bag", "Free delivery on {count} or more pieces • Silk Mark Assured"],
+  "bag.delivery": ["bag", "Delivery"],
+  "bag.deliveryFree": ["bag", "Free"],
+  "bag.addForFree": ["bag", "Add {count} more for free delivery"],
   "bag.emptyTitle": ["bag", "Your bag is empty"],
   "bag.emptyText": ["bag", "Explore our curated handloom sarees, heritage weaves, and seasonal arrivals."],
   "bag.browse": ["bag", "Browse Sarees"],

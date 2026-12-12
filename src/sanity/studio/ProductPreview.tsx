@@ -28,8 +28,8 @@ export type ProductPreviewProps = {
 
 const GREEN = "#64132f";
 const GOLD = "#c99a3b";
-const SERIF = "'Playfair Display', Georgia, serif";
-const SANS = "Inter, system-ui, sans-serif";
+// The storefront's font (app/layout.tsx)
+const SANS = "var(--font-jost), system-ui, sans-serif";
 
 const rupees = (n?: number | string) => {
   const value = Number(n);
@@ -213,11 +213,11 @@ export function ProductPreview(props: ProductPreviewProps) {
           <Spot name="title" focus={focus} label="Title">
             <div
               style={{
-                fontFamily: SERIF,
+                fontFamily: SANS,
                 fontSize: 22,
                 lineHeight: 1.15,
                 color: GREEN,
-                fontWeight: 600,
+                fontWeight: 300,
                 overflowWrap: "anywhere",
               }}
             >

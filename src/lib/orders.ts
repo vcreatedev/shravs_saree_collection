@@ -5,6 +5,7 @@ import { dataset } from "@/sanity/env";
 import { writeClient } from "@/sanity/write-client";
 import { generateOrderNumber } from "./utils";
 import { getSiteSettings } from "./catalog";
+import { shippingFor } from "./shipping";
 import { testPrice } from "./test-mode";
 import { bookShipment, cancelShipment, STAGE_FOR_COURIER_STATUS } from './shiprocket';
 import { sendOrderCancelledEmail } from './email';
@@ -25,10 +26,6 @@ const ORDER_PROJECTION = `{
   ...,
   "id": string::split(_id, "orders.")[1]
 }`;
-
-export function computeShipping(subtotal: number, fee: number, freeFrom: number): number {
-  return subtotal >= freeFrom ? 0 : fee;
-}
 
 type ProductForOrder = {
   _id: string;
@@ -115,7 +112,8 @@ export async function createPendingOrder(lines: CartLine[], address: CheckoutAdd
 
   const settings = await getSiteSettings();
   const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const shipping = computeShipping(subtotal, settings.shippingFee, settings.freeShippingThreshold);
+  const pieces = items.reduce((sum, item) => sum + item.quantity, 0);
+  const shipping = shippingFor(pieces, settings);
   const now = new Date().toISOString();
   const id = randomUUID();
 

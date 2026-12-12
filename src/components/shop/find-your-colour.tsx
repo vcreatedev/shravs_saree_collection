@@ -106,7 +106,7 @@ export function FindYourColour({
           </button>
         </div>
       )}
-      <div className={`relative mt-8 ${shown.length === 0 ? "hidden" : ""}`}>
+      <div className={`relative mt-5 ${shown.length === 0 ? "hidden" : ""}`}>
         {shown.length > 1 && (
           <>
             <button type="button" onClick={() => step(-1)} aria-label="Previous colour" className={`left-0 ${ARROW}`}>
@@ -142,7 +142,7 @@ export function FindYourColour({
         <>
           {/* Keyed by colour, so the new pieces fade in (CSS, colour-swap in globals.css); a colour with
               fewer than 4 pieces keeps them centred */}
-          <div key={group.colour.id} className="colour-swap mx-auto mt-10 flex max-w-6xl flex-wrap justify-start gap-4 sm:justify-center">
+          <div key={group.colour.id} className="colour-swap mx-auto mt-6 flex max-w-6xl flex-wrap justify-start gap-4 sm:justify-center">
             {group.products.map((product) => (
               <div key={product.id} className="w-[calc(50%-8px)] sm:w-[calc(33.333%-11px)] md:w-[calc(25%-12px)] lg:w-[calc(20%-13px)]">
                 <ProductCard product={product} />
@@ -150,7 +150,7 @@ export function FindYourColour({
             ))}
           </div>
 
-          <div className="mt-10 text-center">
+          <div className="mt-6 text-center">
             <Link
               href={`/shop?colour=${group.colour.id}`}
               className="inline-flex rounded-full border hairline px-6 py-3 text-xs font-semibold uppercase tracking-wider text-ink transition-colors hover:border-signal hover:text-signal"

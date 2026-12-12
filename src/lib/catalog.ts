@@ -12,18 +12,13 @@ import {
   MENU_LINKS,
   type SiteLink,
 } from "./site-links";
-import { SITE_TEXT, TEXT_GROUPS, textDocId, textField, type SiteTextValues } from "./site-text";
+import { SITE_TEXT, TEXT_GROUPS, textDocId, textField, fillText, siteText as wordingFor, type SiteTextValues } from "./site-text";
 import { testPrice } from "./test-mode";
 import { coloursOf, designKey } from "./color-swatches";
 import { PRODUCT_ORDER } from "./product-order";
 
 /** A product or collection is in the shop unless "Show in shop" is turned off (the Studio's eye) */
 const SHOWN = "showInShop != false";
-
-const FREE_SHIPPING = /free\s+(express\s+)?shipping/i;
-
-/** Ticker lines about the shop, after the Studio's own */
-const SHOP_CAPTIONS = ["🪷 Elegance woven for every occasion", "💬 Need help choosing? Chat with us on WhatsApp"];
 import { DEFAULT_THEME, isThemeId, type ThemeId } from "./theme";
 import type { Category, Product, ProductFilters, ProductSort } from "@/types";
 
@@ -352,7 +347,8 @@ export type SiteSettings = {
   facebookUrl: string;
   youtubeUrl: string;
   shippingFee: number;
-  freeShippingThreshold: number;
+  /** Pieces in one order that make its delivery free (lib/shipping.ts) */
+  freeShippingItems: number;
   autoBookShipment: boolean;
   courierChoice: "recommended" | "cheapest" | "fastest" | "rated";
   announcements: string[];
@@ -386,7 +382,7 @@ const DEFAULT_SETTINGS: SiteSettings = {
   facebookUrl: "",
   youtubeUrl: "",
   shippingFee: 99,
-  freeShippingThreshold: 2000,
+  freeShippingItems: 2,
   autoBookShipment: true,
   courierChoice: "recommended",
   announcements: [],
@@ -412,7 +408,7 @@ export async function getSiteSettings(): Promise<SiteSettings> {
       ...*[_id == "siteSettings"][0]{
         storeName, tagline, "logo": logo.asset->url, whatsappNumber, whatsappDefaultMessage, displayPhone, supportEmail,
         location, supportHours, footerAbout, instagramUrl, facebookUrl, youtubeUrl,
-        shippingFee, freeShippingThreshold, autoBookShipment, courierChoice,
+        shippingFee, freeShippingItems, autoBookShipment, courierChoice,
         "menuLinks": menuLinks[defined(label) && defined(href)]{ label, href },
         footerQuickTitle, "footerQuickLinks": footerQuickLinks[defined(label) && defined(href)]{ label, href },
         footerPolicyTitle, "footerPolicyLinks": footerPolicyLinks[defined(label) && defined(href)]{ label, href },
@@ -438,12 +434,12 @@ export async function getSiteSettings(): Promise<SiteSettings> {
   }
   settings.text = text;
   if (!isThemeId(settings.siteTheme)) settings.siteTheme = DEFAULT_THEME;
-  /* The shop doesn't advertise free shipping (the rule at checkout stays): its ticker line and badge are left out */
-  // Its payment line gives way to captions about the shop itself; the Studio's other lines come first
-  const kept = settings.announcements.filter((line) => !FREE_SHIPPING.test(line) && !/razorpay/i.test(line));
-  settings.announcements = [...new Set([...kept, ...SHOP_CAPTIONS])];
-  settings.trustBadges = settings.trustBadges.filter((badge) => !FREE_SHIPPING.test(badge.title));
-  if (testPrice) settings.freeShippingThreshold = 0;
+  if (testPrice) settings.freeShippingItems = 1;
+  // The delivery offer leads the announcement strip, worded from the setting so the two always agree
+  if (settings.freeShippingItems > 1) {
+    const offer = fillText(wordingFor(text, "header.freeDelivery"), { count: settings.freeShippingItems });
+    settings.announcements = [offer, ...settings.announcements];
+  }
   const phoneDigits = settings.displayPhone.replace(/[^\d+]/g, "");
   settings.phoneLink = phoneDigits ? `tel:${phoneDigits}` : "";
   return settings;
@@ -460,18 +456,14 @@ export type PolicyPageContent = {
   sections: PageSection[];
 };
 
-export async function getPolicyPage(slug: string): Promise<PolicyPageContent | null> {
-  const page = await fetchContent<PolicyPageContent | null>(
+export function getPolicyPage(slug: string): Promise<PolicyPageContent | null> {
+  return fetchContent<PolicyPageContent | null>(
     `*[_type == "policyPage" && slug.current == $slug][0]{
       title, "intro": coalesce(intro, ""), "updatedDate": coalesce(updatedDate, ""),
       "sections": coalesce(sections[]{ "title": coalesce(title, ""), "content": coalesce(content, "") }, [])
     }`,
     { slug }
   );
-  if (!page) return page;
-  // The free-shipping line goes with the ticker and badge (see getSiteSettings)
-  const kept = (text: string) => text.split("\n").filter((line) => !FREE_SHIPPING.test(line)).join("\n");
-  return { ...page, sections: page.sections.map((s) => ({ ...s, content: kept(s.content) })) };
 }
 
 export type ContactPageContent = PolicyPageContent & { whatsappButtonText: string; mapsUrl: string };

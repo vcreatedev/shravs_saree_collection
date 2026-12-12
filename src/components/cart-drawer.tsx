@@ -8,10 +8,13 @@ import { useCartStore, cartSubtotal, refreshCartPrices } from "@/store/cart-stor
 import { formatPrice } from "@/lib/utils";
 import { useMounted } from "@/lib/use-mounted";
 import { setPageScrollLocked } from "@/lib/scroll-lock";
-import { useText } from "@/components/site-settings";
+import { useSiteSettings, useText } from "@/components/site-settings";
+import { fillText } from "@/lib/site-text";
+import { shippingFor } from "@/lib/shipping";
 
 export function CartDrawer() {
   const t = useText();
+  const settings = useSiteSettings();
   const isOpen = useCartStore((s) => s.isOpen);
   const close = useCartStore((s) => s.close);
   const items = useCartStore((s) => s.items);
@@ -52,6 +55,7 @@ export function CartDrawer() {
   if (!mounted) return null;
   const subtotal = cartSubtotal(items);
   const totalCount = items.reduce((acc, item) => acc + item.quantity, 0);
+  const shipping = shippingFor(totalCount, settings);
 
   return (
     <div
@@ -82,7 +86,7 @@ export function CartDrawer() {
         <div className="flex items-center justify-between border-b border-gold/20 px-6 py-5 bg-paper flex-shrink-0">
           <div className="flex items-baseline gap-2">
             <h2 className="font-display text-2xl font-semibold text-signal tracking-tight">{t("bag.title")}</h2>
-            <span className="font-serif text-sm font-semibold text-gold tracking-wide">({totalCount})</span>
+            <span className="text-sm font-semibold text-gold tracking-wide">({totalCount})</span>
           </div>
           <button
             ref={closeBtnRef}
@@ -98,7 +102,7 @@ export function CartDrawer() {
         {/* Free Shipping & Authenticity Proposition Strip */}
         <div className="flex items-center justify-center gap-2 border-b border-gold/20 bg-cream px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-ink-soft flex-shrink-0">
           <Sparkles className="h-3.5 w-3.5 text-gold flex-shrink-0" />
-          <span>{t("bag.strip")}</span>
+          <span>{fillText(t("bag.strip"), { count: String(settings.freeShippingItems) })}</span>
         </div>
 
         {/* Body / Scrollable Items */}
@@ -145,7 +149,7 @@ export function CartDrawer() {
                         <Link
                           href={`/product/${item.slug}`}
                           onClick={close}
-                          className="font-serif text-sm font-semibold text-ink line-clamp-2 hover:text-signal transition-colors"
+                          className="text-sm font-semibold text-ink line-clamp-2 hover:text-signal transition-colors"
                         >
                           {item.name}
                         </Link>
@@ -191,7 +195,7 @@ export function CartDrawer() {
                       </div>
 
                       {/* Line Price */}
-                      <p className="font-serif text-sm font-bold text-signal">
+                      <p className="text-sm font-bold text-signal">
                         {formatPrice(item.price * item.quantity)}
                       </p>
                     </div>
@@ -206,9 +210,18 @@ export function CartDrawer() {
         {items.length > 0 && (
           <div className="border-t border-gold/20 bg-paper px-6 py-5 flex-shrink-0 shadow-[0_-10px_20px_rgba(0,0,0,0.03)]">
             <div className="mb-1 flex items-center justify-between text-sm">
-              <span className="font-serif text-ink-soft">{t("bag.subtotal")}</span>
-              <span className="font-serif text-lg font-bold text-signal">{formatPrice(subtotal)}</span>
+              <span className="text-ink-soft">{t("bag.subtotal")}</span>
+              <span className="text-lg font-bold text-signal">{formatPrice(subtotal)}</span>
             </div>
+            <div className="mb-1 flex items-center justify-between text-sm">
+              <span className="text-ink-soft">{t("bag.delivery")}</span>
+              <span className="font-semibold text-ink">{shipping === 0 ? t("bag.deliveryFree") : formatPrice(shipping)}</span>
+            </div>
+            {shipping > 0 && (
+              <p className="mb-1 text-xs font-medium text-gold">
+                {fillText(t("bag.addForFree"), { count: String(settings.freeShippingItems - totalCount) })}
+              </p>
+            )}
             <p className="text-[11.5px] text-ink-soft/75">
               {t("bag.shippingNote")}
             </p>

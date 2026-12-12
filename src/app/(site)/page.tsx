@@ -13,7 +13,6 @@ import type { HomeSection } from "@/lib/home-layout";
 import { SHOP_COLOURS, coloursOf } from "@/lib/color-swatches";
 import { FindYourColour } from "@/components/shop/find-your-colour";
 import { HeroCarousel } from "@/components/shop/hero-carousel";
-import { HeroShowcase } from "@/components/shop/hero-showcase";
 import { CategoryTiles } from "@/components/shop/category-tiles";
 import { FollowInstagram } from "@/components/shop/follow-instagram";
 import { ProductRailSection } from "@/components/shop/home-sections";
@@ -51,22 +50,12 @@ export default async function Home() {
     }
   }
 
-  /* The hero shows the newest pieces in stock (then the rest, if there are few new ones); with
-     fewer than 3 to show, the Studio's hero photos take its place. */
-  const showcase = [...new Map([...newArrivals, ...inStock].map((p) => [p.id, p])).values()]
-    .filter((p) => p.stock > 0 && p.images[0])
-    .slice(0, 6);
-
   /* Sections in the Studio's order (Homepage → Layout); headings it leaves empty use the
      site's own wording (lib/home-layout.ts). */
   const render = (section: HomeSection) => {
     switch (section.kind) {
       case "hero":
-        return showcase.length >= 3 && heroSlides[0] ? (
-          <HeroShowcase words={heroSlides[0]} products={showcase} instagramUrl={settings.instagramUrl} />
-        ) : (
-          <HeroCarousel slides={heroSlides} />
-        );
+        return <HeroCarousel slides={heroSlides} underHeader={layout[0].kind === "hero"} />;
       case "newArrivals":
         return (
           <ProductRailSection
