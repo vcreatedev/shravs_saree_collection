@@ -235,7 +235,8 @@ export type CategoryOption = {
   slug: string;
 };
 export const loadCategories = (client: SanityClient) =>
-  client.fetch<CategoryOption[]>(`*[_type == "category"] | order(orderRank asc, title asc) { _id, title, "slug": slug.current }`);
+  // Published ones only: a product linked to a category's draft copy blocks that category's Publish
+  client.fetch<CategoryOption[]>(`*[_type == "category" && !(_id in path("drafts.**"))] | order(orderRank asc, title asc) { _id, title, "slug": slug.current }`);
 
 export type ProductOption = {
   _id: string;
