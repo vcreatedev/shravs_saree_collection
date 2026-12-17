@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type FocusEvent } from "react";
 import { getPublishedId, useClient, useDocumentOperation, useFormValue, type ReferenceInputProps } from "sanity";
 import { productDefaultsFor } from "@/lib/product-defaults";
 
@@ -31,5 +31,13 @@ export function CategoryDefaultsInput(props: ReferenceInputProps) {
       .catch(() => {});
   }, [client, patch, ref]);
 
-  return props.renderDefault(props);
+  // Sanity only lists the collections from the arrow button; a tap on the empty search box (a phone's usual move) opens the list too
+  const openList = (event: FocusEvent<HTMLDivElement>) => {
+    const box = event.target;
+    if (box instanceof HTMLInputElement && box.dataset.testid === "autocomplete" && !box.value) {
+      box.closest('[data-ui="TextInput"]')?.querySelector("button")?.click();
+    }
+  };
+
+  return <div onFocus={openList}>{props.renderDefault(props)}</div>;
 }
