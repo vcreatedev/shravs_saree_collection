@@ -677,7 +677,7 @@ export function ProductCreatorDialog({ open, onClose, photos, client, onSuccess,
                       onClick={() => setPreviewColour(i)}
                     >
                       <Stack gap={3}>
-                        <Flex gap={2} align="center">
+                        <Flex gap={2} align="center" wrap="wrap">
                           <span
                             draggable
                             onDragStart={(e) => {
@@ -693,7 +693,7 @@ export function ProductCreatorDialog({ open, onClose, photos, client, onSuccess,
                           <Text size={1} weight="semibold" style={{ color: ink }}>
                             {i + 1}
                           </Text>
-                          <Box flex={1}>
+                          <Box flex={1} style={{ minWidth: 130 }}>
                             <Select
                               value={c.name}
                               aria-label="Colour name"
@@ -713,19 +713,20 @@ export function ProductCreatorDialog({ open, onClose, photos, client, onSuccess,
                           </Box>
                           {/* For a collection in sizes: the size, when the sizes differ by colour */}
                           {Boolean(category?.sizes?.length) && (
-                            <Select
-                              value={c.size}
-                              aria-label="Size of this dress"
-                              style={{ width: 96 }}
-                              onChange={(e) => updateColour(c.key, { size: e.currentTarget.value })}
-                            >
-                              <option value="">Size…</option>
-                              {ALL_SIZES.map((size) => (
-                                <option key={size} value={size}>
-                                  {size}
-                                </option>
-                              ))}
-                            </Select>
+                            <Box style={{ width: 96 }}>
+                              <Select
+                                value={c.size}
+                                aria-label="Size of this dress"
+                                onChange={(e) => updateColour(c.key, { size: e.currentTarget.value })}
+                              >
+                                <option value="">Size…</option>
+                                {ALL_SIZES.map((size) => (
+                                  <option key={size} value={size}>
+                                    {size}
+                                  </option>
+                                ))}
+                              </Select>
+                            </Box>
                           )}
                           <Flex gap={1} align="center">
                             <Checkbox
