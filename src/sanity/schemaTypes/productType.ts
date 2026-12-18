@@ -240,7 +240,7 @@ export const productType = defineType({
               name: "sizes",
               title: "Sizes and stock",
               type: "array",
-              description: "Write how many pieces you have in each size. Leave a size empty if this colour doesn't come in it. 0 shows it as sold out.",
+              description: "Write how many pieces you have in each size. Tap × on a size this colour doesn't come in (Add a size brings it back). 0 shows it as sold out.",
               of: [sizeOption],
               components: { field: ColourSizesField, input: ColourSizesInput },
               // With sizes in any colour the shop ignores the product's Sizes, so one without would sell with no size
