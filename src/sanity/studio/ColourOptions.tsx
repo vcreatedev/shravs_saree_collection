@@ -1,9 +1,10 @@
-import { createContext, useContext, type ComponentProps } from "react";
+import { createContext, useContext, useEffect, useState, type ComponentProps } from "react";
 import {
   insert,
   set,
   setIfMissing,
   unset,
+  useClient,
   useFormValue,
   type ArrayFieldProps,
   type ArrayOfObjectsInputProps,
@@ -62,9 +63,33 @@ export function ColourNameInput(props: StringInputProps) {
 export const isShopColour = (name: unknown) =>
   !name || SHOP_COLOURS.some((c) => c.name === name) || "Pick one of the shop's colours (Multicolour for prints and designs)";
 
+/** The sizes a colour offers boxes for: the collection's, as the product form passes them down; else fetched here
+ *  from the product's collection; else the names in the product's own size list (filled in from the collection).
+ *  The pop-up then never depends on the form's fetch having arrived. */
+function useOfferedSizes() {
+  const fromForm = useContext(CollectionSizes);
+  const ref = (useFormValue(["category"]) as { _ref?: string } | undefined)?._ref;
+  const productSizes = useFormValue(["sizes"]) as { size?: string }[] | undefined;
+  const client = useClient({ apiVersion: "2026-02-01" });
+  const [fetched, setFetched] = useState<{ ref: string; sizes: string[] } | null>(null);
+  useEffect(() => {
+    if (!ref || fromForm.length) return;
+    let live = true;
+    client
+      .fetch<string[] | null>('*[_id in [$id, "drafts." + $id]][0].sizes', { id: ref })
+      .then((sizes) => live && setFetched({ ref, sizes: sizes ?? [] }), () => {});
+    return () => {
+      live = false;
+    };
+  }, [client, ref, fromForm.length]);
+  if (fromForm.length) return fromForm;
+  if (fetched?.ref === ref && fetched.sizes.length) return fetched.sizes;
+  return ref ? (productSizes ?? []).flatMap((s) => (s.size ? [s.size] : [])) : [];
+}
+
 /** A colour's sizes. Sarees don't show them; before a collection is picked, a note says where they come from. */
 export function ColourSizesField(props: ArrayFieldProps) {
-  const offered = useContext(CollectionSizes);
+  const offered = useOfferedSizes();
   const collection = useFormValue(["category"]);
   if (offered.length || props.value?.length) return props.renderDefault(props);
   if (collection) return null;
@@ -83,7 +108,7 @@ export function ColourSizesField(props: ArrayFieldProps) {
 /** A colour's sizes and the stock of each. Writing the first also clears the product's own size list while it is
  *  as the collection filled it in (no stock yet): a product has its sizes in one place or the other. */
 export function ColourSizesInput(props: ArrayOfObjectsInputProps) {
-  const offered = useContext(CollectionSizes);
+  const offered = useOfferedSizes();
   const patchProduct = useContext(PatchProduct);
   const productSizes = useFormValue(["sizes"]) as { stockQuantity?: number }[] | undefined;
   const value = (props.value ?? []) as { _key: string; size?: string; stockQuantity?: number }[];
