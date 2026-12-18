@@ -12,7 +12,7 @@ import {
   type Path,
   type StringInputProps,
 } from "sanity";
-import { Box, Button, Flex, Select, Stack } from "@sanity/ui";
+import { Box, Button, Flex, Select, Stack, Text } from "@sanity/ui";
 import { AddIcon } from "@sanity/icons/Add";
 import { CheckmarkIcon } from "@sanity/icons/Checkmark";
 import { SHOP_COLOURS, shadeOf } from "@/lib/color-swatches";
@@ -62,9 +62,22 @@ export function ColourNameInput(props: StringInputProps) {
 export const isShopColour = (name: unknown) =>
   !name || SHOP_COLOURS.some((c) => c.name === name) || "Pick one of the shop's colours (Multicolour for prints and designs)";
 
-/** A colour's sizes. Sarees don't show them. */
+/** A colour's sizes. Sarees don't show them; before a collection is picked, a note says where they come from. */
 export function ColourSizesField(props: ArrayFieldProps) {
-  return useContext(CollectionSizes).length || props.value?.length ? props.renderDefault(props) : null;
+  const offered = useContext(CollectionSizes);
+  const collection = useFormValue(["category"]);
+  if (offered.length || props.value?.length) return props.renderDefault(props);
+  if (collection) return null;
+  return (
+    <Stack gap={2}>
+      <Text size={1} weight="semibold">
+        Sizes and stock
+      </Text>
+      <Text size={1} muted>
+        Pick the product&apos;s Collection / Category first (near the top). Its sizes then show here to write the stock of each. Sarees have none.
+      </Text>
+    </Stack>
+  );
 }
 
 /** A colour's sizes and the stock of each. Writing the first also clears the product's own size list while it is
