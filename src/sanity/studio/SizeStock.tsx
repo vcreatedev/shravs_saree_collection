@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Label, Select, Stack, TextInput } from "@sanity/ui";
+import { Select, Stack, Text, TextInput } from "@sanity/ui";
 import { ALL_SIZES, inSizeOrder } from "@/lib/product-defaults";
 
 /* A colour's sizes, as one small box per size to write its stock in: a number means the colour comes in
@@ -28,9 +28,9 @@ export function SizeStock({
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(64px, 1fr))", gap: 10 }}>
         {shown.map((size) => (
           <Stack key={size} gap={2} as="label">
-            <Label as="span" size={1} style={{ color: ink }}>
+            <Text as="span" size={1} weight="semibold" style={{ color: ink }}>
               {size}
-            </Label>
+            </Text>
             <TextInput
               inputMode="numeric"
               placeholder="–"

@@ -213,13 +213,7 @@ export const productType = defineType({
         "Every product has a colour: add it here once, with all its sizes inside it, then any other colours it comes in, in the order shoppers see them (drag to reorder). Colour 1 shows the Product Photos, the others their own.",
       components: { input: ColoursInput },
       validation: (rule) =>
-        rule.custom((list) => {
-          const colours = (list ?? []) as { name?: string; sizes?: unknown[] }[];
-          if (!colours.length) return "Every product needs its colour: press Add the colour";
-          // With sizes in any colour the shop ignores the product's Sizes, so one without would sell with no size
-          const missing = colours.some((c) => c.sizes?.length) ? colours.filter((c) => !c.sizes?.length).map((c) => c.name || "Untitled") : [];
-          return missing.length ? `Write the sizes in every colour, or in none. No sizes yet: ${[...new Set(missing)].join(", ")}` : true;
-        }),
+        rule.custom((list) => ((list as unknown[] | undefined)?.length ? true : "Every product needs its colour: press Add the colour")),
       of: [
         defineArrayMember({
           type: "object",
@@ -249,6 +243,13 @@ export const productType = defineType({
               description: "Write how many pieces you have in each size. Leave a size empty if this colour doesn't come in it. 0 shows it as sold out.",
               of: [sizeOption],
               components: { field: ColourSizesField, input: ColourSizesInput },
+              // With sizes in any colour the shop ignores the product's Sizes, so one without would sell with no size
+              validation: (rule) =>
+                rule.custom((sizes, { document }) =>
+                  !sizes?.length && ((document?.variants ?? []) as { sizes?: unknown[] }[]).some((v) => v.sizes?.length)
+                    ? "Write this colour's sizes too: the other colours have theirs."
+                    : true
+                ),
             }),
             defineField({
               name: "price",
