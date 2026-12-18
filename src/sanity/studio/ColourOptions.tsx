@@ -61,7 +61,7 @@ export function ColourNameInput(props: StringInputProps) {
 export const isShopColour = (name: unknown) =>
   !name || SHOP_COLOURS.some((c) => c.name === name) || "Pick one of the shop's colours (Multicolour for prints and designs)";
 
-/** A colour's size, for a product whose colours are each one dress in one size. Sarees don't show it. */
+/** A colour's size, for a product whose sizes differ by colour. Sarees don't show it. */
 export function ColourSizeField(props: StringFieldProps) {
   return useContext(ReadyToWear) || props.value ? props.renderDefault(props) : null;
 }

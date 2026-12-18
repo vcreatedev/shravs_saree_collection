@@ -231,13 +231,13 @@ export const productType = defineType({
               type: "array",
               components: { input: ColourPhotosInput },
               of: [defineArrayMember({ type: "image" })],
-              description: "Shown when a shopper picks this colour. Leave empty to show the product's photos.",
+              description: "Shown when a shopper picks this colour. Leave empty to show this colour's photos from its other sizes, or else the product's photos.",
             }),
             defineField({
               name: "size",
               title: "Size",
               type: "string",
-              description: "Only when this colour is one dress in one size: shoppers see the size with its photo. Sizes that come in every colour go in the product's Sizes instead.",
+              description: "When the sizes differ by colour: shoppers see it after picking this colour. Another size in this colour? Add the colour again with that size and its stock; no photos needed. Sizes that come in every colour go in the product's Sizes instead.",
               components: { field: ColourSizeField, input: ColourSizeInput },
             }),
             defineField({

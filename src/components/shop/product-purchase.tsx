@@ -40,7 +40,7 @@ export function ProductPurchase({ product, family = [], video }: { product: Prod
   const firstSize = sizes.find((s) => s.stock > 0)?.key ?? sizes[0]?.key;
   const [sizeKey, setSizeKey] = useState(firstSize);
   const size = sizes.find((s) => s.key === sizeKey);
-  // The chosen size: the colour's own when each colour is one dress in one size, else the one picked from the list
+  // The chosen size: the colour's own when the sizes differ by colour, else the one picked from the list
   const sizeName = variant?.size ?? size?.size;
   // One swatch per colour name: several dresses can share it, told apart by size, then by photo
   const colourNames = [...new Set(variants.map((v) => v.name))];
@@ -105,9 +105,10 @@ export function ProductPurchase({ product, family = [], video }: { product: Prod
     setSizeKey(firstSize);
   }
 
-  // The chosen colour's own sizes, or the product's list
-  const sizeOptions = inColour.some((v) => v.size)
-    ? ALL_SIZES.filter((name) => inColour.some((v) => v.size === name)).map((name) => {
+  // The chosen colour's own sizes, smallest first and the shop's own added sizes last, or the product's list
+  const colourSizes = [...new Set([...ALL_SIZES, ...inColour.flatMap((v) => v.size || [])])].filter((name) => inColour.some((v) => v.size === name));
+  const sizeOptions = colourSizes.length > 0
+    ? colourSizes.map((name) => {
         const dresses = inColour.filter((v) => v.size === name);
         return { key: name, name, here: name === variant?.size, out: dresses.every((v) => v.stock === 0), pick: () => selectFrom(dresses) };
       })
