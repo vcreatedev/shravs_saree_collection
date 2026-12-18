@@ -7,7 +7,7 @@ import { ProductPreview } from "./ProductPreview";
    edited (open it side by side with the form to watch changes land). */
 
 type ImageValue = { asset?: { _ref?: string } };
-type Variant = { name?: string; images?: ImageValue[]; hex?: string; stockQuantity?: number };
+type Variant = { name?: string; images?: ImageValue[]; hex?: string; price?: number; stockQuantity?: number };
 type ProductDoc = {
   title?: string;
   productCode?: string;
@@ -68,7 +68,7 @@ export function ProductPreviewView({ document }: { document: { displayed: Produc
           category={categoryRef ? category : undefined}
           code={doc.productCode}
           title={doc.title}
-          price={doc.price}
+          price={selected?.price || doc.price}
           mrp={doc.originalPrice}
           photos={photos}
           colours={variants.map((v) => ({ name: v.name || "Unnamed colour", image: url(v.images?.[0]) ?? photos[0], hex: v.hex }))}

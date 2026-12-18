@@ -248,6 +248,13 @@ export const productType = defineType({
               components: { field: ColourSizeField, input: ColourSizeInput },
             }),
             defineField({
+              name: "price",
+              title: "Price (INR ₹)",
+              type: "number",
+              description: "Only when this colour or size costs more or less. Leave empty: it sells at the product's Selling Price.",
+              validation: (rule) => rule.positive().error("Price must be a positive number, or empty for the product's price"),
+            }),
+            defineField({
               name: "hex",
               title: "Swatch Colour",
               type: "string",
@@ -265,11 +272,11 @@ export const productType = defineType({
             }),
           ],
           preview: {
-            select: { title: "name", media: "images.0", size: "size", hex: "hex", stock: "stockQuantity" },
-            prepare: ({ title, media, size, hex, stock }) => ({
+            select: { title: "name", media: "images.0", size: "size", price: "price", hex: "hex", stock: "stockQuantity" },
+            prepare: ({ title, media, size, price, hex, stock }) => ({
               title,
               media,
-              subtitle: [size && `Size ${size}`, hex, stock ? `${stock} in stock` : "Sold out"].filter(Boolean).join(" · "),
+              subtitle: [size && `Size ${size}`, price && `₹${Number(price).toLocaleString("en-IN")}`, hex, stock ? `${stock} in stock` : "Sold out"].filter(Boolean).join(" · "),
             }),
           },
         }),

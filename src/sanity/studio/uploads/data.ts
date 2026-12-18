@@ -261,7 +261,7 @@ export const loadProducts = (client: SanityClient) =>
 
 /** A colour of a new product: its name, its one photo and its swatch colour (#RRGGBB) */
 /** a colour; without a photo it shows the product's photos, and `stock` (pieces) overrides in stock / sold out */
-export type NewColour = { name: string; inStock: boolean; photoId: string | null; hex?: string; size?: string; stock?: number };
+export type NewColour = { name: string; inStock: boolean; photoId: string | null; hex?: string; size?: string; price?: number; stock?: number };
 
 export type NewProductPayload = {
   title: string;
@@ -365,6 +365,7 @@ export async function createProductFromPhotos(client: SanityClient, data: NewPro
             ...(c.photoId ? { images: [{ _type: "image", _key: crypto.randomUUID().slice(0, 12), asset: { _type: "reference", _ref: c.photoId } }] } : {}),
             ...(c.hex ? { hex: c.hex } : {}),
             ...(c.size ? { size: c.size } : {}),
+            ...(c.price ? { price: c.price } : {}),
           })),
         }
       : {}),

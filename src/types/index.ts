@@ -36,6 +36,8 @@ export type ProductVariant = {
   key: string;
   name: string;
   size?: string | null;
+  /** What this colour sells for: its own price, or the product's */
+  price: number;
   hex: string | null;
   images: string[];
   stock: number;
@@ -55,7 +57,10 @@ export type Product = {
   code: string;
   productCode?: string;
   description: string;
+  /** With colours at different prices, the lowest one in stock */
   price: number;
+  /** The colours differ in price, so `price` is shown as "From" */
+  priceFrom: boolean;
   compareAtPrice: number | null;
   /** Photo URLs, main photo first. */
   images: string[];

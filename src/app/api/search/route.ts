@@ -10,6 +10,9 @@ export type SearchItem = {
   slug: string;
   name: string;
   price: number;
+  priceFrom: boolean;
+  /** Only when a colour has its own price, for the bag's saved prices (store/cart-store) */
+  colours?: { key: string; name: string; size?: string | null; price: number }[];
   compareAtPrice: number | null;
   image: string | null;
   soldOut: boolean;
@@ -24,6 +27,10 @@ export async function GET() {
     slug: p.slug,
     name: p.name,
     price: p.price,
+    priceFrom: p.priceFrom,
+    colours: p.variants.some((v) => v.price !== p.price)
+      ? p.variants.map(({ key, name, size, price }) => ({ key, name, size, price }))
+      : undefined,
     compareAtPrice: p.compareAtPrice,
     image: p.images[0] ?? null,
     soldOut: p.stock === 0,

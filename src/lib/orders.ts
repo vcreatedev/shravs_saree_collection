@@ -4,9 +4,8 @@ import { client } from "@/sanity/client";
 import { dataset } from "@/sanity/env";
 import { writeClient } from "@/sanity/write-client";
 import { generateOrderNumber } from "./utils";
-import { getSiteSettings } from "./catalog";
+import { getSiteSettings, priceOf } from "./catalog";
 import { shippingFor } from "./shipping";
-import { testPrice } from "./test-mode";
 import { bookShipment, cancelShipment, STAGE_FOR_COURIER_STATUS } from './shiprocket';
 import { sendOrderCancelledEmail } from './email';
 import { getRazorpayClient } from './razorpay';
@@ -39,7 +38,7 @@ type ProductForOrder = {
   packageCm: OrderLine["packageCm"] | null;
   image: string | null;
   sizes: { _key: string; size: string; stockQuantity: number | null }[] | null;
-  variants: { _key: string; name: string; size: string | null; image: string | null; stockQuantity: number | null }[] | null;
+  variants: { _key: string; name: string; size: string | null; price: number | null; image: string | null; stockQuantity: number | null }[] | null;
 };
 
 type StockKeys = { sizeKey?: string; variantKey?: string };
@@ -76,7 +75,7 @@ export async function createPendingOrder(lines: CartLine[], address: CheckoutAdd
     _id, title, "slug": slug.current, productCode, price, inStock, stockQuantity, weightKg, packageCm,
     "image": images[0].asset->url,
     sizes[]{ _key, size, stockQuantity },
-    variants[]{ _key, name, size, "image": images[0].asset->url, stockQuantity }
+    variants[]{ _key, name, size, price, "image": images[0].asset->url, stockQuantity }
   }`;
   const products = await writeClient.fetch<ProductForOrder[]>(query, { ids });
   // The dev site also sells the live products it shows (lib/catalog.ts): it
@@ -107,7 +106,7 @@ export async function createPendingOrder(lines: CartLine[], address: CheckoutAdd
       code: product.productCode ?? "",
       name: product.title,
       image: variant?.image || product.image || "",
-      price: testPrice ?? product.price,
+      price: priceOf(product.price, variant),
       quantity: line.quantity,
       ...(variant ? { color: variant.name } : {}),
       ...(line.size ? { size: line.size } : {}),

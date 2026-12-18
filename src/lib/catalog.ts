@@ -109,7 +109,7 @@ const PRODUCT_PROJECTION = `{
   "videoUrl": coalesce(videoUrl, null),
   "videoFirst": videoFirst == true,
   color,
-  "variants": variants[defined(name)]{ "key": _key, name, size, hex, "images": coalesce(images[].asset->url, []), "stock": coalesce(stockQuantity, 0) },
+  "variants": variants[defined(name)]{ "key": _key, name, size, price, hex, "images": coalesce(images[].asset->url, []), "stock": coalesce(stockQuantity, 0) },
   "sizes": sizes[]{ "key": _key, size, "stock": coalesce(stockQuantity, 0) },
   "available": coalesce(inStock, true),
   "stockQuantity": coalesce(stockQuantity, 0),
@@ -121,9 +121,9 @@ const PRODUCT_PROJECTION = `{
   "place": ${PRODUCT_ORDER}
 }`;
 
-type RawProduct = Omit<Product, "stock" | "details" | "variants" | "sizes" | "images" | "category"> & {
+type RawProduct = Omit<Product, "stock" | "details" | "variants" | "sizes" | "images" | "category" | "priceFrom"> & {
   images: string[] | null;
-  variants: Product["variants"] | null;
+  variants: (Omit<Product["variants"][number], "price"> & { price: number | null })[] | null;
   sizes: Product["sizes"] | null;
   available: boolean;
   stockQuantity: number;
@@ -146,8 +146,18 @@ const DETAIL_LABELS = [
 
 const NO_CATEGORY: Category = { id: "", name: "", slug: "", image: null };
 
+/** What a piece sells for: its colour's own price, or the product's when the colour has none. Orders charge by it too. */
+export const priceOf = (price: number, colour?: { price?: number | null }) => testPrice ?? (colour?.price || price);
+
 function toProduct(raw: RawProduct): Product {
-  const variants = (raw.variants ?? []).map((v) => ({ ...v, images: v.images.filter(Boolean), stock: Math.max(0, v.stock) }));
+  const variants = (raw.variants ?? []).map((v) => ({
+    ...v,
+    price: priceOf(raw.price, v),
+    images: v.images.filter(Boolean),
+    stock: Math.max(0, v.stock),
+  }));
+  const left = variants.filter((v) => v.stock > 0);
+  const prices = (left.length > 0 ? left : variants).map((v) => v.price);
   // Colours with a size each are whole dresses: the product's own size list doesn't apply to them
   const sizes = variants.some((v) => v.size) ? [] : (raw.sizes ?? []).filter((s) => s.size);
   // Each size's or colour's own stock when it has them (with both, whichever runs out first)
@@ -156,7 +166,8 @@ function toProduct(raw: RawProduct): Product {
   const pieces = bySize === null && byColour === null ? raw.stockQuantity : Math.min(bySize ?? Infinity, byColour ?? Infinity);
   return {
     ...raw,
-    price: testPrice ?? raw.price,
+    price: prices.length > 0 ? Math.min(...prices) : priceOf(raw.price),
+    priceFrom: new Set(prices).size > 1,
     images: (raw.images ?? []).filter(Boolean),
     variants,
     sizes: sizes.map((s) => ({ ...s, stock: Math.max(0, s.stock) })),

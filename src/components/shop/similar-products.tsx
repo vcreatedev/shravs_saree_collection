@@ -9,7 +9,7 @@ import { formatPrice } from "@/lib/utils";
 import { getSwatchColor } from "@/lib/color-swatches";
 import type { Product } from "@/types";
 import { COLLECTION_PARAM, productHref, useQuickAdd, type ProductCollection } from "./product-card";
-import { useText } from "@/components/site-settings";
+import { usePriceText, useText } from "@/components/site-settings";
 
 // How far one arrow press scrolls the row.
 const ARROW_STEP_PX = 320;
@@ -30,6 +30,7 @@ const ARROW_CLASS =
  * it. */
 function SimilarCard({ product, from }: { product: Product; from: ProductCollection | null }) {
   const t = useText();
+  const priceText = usePriceText();
   const images = product.images;
   const { busy, quickAdd, label } = useQuickAdd(product, images[0] ?? "");
   const isNew = from ? from === "new" : product.isNew;
@@ -81,7 +82,7 @@ function SimilarCard({ product, from }: { product: Product; from: ProductCollect
             {product.name}
           </h3>
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-base font-bold text-signal md:text-lg">{formatPrice(product.price)}</span>
+            <span className="text-base font-bold text-signal md:text-lg">{priceText(product)}</span>
             {compareAt && <span className="text-xs text-ink-soft line-through">{formatPrice(compareAt)}</span>}
           </div>
           {colors.length > 0 && (

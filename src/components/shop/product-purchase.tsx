@@ -10,7 +10,7 @@ import { useCartStore } from "@/store/cart-store";
 import { useWishlistStore } from "@/store/wishlist-store";
 import { formatPrice } from "@/lib/utils";
 import { buildWhatsAppLink, productInquiryMessage } from "@/lib/whatsapp";
-import { useSiteSettings, useText } from "@/components/site-settings";
+import { usePriceText, useSiteSettings, useText } from "@/components/site-settings";
 import { fillText } from "@/lib/site-text";
 import { APP_URL } from "@/lib/site-url";
 import { DeliveryCheck } from "./delivery-check";
@@ -63,10 +63,10 @@ export function ProductPurchase({ product, family = [], video }: { product: Prod
   // The colour's and the size's own stock when it has them (with both, whichever is lower)
   const availableStock = Math.min(product.stock, variant ? variant.stock : Infinity, size ? size.stock : Infinity);
   const outOfStock = availableStock === 0;
+  const priceText = usePriceText();
+  const price = variant?.price ?? product.price;
   const discount =
-    product.compareAtPrice && product.compareAtPrice > product.price
-      ? Math.round(100 - (product.price / product.compareAtPrice) * 100)
-      : null;
+    product.compareAtPrice && product.compareAtPrice > price ? Math.round(100 - (price / product.compareAtPrice) * 100) : null;
 
   const addItem = useCartStore((s) => s.addItem);
   const openCart = useCartStore((s) => s.open);
@@ -120,7 +120,7 @@ export function ProductPurchase({ product, family = [], video }: { product: Prod
       name: product.name,
       slug: product.slug,
       image: images[0] ?? "",
-      price: product.price,
+      price,
       quantity: Math.min(quantity, availableStock),
       color: variant?.name,
       size: sizeName,
@@ -177,7 +177,7 @@ export function ProductPurchase({ product, family = [], video }: { product: Prod
         </div>
 
         <div className="mt-5 flex flex-wrap items-baseline gap-3">
-          <span className="text-3xl font-semibold">{formatPrice(product.price)}</span>
+          <span className="text-3xl font-semibold">{variant ? formatPrice(price) : priceText(product)}</span>
           {discount && product.compareAtPrice && (
             <>
               <span className="text-lg text-ink-soft line-through">{formatPrice(product.compareAtPrice)}</span>

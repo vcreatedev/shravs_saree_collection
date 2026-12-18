@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
 import { useSearchStore } from "@/store/search-store";
-import { useText } from "@/components/site-settings";
+import { usePriceText, useText } from "@/components/site-settings";
 import { productHref } from "@/components/shop/product-card";
 import { setPageScrollLocked } from "@/lib/scroll-lock";
 import { fillText } from "@/lib/site-text";
@@ -34,6 +34,7 @@ export function SearchOverlay() {
   const open = useSearchStore((s) => s.open);
   const close = useSearchStore((s) => s.close);
   const t = useText();
+  const priceText = usePriceText();
   const [query, setQuery] = useState("");
   const [items, setItems] = useState<SearchItem[] | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -150,7 +151,7 @@ export function SearchOverlay() {
                     </div>
                     <p className="mt-2 text-sm font-medium text-ink">{p.name}</p>
                     <p className="text-sm text-ink-soft">
-                      {formatPrice(p.price)}
+                      {priceText(p)}
                       {p.compareAtPrice && p.compareAtPrice > p.price && (
                         <span className="ml-2 line-through opacity-70">{formatPrice(p.compareAtPrice)}</span>
                       )}

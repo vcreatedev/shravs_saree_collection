@@ -49,7 +49,7 @@ interface Props {
 
 type Details = Record<(typeof PRODUCT_DEFAULT_FIELDS)[number], string>;
 /* one photo per colour, its shop colour name, and its shade (#RRGGBB) to match the photo */
-type Colour = { key: string; name: string; inStock: boolean; photoId: string | null; hex: string; size: string };
+type Colour = { key: string; name: string; inStock: boolean; photoId: string | null; hex: string; size: string; price: string };
 
 const EMPTY_DETAILS: Details = {
   fabric: "",
@@ -377,7 +377,7 @@ export function ProductCreatorDialog({ open, onClose, photos, client, onSuccess,
   const updateColour = (key: string, change: Partial<Colour>) =>
     setColours((list) => list.map((c) => (c.key === key ? { ...c, ...change } : c)));
   const addColour = () => {
-    setColours((list) => [...list, { key: crypto.randomUUID(), name: "", inStock: true, photoId: null, hex: "", size: "" }]);
+    setColours((list) => [...list, { key: crypto.randomUUID(), name: "", inStock: true, photoId: null, hex: "", size: "", price: "" }]);
     setPreviewColour(colours.length);
     setFocus("colours");
   };
@@ -447,6 +447,7 @@ export function ProductCreatorDialog({ open, onClose, photos, client, onSuccess,
       colours.some((c) => !c.name.trim()) && "Pick every colour's name, or remove it.",
       // The same colour in another size can go without: the shop shows the photo of its other size
       colours.some((c) => !colours.some((o) => o.name === c.name && o.photoId)) && "Give every colour a photo, or remove it.",
+      colours.some((c) => c.price && !(Number(c.price) > 0)) && "A colour's price must be more than 0, or empty for the product's price.",
       category?.sizes?.length && colours.some((c) => c.size) && colours.some((c) => !c.size) && "Set a size on every colour, or on none.",
       videoUrl.trim() && !videoUrl.trim().startsWith("https://") && "The video link must start with https://",
       videoUrl.trim() &&
@@ -482,7 +483,7 @@ export function ProductCreatorDialog({ open, onClose, photos, client, onSuccess,
         photoIds: gallery,
         // In one colour: that colour, with the product's photos and stock
         colours: colours.length
-          ? colours.map((c) => ({ name: c.name, inStock: c.inStock, photoId: c.photoId, hex: c.hex || undefined, size: (category?.sizes?.length && c.size) || undefined }))
+          ? colours.map((c) => ({ name: c.name, inStock: c.inStock, photoId: c.photoId, hex: c.hex || undefined, size: (category?.sizes?.length && c.size) || undefined, price: Number(c.price) || undefined }))
           : [{ name: colour, inStock, photoId: null, hex: shadeOf(colour) || undefined, stock: stockQuantity === "" ? 1 : Number(stockQuantity) }],
       });
       onSuccess(created);
@@ -873,6 +874,21 @@ export function ProductCreatorDialog({ open, onClose, photos, client, onSuccess,
                               Pick the colour as it looks in the photo. The name fills in unless you typed one.
                             </Text>
                           </Stack>
+
+                          <Stack gap={2}>
+                            <Label as="label" htmlFor={`price-${c.key}`} size={0} style={{ color: ink }}>
+                              Price (₹), if different
+                            </Label>
+                            <TextInput
+                              id={`price-${c.key}`}
+                              type="number"
+                              min={1}
+                              placeholder={price || "Product's price"}
+                              value={c.price}
+                              onFocus={onFocus("price")}
+                              onChange={(e) => updateColour(c.key, { price: e.currentTarget.value })}
+                            />
+                          </Stack>
                         </Flex>
 
                         <Stack gap={2}>
@@ -992,7 +1008,7 @@ export function ProductCreatorDialog({ open, onClose, photos, client, onSuccess,
                 category={category?.title}
                 code={productCode}
                 title={title}
-                price={price}
+                price={shownColour?.price || price}
                 mrp={originalPrice}
                 photos={previewPhotos}
                 colours={previewColours}

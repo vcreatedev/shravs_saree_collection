@@ -105,6 +105,7 @@ export const SITE_TEXT = {
   "shop.sortNameDesc": ["shop", "Name: Z to A"],
   "shop.sortBest": ["shop", "Best Sellers"],
   "shop.soldOut": ["shop", "Sold out"],
+  "shop.priceFrom": ["shop", "From {price}"],
   "shop.newBadge": ["shop", "NEW"],
   "shop.bestSeller": ["shop", "Best Seller"],
   "shop.colors": ["shop", "Colors:"],

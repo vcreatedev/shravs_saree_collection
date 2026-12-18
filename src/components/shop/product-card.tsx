@@ -7,7 +7,7 @@ import { ShoppingBag, Heart } from "lucide-react";
 import { formatPrice } from "@/lib/utils";
 import { SHOP_COLOURS, coloursOf } from "@/lib/color-swatches";
 import { ColourDot } from "./colour-dot";
-import { useText } from "@/components/site-settings";
+import { usePriceText, useText } from "@/components/site-settings";
 import { fillText } from "@/lib/site-text";
 import type { Product } from "@/types";
 import { useCartStore } from "@/store/cart-store";
@@ -58,7 +58,7 @@ export function useQuickAdd(product: Product, image: string) {
       name: product.name,
       slug: product.slug,
       image: variant?.images[0] || image,
-      price: product.price,
+      price: variant?.price ?? product.price,
       quantity: 1,
       color: variant?.name,
       variantKey: variant?.key,
@@ -84,6 +84,7 @@ export function ProductCard({
   from?: ProductCollection | null;
 }) {
   const t = useText();
+  const priceText = usePriceText();
   const images = product.images;
   const hoverImage = images[1];
   const { busy, quickAdd, label } = useQuickAdd(product, images[0] ?? "");
@@ -171,7 +172,7 @@ export function ProductCard({
             {product.name}
           </h3>
           <div className="flex h-6 items-center gap-1.5 overflow-hidden whitespace-nowrap">
-            <span className={`font-semibold ${compact ? "text-sm" : ""}`}>{formatPrice(product.price)}</span>
+            <span className={`font-semibold ${compact ? "text-sm" : ""}`}>{priceText(product)}</span>
             {compareAt && (
               <>
                 <span className="text-[10px] text-ink-soft line-through">{formatPrice(compareAt)}</span>

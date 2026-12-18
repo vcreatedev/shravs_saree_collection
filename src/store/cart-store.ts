@@ -72,14 +72,20 @@ export const useCartStore = create<CartState>()(
  * (the server always charges the current one). Uses the site search's product index: cached, refreshed on Publish. */
 export async function refreshCartPrices(): Promise<void> {
   if (useCartStore.getState().items.length === 0) return;
-  const data: { items?: Pick<SearchItem, "slug" | "price">[] } | null = await fetch("/api/search")
+  const data: { items?: SearchItem[] } | null = await fetch("/api/search")
     .then((res) => (res.ok ? res.json() : null))
     .catch(() => null);
   if (!data?.items) return;
-  const prices = new Map(data.items.map((p) => [p.slug, p.price]));
+  const products = new Map(data.items.map((p) => [p.slug, p]));
+  const priceNow = (i: CartLine) => {
+    const product = products.get(i.slug);
+    // The line's colour, found as checkout finds it (lib/orders pieceFor)
+    const colour = product?.colours?.find((c) => (i.variantKey ? c.key === i.variantKey : c.name === i.color) && (!c.size || c.size === i.size));
+    return colour?.price ?? product?.price ?? i.price;
+  };
   const { items } = useCartStore.getState();
-  if (items.some((i) => prices.has(i.slug) && prices.get(i.slug) !== i.price)) {
-    useCartStore.setState({ items: items.map((i) => ({ ...i, price: prices.get(i.slug) ?? i.price })) });
+  if (items.some((i) => priceNow(i) !== i.price)) {
+    useCartStore.setState({ items: items.map((i) => ({ ...i, price: priceNow(i) })) });
   }
 }
 
