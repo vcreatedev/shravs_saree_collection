@@ -210,7 +210,14 @@ export const productType = defineType({
       description:
         "Every product has a colour: add it here, then any other colours it comes in, in the order shoppers see them (drag to reorder). Each has its own stock and swatch; colour 1 shows the Product Photos, the others their own.",
       components: { input: ColoursInput },
-      validation: (rule) => rule.custom((list) => ((list as unknown[] | undefined)?.length ? true : "Every product needs its colour: press Add the colour")),
+      validation: (rule) =>
+        rule.custom((list) => {
+          const colours = (list ?? []) as { name?: string; size?: string }[];
+          if (!colours.length) return "Every product needs its colour: press Add the colour";
+          // With a size on any colour the shop ignores the product's Sizes, so one without would sell with no size
+          const missing = colours.some((c) => c.size) ? colours.filter((c) => !c.size).map((c) => c.name || "Untitled") : [];
+          return missing.length ? `Set a size on every colour, or on none. No size yet: ${[...new Set(missing)].join(", ")}` : true;
+        }),
       of: [
         defineArrayMember({
           type: "object",

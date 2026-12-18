@@ -445,7 +445,9 @@ export function ProductCreatorDialog({ open, onClose, photos, client, onSuccess,
       !gallery.length && "Keep at least one photo.",
       !colours.length && !colour && "Pick the piece's colour (Multicolour for prints and designs).",
       colours.some((c) => !c.name.trim()) && "Pick every colour's name, or remove it.",
-      colours.some((c) => !c.photoId) && "Give every colour a photo, or remove it.",
+      // The same colour in another size can go without: the shop shows the photo of its other size
+      colours.some((c) => !colours.some((o) => o.name === c.name && o.photoId)) && "Give every colour a photo, or remove it.",
+      category?.sizes?.length && colours.some((c) => c.size) && colours.some((c) => !c.size) && "Set a size on every colour, or on none.",
       videoUrl.trim() && !videoUrl.trim().startsWith("https://") && "The video link must start with https://",
       videoUrl.trim() &&
         /\.(mp4|mov|avi|mkv|webm|m4v)(\?|$)/i.test(videoUrl.trim()) &&
@@ -642,6 +644,7 @@ export function ProductCreatorDialog({ open, onClose, photos, client, onSuccess,
                   Every product has a colour. In one colour: pick it here. In several: add each, with one photo shown when the
                   shopper picks it and a swatch colour to match it (picking the name sets the swatch, and the other way round).
                   Drag colours by the handle to change their order.
+                  {Boolean(category?.sizes?.length) && " Sizes differ by colour? Add a colour once for each of its sizes."}
                 </Text>
                 {!colours.length && (
                   <Select value={colour} onChange={(e) => setColour(e.currentTarget.value)} aria-label="The piece's colour">
@@ -708,7 +711,7 @@ export function ProductCreatorDialog({ open, onClose, photos, client, onSuccess,
                               ))}
                             </Select>
                           </Box>
-                          {/* For a collection in sizes: the size, when this colour is one dress in one size */}
+                          {/* For a collection in sizes: the size, when the sizes differ by colour */}
                           {Boolean(category?.sizes?.length) && (
                             <Select
                               value={c.size}
