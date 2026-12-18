@@ -12,7 +12,7 @@ export function CategoryDefaultsInput(props: ReferenceInputProps) {
   const { patch } = useDocumentOperation(id, "product");
   const ref = (props.value as { _ref?: string } | undefined)?._ref;
   const previous = useRef(ref);
-  const colourSizes = ((useFormValue(["variants"]) ?? []) as { size?: string }[]).some((v) => v.size);
+  const colourSizes = ((useFormValue(["variants"]) ?? []) as { sizes?: unknown[] }[]).some((v) => v.sizes?.length);
 
   useEffect(() => {
     if (!ref || ref === previous.current) return;

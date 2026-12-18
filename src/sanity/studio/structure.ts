@@ -3,6 +3,7 @@ import { TEXT_GROUPS, textDocId } from "../../lib/site-text";
 import { SINGLETON_TYPES } from "../schemaTypes";
 import { OrderedListPane, type OrderedListOptions } from "./OrderedListPane";
 import { ThemePane } from "./ThemePane";
+import { PIECES } from "./stock";
 
 /* Shravs Saree Collection - Studio menu, following VSN Vastraa's: one item per page of the site,
    and inside it one item per section of that page, top to bottom. Everything the site shows is
@@ -172,7 +173,7 @@ export const structure: StructureResolver = (S) =>
                 S,
                 "cat-low-stock",
                 "Low or Out of Stock",
-                '_type == "product" && (inStock == false || (count(sizes) > 0 && math::sum(sizes[].stockQuantity) <= 2) || (count(sizes) == 0 && count(variants) > 0 && math::sum(variants[].stockQuantity) <= 2) || (count(sizes) == 0 && count(variants) == 0 && coalesce(stockQuantity, 0) <= 2))'
+                `_type == "product" && (inStock == false || ${PIECES} <= 2)`
               ),
               S.divider(),
               collections(S, "cat-collections", "Collections / Categories (drag to reorder)"),

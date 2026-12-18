@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useClient } from "sanity";
 import { Box, Card, Flex, Grid, Heading, Label, Spinner, Stack, Text } from "@sanity/ui";
 import { formatINR, ORDERS_API_VERSION } from "./order-api";
+import { PIECES } from "./stock";
 import type { OrderStatus } from "@/types";
 
 /* Overview: how the shop is doing - revenue, orders to pack and ship, what
@@ -86,7 +87,7 @@ export function OverviewTool() {
           "orders": *[_type == "order" && _id in path("orders.*") && paymentStatus == "PAID"]{ total, createdAt, status, items[]{ name, quantity } },
           "lowStock": *[_type == "product"]{
             _id, title, productCode, inStock,
-            "pieces": select(count(sizes) > 0 => math::sum(sizes[].stockQuantity), count(variants) > 0 => math::sum(variants[].stockQuantity), coalesce(stockQuantity, 0))
+            "pieces": ${PIECES}
           }[inStock == false || pieces <= 2] | order(pieces asc),
           "productCount": count(*[_type == "product"])
         }`

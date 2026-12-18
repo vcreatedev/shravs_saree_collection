@@ -1,11 +1,12 @@
 import { defineArrayMember, defineField, defineType, getPublishedId } from "sanity";
-import { CHOICES, DESCRIPTIONS } from "../../lib/product-defaults";
+import { CHOICES, DESCRIPTIONS, inSizeOrder } from "../../lib/product-defaults";
 import { PhotosInput } from "../studio/uploads";
 import { codeTakenBy, nextFreeCode } from "../studio/uploads/data";
 import { CategoryDefaultsInput } from "../studio/CategoryDefaultsInput";
 import { ColourInput } from "../studio/ColourInput";
-import { ColourNameInput, ColourOptionInput, ColourPhotosInput, ColourSizeField, ColourSizeInput, ColoursInput, isShopColour } from "../studio/ColourOptions";
+import { ColourNameInput, ColourOptionInput, ColourPhotosInput, ColourSizesField, ColourSizesInput, ColoursInput, isShopColour } from "../studio/ColourOptions";
 import { ProductPageForm } from "../studio/ProductPageForm";
+import { stockOf } from "../studio/stock";
 import { choiceInput, templatesInput } from "../studio/ChoiceInput";
 
 /* Shravs Saree Collection - product schema: only what the product page shows, plus the courier's
@@ -15,6 +16,32 @@ import { choiceInput, templatesInput } from "../studio/ChoiceInput";
 /** A dropdown for a detail, offering the usual choices and whatever other products already have */
 const pick = (what: string, field: keyof typeof CHOICES, used: string = field) =>
   choiceInput({ what, list: CHOICES[field], used });
+
+/** A size and its stock: in the product's Sizes, or in a colour's own */
+const sizeOption = defineArrayMember({
+  type: "object",
+  name: "sizeOption",
+  fields: [
+    defineField({
+      name: "size",
+      title: "Size",
+      type: "string",
+      components: { input: pick("a size", "size", "sizes[].size") },
+      validation: (rule) => rule.required(),
+    }),
+    defineField({
+      name: "stockQuantity",
+      title: "Stock",
+      type: "number",
+      initialValue: 1,
+      validation: (rule) => rule.required().min(0).integer(),
+    }),
+  ],
+  preview: {
+    select: { title: "size", stock: "stockQuantity" },
+    prepare: ({ title, stock }) => ({ title, subtitle: `${stock ?? 0} in stock` }),
+  },
+});
 
 /** The product video is a link to a social media post, never an uploaded file */
 const SOCIAL_VIDEO_HOST = /^(www\.|m\.)?(instagram\.com|youtube\.com|youtu\.be|facebook\.com|fb\.watch)$/i;
@@ -112,36 +139,11 @@ export const productType = defineType({
       // The shop uses one or the other (lib/catalog toProduct, lib/orders pieceFor)
       validation: (rule) =>
         rule.custom((sizes, { document }) =>
-          (sizes as unknown[] | undefined)?.length && ((document?.variants ?? []) as { size?: string }[]).some((v) => v.size)
+          (sizes as unknown[] | undefined)?.length && ((document?.variants ?? []) as { sizes?: unknown[] }[]).some((v) => v.sizes?.length)
             ? "The colours have their own sizes, so this list isn't used: remove its sizes."
             : true
         ),
-      of: [
-        defineArrayMember({
-          type: "object",
-          name: "sizeOption",
-          fields: [
-            defineField({
-              name: "size",
-              title: "Size",
-              type: "string",
-              components: { input: pick("a size", "size", "sizes[].size") },
-              validation: (rule) => rule.required(),
-            }),
-            defineField({
-              name: "stockQuantity",
-              title: "Stock",
-              type: "number",
-              initialValue: 1,
-              validation: (rule) => rule.required().min(0).integer(),
-            }),
-          ],
-          preview: {
-            select: { title: "size", stock: "stockQuantity" },
-            prepare: ({ title, stock }) => ({ title, subtitle: `${stock ?? 0} in stock` }),
-          },
-        }),
-      ],
+      of: [sizeOption],
     }),
 
     /* ── 3. Details: hidden from the form (the admin asked for it); the collection still fills them in
@@ -208,15 +210,15 @@ export const productType = defineType({
       title: "Colours",
       type: "array",
       description:
-        "Every product has a colour: add it here, then any other colours it comes in, in the order shoppers see them (drag to reorder). Each has its own stock and swatch; colour 1 shows the Product Photos, the others their own.",
+        "Every product has a colour: add it here once, with all its sizes inside it, then any other colours it comes in, in the order shoppers see them (drag to reorder). Colour 1 shows the Product Photos, the others their own.",
       components: { input: ColoursInput },
       validation: (rule) =>
         rule.custom((list) => {
-          const colours = (list ?? []) as { name?: string; size?: string }[];
+          const colours = (list ?? []) as { name?: string; sizes?: unknown[] }[];
           if (!colours.length) return "Every product needs its colour: press Add the colour";
-          // With a size on any colour the shop ignores the product's Sizes, so one without would sell with no size
-          const missing = colours.some((c) => c.size) ? colours.filter((c) => !c.size).map((c) => c.name || "Untitled") : [];
-          return missing.length ? `Set a size on every colour, or on none. No size yet: ${[...new Set(missing)].join(", ")}` : true;
+          // With sizes in any colour the shop ignores the product's Sizes, so one without would sell with no size
+          const missing = colours.some((c) => c.sizes?.length) ? colours.filter((c) => !c.sizes?.length).map((c) => c.name || "Untitled") : [];
+          return missing.length ? `Write the sizes in every colour, or in none. No sizes yet: ${[...new Set(missing)].join(", ")}` : true;
         }),
       of: [
         defineArrayMember({
@@ -238,20 +240,21 @@ export const productType = defineType({
               type: "array",
               components: { input: ColourPhotosInput },
               of: [defineArrayMember({ type: "image" })],
-              description: "Shown when a shopper picks this colour. Leave empty to show this colour's photos from its other sizes, or else the product's photos.",
+              description: "Shown when a shopper picks this colour. Leave empty to show the product's photos.",
             }),
             defineField({
-              name: "size",
-              title: "Size",
-              type: "string",
-              description: "When the sizes differ by colour: shoppers see it after picking this colour. Another size in this colour? Add the colour again with that size and its stock; no photos needed. Sizes that come in every colour go in the product's Sizes instead.",
-              components: { field: ColourSizeField, input: ColourSizeInput },
+              name: "sizes",
+              title: "Sizes and stock",
+              type: "array",
+              description: "Write how many pieces you have in each size. Leave a size empty if this colour doesn't come in it. 0 shows it as sold out.",
+              of: [sizeOption],
+              components: { field: ColourSizesField, input: ColourSizesInput },
             }),
             defineField({
               name: "price",
               title: "Price (INR ₹)",
               type: "number",
-              description: "Only when this colour or size costs more or less. Leave empty: it sells at the product's Selling Price.",
+              description: "Only when this colour costs more or less. Leave empty: it sells at the product's Selling Price.",
               validation: (rule) => rule.positive().error("Price must be a positive number, or empty for the product's price"),
             }),
             defineField({
@@ -267,17 +270,23 @@ export const productType = defineType({
               title: "Stock",
               type: "number",
               initialValue: 1,
-              description: "Pieces in this colour, in the size above if you set one. Goes down by itself as orders are paid; at 0 it shows Sold out.",
+              description: "Pieces in this colour. Goes down by itself as orders are paid; at 0 it shows Sold out.",
+              // With sizes, each keeps its own stock instead
+              hidden: ({ parent }) => Boolean((parent as { sizes?: unknown[] } | undefined)?.sizes?.length),
               validation: (rule) => rule.required().min(0).integer(),
             }),
           ],
           preview: {
-            select: { title: "name", media: "images.0", size: "size", price: "price", stock: "stockQuantity" },
-            prepare: ({ title, media, size, price, stock }) => ({
-              title,
-              media,
-              subtitle: [size && `Size ${size}`, price && `₹${Number(price).toLocaleString("en-IN")}`, stock ? `${stock} in stock` : "Sold out"].filter(Boolean).join(" · "),
-            }),
+            select: { title: "name", media: "images.0", sizes: "sizes", price: "price", stockQuantity: "stockQuantity" },
+            prepare: ({ title, media, sizes, price, stockQuantity }) => {
+              const bySize = new Map(((sizes ?? []) as { size?: string; stockQuantity?: number }[]).map((s) => [s.size ?? "", s.stockQuantity ?? 0]));
+              const pieces = bySize.size ? inSizeOrder([...bySize.keys()]).map((s) => `${s}: ${bySize.get(s)}`).join(", ") : stockQuantity;
+              return {
+                title,
+                media,
+                subtitle: [price && `₹${Number(price).toLocaleString("en-IN")}`, stockOf({ sizes, stockQuantity }) ? `${pieces} in stock` : "Sold out"].filter(Boolean).join(" · "),
+              };
+            },
           },
         }),
       ],
@@ -350,10 +359,7 @@ export const productType = defineType({
     prepare({ title, productCode, price, media, isBestSeller, isNewArrival, inStock, stockQuantity, sizes, variants, showInShop }) {
       const badges = [isBestSeller && "★ Best Seller", isNewArrival && "✦ New"].filter(Boolean);
       // The same count the shop goes by (lib/catalog.ts): each size's or colour's stock when it has them.
-      const sum = (list: { stockQuantity?: number }[]) => list.reduce((total, s) => total + Math.max(0, s.stockQuantity ?? 0), 0);
-      const sizeList = (sizes ?? []) as { stockQuantity?: number }[];
-      const colourList = (variants ?? []) as { stockQuantity?: number }[];
-      const pieces = sizeList.length ? sum(sizeList) : colourList.length ? sum(colourList) : Math.max(0, stockQuantity ?? 0);
+      const pieces = sizes?.length ? stockOf({ sizes }) : variants?.length ? (variants as Parameters<typeof stockOf>[0][]).reduce((total, v) => total + stockOf(v), 0) : stockOf({ stockQuantity });
       const stock = inStock === false || pieces === 0 ? "Sold out" : `${pieces} in stock`;
       return {
         title: `${title || "Untitled product"}${showInShop === false ? " (hidden)" : ""}`,

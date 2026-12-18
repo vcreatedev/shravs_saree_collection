@@ -18,7 +18,7 @@ import { preconnectReels } from "./instagram-reels";
 import { ColourDot } from "./colour-dot";
 import { ProductGallery } from "./product-gallery";
 import { SHOP_COLOURS, coloursOf, getSwatchColor, type ShopColour } from "@/lib/color-swatches";
-import { ALL_SIZES } from "@/lib/product-defaults";
+import { inSizeOrder } from "@/lib/product-defaults";
 import type { Reel } from "@/lib/reels";
 import type { Product } from "@/types";
 
@@ -52,11 +52,11 @@ export function ProductPurchase({ product, family = [], video }: { product: Prod
 
   // The product's photos, or the chosen colour's own, as on Mayuri. A colour without photos shows those of the same
   // colour in another size, else the product's photos that aren't another colour's
-  const colourPhotos = variants.flatMap((v) => v.images);
+  const colourPhotos = [...new Set(variants.flatMap((v) => v.images))];
   const images =
     [
       variant?.images ?? [],
-      alike.length > 1 ? [] : inColour.flatMap((v) => v.images),
+      alike.length > 1 ? [] : [...new Set(inColour.flatMap((v) => v.images))],
       variant ? product.images.filter((src) => !colourPhotos.includes(src)) : [],
       product.images,
     ].find((photos) => photos.length > 0) ?? colourPhotos;
@@ -106,7 +106,7 @@ export function ProductPurchase({ product, family = [], video }: { product: Prod
   }
 
   // The chosen colour's own sizes, smallest first and the shop's own added sizes last, or the product's list
-  const colourSizes = [...new Set([...ALL_SIZES, ...inColour.flatMap((v) => v.size || [])])].filter((name) => inColour.some((v) => v.size === name));
+  const colourSizes = inSizeOrder(inColour.flatMap((v) => v.size || []));
   const sizeOptions = colourSizes.length > 0
     ? colourSizes.map((name) => {
         const dresses = inColour.filter((v) => v.size === name);

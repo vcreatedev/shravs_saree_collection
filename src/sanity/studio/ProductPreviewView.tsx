@@ -2,12 +2,13 @@ import { useEffect, useState } from "react";
 import { useClient } from "sanity";
 import { Box, Button, Flex, Stack, Text } from "@sanity/ui";
 import { ProductPreview } from "./ProductPreview";
+import { stockOf } from "./stock";
 
 /* The product document's "Preview" tab: the product page mock, drawn from the form as it is being
    edited (open it side by side with the form to watch changes land). */
 
 type ImageValue = { asset?: { _ref?: string } };
-type Variant = { name?: string; images?: ImageValue[]; hex?: string; price?: number; stockQuantity?: number };
+type Variant = { name?: string; images?: ImageValue[]; hex?: string; price?: number; stockQuantity?: number; sizes?: { stockQuantity?: number }[] };
 type ProductDoc = {
   title?: string;
   productCode?: string;
@@ -83,7 +84,7 @@ export function ProductPreviewView({ document }: { document: { displayed: Produc
           description={doc.description}
           videoUrl={doc.videoUrl}
           videoFirst={doc.videoFirst}
-          inStock={doc.inStock !== false && (selected?.stockQuantity ?? 1) > 0}
+          inStock={doc.inStock !== false && (!selected || stockOf(selected) > 0)}
         />
         {variants.length > 1 && (
           <Flex gap={2} wrap="wrap" align="center">

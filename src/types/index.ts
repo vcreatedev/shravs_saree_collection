@@ -7,7 +7,7 @@ export type CartLine = {
   quantity: number;
   color?: string;
   size?: string;
-  /** The colour's own key: two dresses of one product can share a colour name */
+  /** The colour's key (ProductVariant): two dresses of one product can share a colour name */
   variantKey?: string;
   stock: number;
 };
@@ -30,8 +30,8 @@ export type HeroSlide = {
   badge?: string;
 };
 
-/** A colour of a product: its own stock, its own photos (empty: the product's photos) and, when each
- *  colour is one dress in one size, that size */
+/** A colour of a product: its own stock and its own photos (empty: the product's photos). A colour with its
+ *  own sizes is listed once for each, with that size's stock and key (lib/catalog colourPieces) */
 export type ProductVariant = {
   key: string;
   name: string;

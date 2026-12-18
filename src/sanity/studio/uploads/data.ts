@@ -1,5 +1,6 @@
 import type { SanityClient } from "sanity";
 import { codeKey, nextProductCode } from "@/lib/product-code";
+import { sizeEntry } from "../stock";
 
 /**
  * The Uploads library: photos (Sanity image assets marked with a `library` field) kept in folders, which are documents
@@ -260,8 +261,8 @@ export const loadProducts = (client: SanityClient) =>
   );
 
 /** A colour of a new product: its name, its one photo and its swatch colour (#RRGGBB) */
-/** a colour; without a photo it shows the product's photos, and `stock` (pieces) overrides in stock / sold out */
-export type NewColour = { name: string; inStock: boolean; photoId: string | null; hex?: string; size?: string; price?: number; stock?: number };
+/** a colour; without a photo it shows the product's photos, and `stock` (pieces) overrides in stock / sold out; `sizes` is the stock of each size */
+export type NewColour = { name: string; inStock: boolean; photoId: string | null; hex?: string; sizes?: Record<string, number>; price?: number; stock?: number };
 
 export type NewProductPayload = {
   title: string;
@@ -364,7 +365,7 @@ export async function createProductFromPhotos(client: SanityClient, data: NewPro
             stockQuantity: c.stock ?? (c.inStock ? 1 : 0),
             ...(c.photoId ? { images: [{ _type: "image", _key: crypto.randomUUID().slice(0, 12), asset: { _type: "reference", _ref: c.photoId } }] } : {}),
             ...(c.hex ? { hex: c.hex } : {}),
-            ...(c.size ? { size: c.size } : {}),
+            ...(c.sizes ? { sizes: Object.entries(c.sizes).map(([size, stock]) => sizeEntry(size, c.inStock ? stock : 0)) } : {}),
             ...(c.price ? { price: c.price } : {}),
           })),
         }

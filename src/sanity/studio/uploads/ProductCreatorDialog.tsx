@@ -24,7 +24,8 @@ import { DragHandleIcon } from "@sanity/icons/DragHandle";
 import { TrashIcon } from "@sanity/icons/Trash";
 import { ProductPreview, type PreviewFocus } from "../ProductPreview";
 import { SWATCH_INPUT, SWATCH_INPUT_CSS } from "../ColourInput";
-import { ALL_SIZES, PRODUCT_DEFAULT_FIELDS, productDefaultsFor } from "@/lib/product-defaults";
+import { SizeStock } from "../SizeStock";
+import { PRODUCT_DEFAULT_FIELDS, productDefaultsFor } from "@/lib/product-defaults";
 import { colourName, textOn } from "@/lib/colour-names";
 import { SHOP_COLOURS, shadeOf } from "@/lib/color-swatches";
 import {
@@ -49,7 +50,9 @@ interface Props {
 
 type Details = Record<(typeof PRODUCT_DEFAULT_FIELDS)[number], string>;
 /* one photo per colour, its shop colour name, and its shade (#RRGGBB) to match the photo */
-type Colour = { key: string; name: string; inStock: boolean; photoId: string | null; hex: string; size: string; price: string };
+type Colour = { key: string; name: string; inStock: boolean; photoId: string | null; hex: string; sizes: Record<string, number>; price: string };
+
+const hasSizes = (c: Colour) => Object.keys(c.sizes).length > 0;
 
 const EMPTY_DETAILS: Details = {
   fabric: "",
@@ -377,7 +380,7 @@ export function ProductCreatorDialog({ open, onClose, photos, client, onSuccess,
   const updateColour = (key: string, change: Partial<Colour>) =>
     setColours((list) => list.map((c) => (c.key === key ? { ...c, ...change } : c)));
   const addColour = () => {
-    setColours((list) => [...list, { key: crypto.randomUUID(), name: "", inStock: true, photoId: null, hex: "", size: "", price: "" }]);
+    setColours((list) => [...list, { key: crypto.randomUUID(), name: "", inStock: true, photoId: null, hex: "", sizes: {}, price: "" }]);
     setPreviewColour(colours.length);
     setFocus("colours");
   };
@@ -445,10 +448,9 @@ export function ProductCreatorDialog({ open, onClose, photos, client, onSuccess,
       !gallery.length && "Keep at least one photo.",
       !colours.length && !colour && "Pick the piece's colour (Multicolour for prints and designs).",
       colours.some((c) => !c.name.trim()) && "Pick every colour's name, or remove it.",
-      // The same colour in another size can go without: the shop shows the photo of its other size
-      colours.some((c) => !colours.some((o) => o.name === c.name && o.photoId)) && "Give every colour a photo, or remove it.",
+      colours.some((c) => !c.photoId) && "Give every colour a photo, or remove it.",
       colours.some((c) => c.price && !(Number(c.price) > 0)) && "A colour's price must be more than 0, or empty for the product's price.",
-      category?.sizes?.length && colours.some((c) => c.size) && colours.some((c) => !c.size) && "Set a size on every colour, or on none.",
+      category?.sizes?.length && colours.some(hasSizes) && !colours.every(hasSizes) && "Write the sizes in every colour, or in none.",
       videoUrl.trim() && !videoUrl.trim().startsWith("https://") && "The video link must start with https://",
       videoUrl.trim() &&
         /\.(mp4|mov|avi|mkv|webm|m4v)(\?|$)/i.test(videoUrl.trim()) &&
@@ -483,7 +485,7 @@ export function ProductCreatorDialog({ open, onClose, photos, client, onSuccess,
         photoIds: gallery,
         // In one colour: that colour, with the product's photos and stock
         colours: colours.length
-          ? colours.map((c) => ({ name: c.name, inStock: c.inStock, photoId: c.photoId, hex: c.hex || undefined, size: (category?.sizes?.length && c.size) || undefined, price: Number(c.price) || undefined }))
+          ? colours.map((c) => ({ name: c.name, inStock: c.inStock, photoId: c.photoId, hex: c.hex || undefined, sizes: category?.sizes?.length && hasSizes(c) ? c.sizes : undefined, price: Number(c.price) || undefined }))
           : [{ name: colour, inStock, photoId: null, hex: shadeOf(colour) || undefined, stock: stockQuantity === "" ? 1 : Number(stockQuantity) }],
       });
       onSuccess(created);
@@ -645,7 +647,7 @@ export function ProductCreatorDialog({ open, onClose, photos, client, onSuccess,
                   Every product has a colour. In one colour: pick it here. In several: add each, with one photo shown when the
                   shopper picks it and a swatch colour to match it (picking the name sets the swatch, and the other way round).
                   Drag colours by the handle to change their order.
-                  {Boolean(category?.sizes?.length) && " Sizes differ by colour? Add a colour once for each of its sizes."}
+                  {Boolean(category?.sizes?.length) && " In sizes: add each colour once, then write how many pieces you have in each size."}
                 </Text>
                 {!colours.length && (
                   <Select value={colour} onChange={(e) => setColour(e.currentTarget.value)} aria-label="The piece's colour">
@@ -712,23 +714,6 @@ export function ProductCreatorDialog({ open, onClose, photos, client, onSuccess,
                               ))}
                             </Select>
                           </Box>
-                          {/* For a collection in sizes: the size, when the sizes differ by colour */}
-                          {Boolean(category?.sizes?.length) && (
-                            <Box style={{ width: 96 }}>
-                              <Select
-                                value={c.size}
-                                aria-label="Size of this dress"
-                                onChange={(e) => updateColour(c.key, { size: e.currentTarget.value })}
-                              >
-                                <option value="">Size…</option>
-                                {ALL_SIZES.map((size) => (
-                                  <option key={size} value={size}>
-                                    {size}
-                                  </option>
-                                ))}
-                              </Select>
-                            </Box>
-                          )}
                           <Flex gap={1} align="center">
                             <Checkbox
                               id={`stock-${c.key}`}
@@ -764,6 +749,21 @@ export function ProductCreatorDialog({ open, onClose, photos, client, onSuccess,
                             onClick={() => setColours((l) => l.filter((x) => x.key !== c.key))}
                           />
                         </Flex>
+
+                        {/* for a collection in sizes: the stock of each size this colour comes in */}
+                        {Boolean(category?.sizes?.length) && (
+                          <SizeStock
+                            offered={category?.sizes ?? []}
+                            stock={c.sizes}
+                            ink={ink}
+                            onChange={(size, stock) => {
+                              const sizes = { ...c.sizes };
+                              if (stock === undefined) delete sizes[size];
+                              else sizes[size] = stock;
+                              updateColour(c.key, { sizes });
+                            }}
+                          />
+                        )}
 
                         <Flex gap={4} align="flex-start" wrap="wrap">
                           {/* its one photo; hovering it offers Replace (opens Uploads) and Remove */}

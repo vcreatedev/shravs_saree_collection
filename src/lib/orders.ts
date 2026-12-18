@@ -4,12 +4,12 @@ import { client } from "@/sanity/client";
 import { dataset } from "@/sanity/env";
 import { writeClient } from "@/sanity/write-client";
 import { generateOrderNumber } from "./utils";
-import { getSiteSettings, priceOf } from "./catalog";
+import { COLOUR_SIZES, colourPieces, getSiteSettings, priceOf } from "./catalog";
 import { shippingFor } from "./shipping";
 import { bookShipment, cancelShipment, STAGE_FOR_COURIER_STATUS } from './shiprocket';
 import { sendOrderCancelledEmail } from './email';
 import { getRazorpayClient } from './razorpay';
-import type { CartLine, CheckoutAddress, Order, OrderLine, OrderStatus, Shipment, ShipmentEvent } from "@/types";
+import type { CartLine, CheckoutAddress, Order, OrderLine, OrderStatus, ProductSize, Shipment, ShipmentEvent } from "@/types";
 
 /* Orders are private Sanity documents, id "orders.<id>": Sanity never lets
    anyone without a login or token read a document whose id has a dot, so
@@ -38,25 +38,26 @@ type ProductForOrder = {
   packageCm: OrderLine["packageCm"] | null;
   image: string | null;
   sizes: { _key: string; size: string; stockQuantity: number | null }[] | null;
-  variants: { _key: string; name: string; size: string | null; price: number | null; image: string | null; stockQuantity: number | null }[] | null;
+  variants: { key: string; name: string; price: number | null; image: string | null; stock: number; sizes: ProductSize[] | null }[] | null;
 };
 
-type StockKeys = { sizeKey?: string; variantKey?: string };
+/** Where an order line's stock is counted: the product's size, the colour, and the colour's own size */
+type StockKeys = { sizeKey?: string; variantKey?: string; colourSizeKey?: string };
 
 /** The colour and size a bag line asks for, and how many of it can be bought: the size's and the colour's
  *  own stock when it has them (with both, whichever is lower), else the product's. */
 function pieceFor(product: ProductForOrder, line: CartLine) {
-  const variants = product.variants ?? [];
-  // By its own key, as two dresses can share a colour name (by name for bags saved before keys). A colour
-  // that is one dress in one size must still be the size the shopper chose.
+  const variants = colourPieces(product.variants);
+  // By its own key, as two dresses can share a colour name (by name for bags saved before keys). In a
+  // colour with its own sizes, it must also be the size the shopper chose.
   const variant = variants.find(
-    (v) => (line.variantKey ? v._key === line.variantKey : v.name === line.color) && (!v.size || v.size === line.size)
+    (v) => (line.variantKey ? v.key === line.variantKey : v.name === line.color) && (!v.size || v.size === line.size)
   );
   const sizes = variants.some((v) => v.size) ? [] : (product.sizes ?? []);
   const size = sizes.find((s) => s.size === line.size);
   const available = Math.min(
     sizes.length > 0 ? (size?.stockQuantity ?? 0) : Infinity,
-    variants.length > 0 ? (variant?.stockQuantity ?? 0) : Infinity
+    variants.length > 0 ? (variant?.stock ?? 0) : Infinity
   );
   return {
     variant,
@@ -75,7 +76,7 @@ export async function createPendingOrder(lines: CartLine[], address: CheckoutAdd
     _id, title, "slug": slug.current, productCode, price, inStock, stockQuantity, weightKg, packageCm,
     "image": images[0].asset->url,
     sizes[]{ _key, size, stockQuantity },
-    variants[]{ _key, name, size, price, "image": images[0].asset->url, stockQuantity }
+    variants[]{ "key": _key, name, price, "image": images[0].asset->url, "stock": coalesce(stockQuantity, 0), ${COLOUR_SIZES} }
   }`;
   const products = await writeClient.fetch<ProductForOrder[]>(query, { ids });
   // The dev site also sells the live products it shows (lib/catalog.ts): it
@@ -111,7 +112,8 @@ export async function createPendingOrder(lines: CartLine[], address: CheckoutAdd
       ...(variant ? { color: variant.name } : {}),
       ...(line.size ? { size: line.size } : {}),
       ...(size ? { sizeKey: size._key } : {}),
-      ...(variant ? { variantKey: variant._key } : {}),
+      ...(variant ? { variantKey: variant.colourKey } : {}),
+      ...(variant?.sizeKey ? { colourSizeKey: variant.sizeKey } : {}),
       weightKg: product.weightKg ?? 0.5,
       ...(product.packageCm ? { packageCm: product.packageCm } : {}),
     };
@@ -210,6 +212,23 @@ export function findOrderForTracking(orderNumber: string, phone: string): Promis
   );
 }
 
+type StockPlaces = { _id: string; sizes: string[] | null; colours: { _key: string; sizes: string[] | null }[] | null };
+
+/** The fields that count a bought piece's stock in one copy of its product: the size's and the colour's own
+ *  when it has them, else the product's. A size or colour deleted since the order was placed is left out:
+ *  Sanity refuses the whole payment if any field named isn't there. */
+function stockFields({ sizeKey, variantKey, colourSizeKey }: StockKeys, product: StockPlaces): string[] {
+  if (!sizeKey && !variantKey) return ["stockQuantity"];
+  const fields: string[] = [];
+  if (sizeKey && product.sizes?.includes(sizeKey)) fields.push(`sizes[_key=="${sizeKey}"].stockQuantity`);
+  const colour = product.colours?.find((c) => c._key === variantKey);
+  if (colour && !colourSizeKey) fields.push(`variants[_key=="${variantKey}"].stockQuantity`);
+  if (colourSizeKey && colour?.sizes?.includes(colourSizeKey)) {
+    fields.push(`variants[_key=="${variantKey}"].sizes[_key=="${colourSizeKey}"].stockQuantity`);
+  }
+  return fields;
+}
+
 /** Marks a PENDING order paid and takes its pieces out of stock, as one
  * Sanity transaction. The browser's confirmation and Razorpay's webhook can
  * both report the same payment, so it runs once: the order is changed only
@@ -245,21 +264,14 @@ export async function confirmOrderPayment(
     // doesn't put the old count back. Only products in this site's own
     // dataset: a dev-site test order for a live product leaves its stock alone.
     const productIds = [...new Set(order.items.map((i) => i.productId))];
-    const existing = new Set(
-      await writeClient.fetch<string[]>(`*[_id in $ids]._id`, {
-        ids: [...productIds, ...productIds.map((p) => `drafts.${p}`)],
-      })
+    const copies = await writeClient.fetch<StockPlaces[]>(
+      `*[_id in $ids]{ _id, "sizes": sizes[]._key, "colours": variants[]{ _key, "sizes": sizes[]._key } }`,
+      { ids: [...productIds, ...productIds.map((p) => `drafts.${p}`)] }
     );
     for (const item of order.items as (OrderLine & StockKeys)[]) {
-      // The size's and the colour's own stock when the piece has them, else the product's
-      const fields = [
-        item.sizeKey && `sizes[_key=="${item.sizeKey}"].stockQuantity`,
-        item.variantKey && `variants[_key=="${item.variantKey}"].stockQuantity`,
-      ].filter((f): f is string => Boolean(f));
-      for (const field of fields.length ? fields : ["stockQuantity"]) {
-        for (const target of [item.productId, `drafts.${item.productId}`]) {
-          if (!existing.has(target)) continue;
-          tx.patch(target, (p) => p.setIfMissing({ [field]: 0 }).dec({ [field]: item.quantity }));
+      for (const copy of copies.filter((c) => c._id.replace("drafts.", "") === item.productId)) {
+        for (const field of stockFields(item, copy)) {
+          tx.patch(copy._id, (p) => p.setIfMissing({ [field]: 0 }).dec({ [field]: item.quantity }));
         }
       }
     }

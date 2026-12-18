@@ -20,7 +20,7 @@ import { PRODUCT_ORDER } from "./product-order";
 /** A product or collection is in the shop unless "Show in shop" is turned off (the Studio's eye) */
 const SHOWN = "showInShop != false";
 import { DEFAULT_THEME, isThemeId, type ThemeId } from "./theme";
-import type { Category, Product, ProductFilters, ProductSort } from "@/types";
+import type { Category, Product, ProductFilters, ProductSize, ProductSort } from "@/types";
 
 /* The storefront's products, collections and page content, all read from
    Sanity (published versions only, except for an editor previewing from the
@@ -97,6 +97,20 @@ function overlay(live: unknown, dev: unknown): unknown {
 
 /* ── Products ── */
 
+/** A colour's own sizes, when the sizes differ by colour (GROQ, inside a colour) */
+export const COLOUR_SIZES = `"sizes": sizes[defined(size)]{ "key": _key, size, "stock": coalesce(stockQuantity, 0) }`;
+
+/** The colours as they are sold: one with its own sizes once for each size, with that size's stock. A colour
+ *  without any keeps its own key, which shoppers' bags already hold. */
+export function colourPieces<C extends { key: string; stock: number; sizes: ProductSize[] | null }>(colours: C[] | null) {
+  type Piece = Omit<C, "sizes"> & { colourKey: string; sizeKey?: string; size: string | null };
+  return (colours ?? []).flatMap(({ sizes, ...colour }): Piece[] =>
+    sizes?.length
+      ? sizes.map((s) => ({ ...colour, key: `${colour.key}.${s.key}`, colourKey: colour.key, sizeKey: s.key, size: s.size, stock: s.stock }))
+      : [{ ...colour, colourKey: colour.key, size: null }]
+  );
+}
+
 const PRODUCT_PROJECTION = `{
   "id": _id,
   "slug": slug.current,
@@ -109,7 +123,7 @@ const PRODUCT_PROJECTION = `{
   "videoUrl": coalesce(videoUrl, null),
   "videoFirst": videoFirst == true,
   color,
-  "variants": variants[defined(name)]{ "key": _key, name, size, price, hex, "images": coalesce(images[].asset->url, []), "stock": coalesce(stockQuantity, 0) },
+  "variants": variants[defined(name)]{ "key": _key, name, price, hex, "images": coalesce(images[].asset->url, []), "stock": coalesce(stockQuantity, 0), ${COLOUR_SIZES} },
   "sizes": sizes[]{ "key": _key, size, "stock": coalesce(stockQuantity, 0) },
   "available": coalesce(inStock, true),
   "stockQuantity": coalesce(stockQuantity, 0),
@@ -123,7 +137,7 @@ const PRODUCT_PROJECTION = `{
 
 type RawProduct = Omit<Product, "stock" | "details" | "variants" | "sizes" | "images" | "category" | "priceFrom"> & {
   images: string[] | null;
-  variants: (Omit<Product["variants"][number], "price"> & { price: number | null })[] | null;
+  variants: (Omit<Product["variants"][number], "price" | "size"> & { price: number | null; sizes: ProductSize[] | null })[] | null;
   sizes: Product["sizes"] | null;
   available: boolean;
   stockQuantity: number;
@@ -150,7 +164,7 @@ const NO_CATEGORY: Category = { id: "", name: "", slug: "", image: null };
 export const priceOf = (price: number, colour?: { price?: number | null }) => testPrice ?? (colour?.price || price);
 
 function toProduct(raw: RawProduct): Product {
-  const variants = (raw.variants ?? []).map((v) => ({
+  const variants = colourPieces(raw.variants).map((v) => ({
     ...v,
     price: priceOf(raw.price, v),
     images: v.images.filter(Boolean),
@@ -158,7 +172,7 @@ function toProduct(raw: RawProduct): Product {
   }));
   const left = variants.filter((v) => v.stock > 0);
   const prices = (left.length > 0 ? left : variants).map((v) => v.price);
-  // Colours with a size each are whole dresses: the product's own size list doesn't apply to them
+  // When the colours have their own sizes, the product's size list doesn't apply
   const sizes = variants.some((v) => v.size) ? [] : (raw.sizes ?? []).filter((s) => s.size);
   // Each size's or colour's own stock when it has them (with both, whichever runs out first)
   const bySize = sizes.length > 0 ? sizes.reduce((sum, s) => sum + Math.max(0, s.stock), 0) : null;

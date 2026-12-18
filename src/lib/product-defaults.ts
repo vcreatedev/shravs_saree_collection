@@ -75,6 +75,8 @@ const ADULT_SIZES = ["XS", "S", "M", "L", "XL", "XXL", "3XL"];
 const BLOUSE_SIZES = ["32", "34", "36", "38", "40", "42", "44"];
 const KIDS_SIZES = ["1-2 Y", "2-3 Y", "3-4 Y", "4-5 Y", "5-6 Y", "6-7 Y", "7-8 Y", "8-9 Y", "9-10 Y", "10-12 Y"];
 export const ALL_SIZES = [...ADULT_SIZES, "Free Size", ...BLOUSE_SIZES, ...KIDS_SIZES];
+/** Each size once, smallest first, any not listed above last */
+export const inSizeOrder = (sizes: string[]) => [...new Set([...ALL_SIZES, ...sizes])].filter((s) => sizes.includes(s));
 /** The collection form's size chips, in rows */
 export const SIZE_GROUPS: [string, string[]][] = [
   ["Clothing", [...ADULT_SIZES, "Free Size"]],
