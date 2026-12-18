@@ -295,7 +295,7 @@ export default function CheckoutPage() {
           <h2 className="text-lg font-semibold">{t("checkout.summary")}</h2>
           <ul className="mt-4 space-y-4">
             {items.map((item) => (
-              <li key={`${item.productId}-${item.color}-${item.size}`} className="flex min-w-0 gap-3">
+              <li key={`${item.productId}-${item.variantKey}-${item.color}-${item.size}`} className="flex min-w-0 gap-3">
                 <div className="relative h-16 w-14 flex-shrink-0 overflow-hidden rounded-md bg-cream">
                   {item.image && (
                     <Image src={item.image} alt={item.name} fill className="object-cover" sizes="56px" />
@@ -304,6 +304,9 @@ export default function CheckoutPage() {
                 <div className="flex min-w-0 flex-1 justify-between gap-2 text-sm">
                   <div className="min-w-0">
                     <p className="break-words font-medium leading-tight">{item.name}</p>
+                    {(item.color || item.size) && (
+                      <p className="text-xs text-ink-soft">{[item.color, item.size].filter(Boolean).join(" / ")}</p>
+                    )}
                     <p className="text-xs text-ink-soft">Qty {item.quantity}</p>
                   </div>
                   <p className="whitespace-nowrap font-medium">{formatPrice(item.price * item.quantity)}</p>

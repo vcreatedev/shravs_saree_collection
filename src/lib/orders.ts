@@ -39,21 +39,31 @@ type ProductForOrder = {
   packageCm: OrderLine["packageCm"] | null;
   image: string | null;
   sizes: { _key: string; size: string; stockQuantity: number | null }[] | null;
-  variants: { _key: string; name: string; image: string | null; stockQuantity: number | null }[] | null;
+  variants: { _key: string; name: string; size: string | null; image: string | null; stockQuantity: number | null }[] | null;
 };
 
 type StockKeys = { sizeKey?: string; variantKey?: string };
 
-/** Pieces of a product that can be bought: the size's and the colour's own stock when it has them (with
- *  both, whichever is lower), else the product's. */
-function availableFor(product: ProductForOrder, size?: string, color?: string): number {
-  if (product.inStock === false) return 0;
-  const sizes = product.sizes ?? [];
+/** The colour and size a bag line asks for, and how many of it can be bought: the size's and the colour's
+ *  own stock when it has them (with both, whichever is lower), else the product's. */
+function pieceFor(product: ProductForOrder, line: CartLine) {
   const variants = product.variants ?? [];
-  const bySize = sizes.length > 0 ? Math.max(0, sizes.find((s) => s.size === size)?.stockQuantity ?? 0) : Infinity;
-  const byColour = variants.length > 0 ? Math.max(0, variants.find((v) => v.name === color)?.stockQuantity ?? 0) : Infinity;
-  const available = Math.min(bySize, byColour);
-  return available === Infinity ? Math.max(0, product.stockQuantity ?? 0) : available;
+  // By its own key, as two dresses can share a colour name (by name for bags saved before keys). A colour
+  // that is one dress in one size must still be the size the shopper chose.
+  const variant = variants.find(
+    (v) => (line.variantKey ? v._key === line.variantKey : v.name === line.color) && (!v.size || v.size === line.size)
+  );
+  const sizes = variants.some((v) => v.size) ? [] : (product.sizes ?? []);
+  const size = sizes.find((s) => s.size === line.size);
+  const available = Math.min(
+    sizes.length > 0 ? (size?.stockQuantity ?? 0) : Infinity,
+    variants.length > 0 ? (variant?.stockQuantity ?? 0) : Infinity
+  );
+  return {
+    variant,
+    size,
+    available: product.inStock === false ? 0 : Math.max(0, available === Infinity ? (product.stockQuantity ?? 0) : available),
+  };
 }
 
 /** Prices the bag from Sanity's published products - never from what the
@@ -66,7 +76,7 @@ export async function createPendingOrder(lines: CartLine[], address: CheckoutAdd
     _id, title, "slug": slug.current, productCode, price, inStock, stockQuantity, weightKg, packageCm,
     "image": images[0].asset->url,
     sizes[]{ _key, size, stockQuantity },
-    variants[]{ _key, name, "image": images[0].asset->url, stockQuantity }
+    variants[]{ _key, name, size, "image": images[0].asset->url, stockQuantity }
   }`;
   const products = await writeClient.fetch<ProductForOrder[]>(query, { ids });
   // The dev site also sells the live products it shows (lib/catalog.ts): it
@@ -81,7 +91,7 @@ export async function createPendingOrder(lines: CartLine[], address: CheckoutAdd
   const items: (OrderLine & StockKeys)[] = lines.map((line, i) => {
     const product = byId.get(line.productId);
     if (!product) throw new OrderValidationError(`${line.name} is no longer available.`);
-    const available = availableFor(product, line.size, line.color);
+    const { variant, size, available } = pieceFor(product, line);
     if (available < line.quantity) {
       const sizeNote = [line.color && ` in ${line.color}`, line.size && ` in size ${line.size}`].filter(Boolean).join("");
       throw new OrderValidationError(
@@ -90,8 +100,6 @@ export async function createPendingOrder(lines: CartLine[], address: CheckoutAdd
           : `Only ${available} left of ${product.title}${sizeNote}.`
       );
     }
-    const variant = line.color ? product.variants?.find((v) => v.name === line.color) : undefined;
-    const sizeKey = line.size ? product.sizes?.find((s) => s.size === line.size)?._key : undefined;
     return {
       _key: `line${i}`,
       productId: product._id,
@@ -101,9 +109,9 @@ export async function createPendingOrder(lines: CartLine[], address: CheckoutAdd
       image: variant?.image || product.image || "",
       price: testPrice ?? product.price,
       quantity: line.quantity,
-      ...(line.color ? { color: line.color } : {}),
+      ...(variant ? { color: variant.name } : {}),
       ...(line.size ? { size: line.size } : {}),
-      ...(sizeKey ? { sizeKey } : {}),
+      ...(size ? { sizeKey: size._key } : {}),
       ...(variant ? { variantKey: variant._key } : {}),
       weightKg: product.weightKg ?? 0.5,
       ...(product.packageCm ? { packageCm: product.packageCm } : {}),

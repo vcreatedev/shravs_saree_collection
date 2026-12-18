@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ObjectInputMember, set, useClient, type FieldMember, type ObjectInputProps, type ObjectMember } from "sanity";
 import { Button, Card, Flex, Stack, Text } from "@sanity/ui";
 import { nextFreeCode } from "./uploads/data";
-import { PatchProduct } from "./ColourOptions";
+import { PatchProduct, ReadyToWear } from "./ColourOptions";
 
 /* The product form laid out like the product page a shopper sees, as on Mayuri: the photos on the left;
    on the right, top to bottom as on the page, the collection, name, code, labels, price, description,
@@ -38,8 +38,8 @@ const RIGHT: Slot[] = [
   { id: "labels", fields: ["showInShop", "isNewArrival", "isBestSeller"] },
   { id: "price", fields: ["price", "originalPrice"], essential: true, filledBy: ["price"] },
   { id: "description", fields: ["description"], essential: true },
-  { id: "options", fields: ["variants"], hint: "Its colour, and any others it comes in: each opens to fill in its swatch and stock.", essential: true },
-  { id: "sizes", fields: ["sizes"], hint: "Filled in from the collection: set each size's stock." },
+  { id: "options", fields: ["variants"], hint: "Its colour, and any others it comes in: each opens to fill in its swatch, stock and, for dresses of one size each, its size.", essential: true },
+  { id: "sizes", fields: ["sizes"], hint: "Filled in from the collection: set each size's stock. Is each colour one dress in one size? Set the size inside its colour instead." },
   { id: "stock", fields: ["inStock", "stockQuantity"], essential: true, filledBy: ["stockQuantity", "sizes", "variants"] },
   { id: "video", fields: ["videoUrl", "videoFirst"] },
 ];
@@ -72,7 +72,9 @@ export function ProductPageForm(props: ObjectInputProps) {
     };
   }, [client, catRef]);
   const readyToWear = cat !== null && cat.ref === catRef && cat.sizes.length > 0;
-  const hide = new Set(readyToWear || !isEmpty(value.sizes) ? [] : ["sizes"]);
+  // The sizes are on the colours instead when those have their own
+  const colourSizes = ((value.variants ?? []) as { size?: string }[]).some((v) => v.size);
+  const hide = new Set((readyToWear && !colourSizes) || !isEmpty(value.sizes) ? [] : ["sizes"]);
 
   // Each field once, wherever its fieldset puts it; any field no box names still shows, at the end.
   const { byName, rest } = useMemo(() => {
@@ -141,6 +143,7 @@ export function ProductPageForm(props: ObjectInputProps) {
 
   return (
     <PatchProduct.Provider value={props.onChange}>
+    <ReadyToWear.Provider value={readyToWear}>
     <div className="sp-pf">
       <style>{CSS}</style>
       <Card padding={3} radius={2} tone="primary" border>
@@ -177,6 +180,7 @@ export function ProductPageForm(props: ObjectInputProps) {
         </div>
       )}
     </div>
+    </ReadyToWear.Provider>
     </PatchProduct.Provider>
   );
 }

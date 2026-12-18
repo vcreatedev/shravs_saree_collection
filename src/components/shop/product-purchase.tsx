@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -35,6 +36,10 @@ export function ProductPurchase({ product, family = [], video }: { product: Prod
   const variant = variants.find((v) => v.key === variantKey);
   const [sizeKey, setSizeKey] = useState(sizes.find((s) => s.stock > 0)?.key ?? sizes[0]?.key);
   const size = sizes.find((s) => s.key === sizeKey);
+  // The chosen size: the colour's own when each colour is one dress in one size, else the one picked from the list
+  const sizeName = variant?.size ?? size?.size;
+  // Dresses told apart by photo, not by colour: each is in its own size, or a colour name is used twice
+  const byPhoto = variants.some((v) => v.size) || new Set(variants.map((v) => v.name)).size < variants.length;
   const [quantity, setQuantity] = useState(1);
   const videoFirst = Boolean(video && product.videoFirst);
   if (video) preconnectReels([video]);
@@ -84,7 +89,8 @@ export function ProductPurchase({ product, family = [], video }: { product: Prod
       price: product.price,
       quantity: Math.min(quantity, availableStock),
       color: variant?.name,
-      size: size?.size,
+      size: sizeName,
+      variantKey: variant?.key,
       stock: availableStock,
     };
   }
@@ -152,11 +158,13 @@ export function ProductPurchase({ product, family = [], video }: { product: Prod
               <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">
                 Color: <span className="text-ink">{variant?.name}</span>
               </p>
-              {/* A swatch per colour with its name, as on Mayuri: the chosen one ringed, a sold-out one faded */}
+              {/* A swatch per colour with its name, as on Mayuri: the chosen one ringed, a sold-out one faded.
+                  Dresses told apart by photo show the photo and their size instead. */}
               <div className="mt-3 flex flex-wrap gap-4" role="radiogroup" aria-label="Color">
                 {variants.map((v) => {
                   const here = v.key === variantKey;
                   const out = v.stock === 0;
+                  const photo = v.images[0] ?? product.images[0];
                   return (
                     <button
                       key={v.key}
@@ -164,13 +172,20 @@ export function ProductPurchase({ product, family = [], video }: { product: Prod
                       role="radio"
                       aria-checked={here}
                       onClick={() => selectVariant(v.key)}
-                      aria-label={`${v.name}${out ? " (sold out)" : ""}`}
+                      aria-label={`${v.name}${v.size ? `, size ${v.size}` : ""}${out ? " (sold out)" : ""}`}
                       className="group flex w-14 flex-col items-center gap-2 tap-highlight-none"
                     >
-                      <span className={out ? "opacity-40" : ""}>
-                        <ColourDot colour={{ id: v.key, name: v.name, bg: v.hex || SHOP_COLOURS.find((c) => c.name === v.name)?.bg || getSwatchColor(v.name) }} active={here} size={32} />
-                      </span>
+                      {byPhoto && photo ? (
+                        <span className={`relative block h-[70px] w-14 overflow-hidden rounded-md border-2 ${here ? "border-ink" : "border-transparent"} ${out ? "opacity-40" : ""}`}>
+                          <Image src={photo} alt="" fill sizes="56px" className="object-cover" />
+                        </span>
+                      ) : (
+                        <span className={out ? "opacity-40" : ""}>
+                          <ColourDot colour={{ id: v.key, name: v.name, bg: v.hex || SHOP_COLOURS.find((c) => c.name === v.name)?.bg || getSwatchColor(v.name) }} active={here} size={32} />
+                        </span>
+                      )}
                       <span className={`text-[11px] leading-none ${here ? "font-semibold text-ink" : "text-ink-soft"} ${out ? "line-through" : ""}`}>{v.name}</span>
+                      {v.size && <span className={`text-xs font-semibold leading-none ${here ? "text-ink" : "text-ink-soft"} ${out ? "line-through" : ""}`}>{v.size}</span>}
                       {out && <span className="text-[10px] leading-none text-signal">Sold out</span>}
                     </button>
                   );
@@ -226,6 +241,12 @@ export function ProductPurchase({ product, family = [], video }: { product: Prod
               )
             ))}
 
+          {variant?.size && (
+            <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">
+              Size: <span className="text-ink">{variant.size}</span>
+            </p>
+          )}
+
           {sizes.length > 0 && (
             <div>
               <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">
@@ -270,7 +291,7 @@ export function ProductPurchase({ product, family = [], video }: { product: Prod
             <p className="text-xs text-ink-soft">
               {outOfStock
                 ? t("shop.soldOut")
-                : `${fillText(t("product.inStock"), { count: availableStock })}${size ? ` ${fillText(t("product.inSize"), { size: size.size })}` : ""}`}
+                : `${fillText(t("product.inStock"), { count: availableStock })}${sizeName ? ` ${fillText(t("product.inSize"), { size: sizeName })}` : ""}`}
             </p>
           </div>
 

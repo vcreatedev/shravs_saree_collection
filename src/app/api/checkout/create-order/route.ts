@@ -25,6 +25,7 @@ const lineSchema = z.object({
   quantity: z.number().int().positive().max(50),
   color: z.string().optional(),
   size: z.string().optional(),
+  variantKey: z.string().optional(),
   stock: z.number().int().nonnegative(),
 });
 

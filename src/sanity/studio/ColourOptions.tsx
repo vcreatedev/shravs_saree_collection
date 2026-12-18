@@ -8,12 +8,15 @@ import {
   type FormPatch,
   type ObjectInputProps,
   type Path,
+  type StringFieldProps,
   type StringInputProps,
 } from "sanity";
 import { Box, Button, Flex, Select, Stack, Text } from "@sanity/ui";
 import { AddIcon } from "@sanity/icons/Add";
 import { CheckmarkIcon } from "@sanity/icons/Checkmark";
 import { SHOP_COLOURS, shadeOf } from "@/lib/color-swatches";
+import { CHOICES } from "@/lib/product-defaults";
+import { choiceInput } from "./ChoiceInput";
 import { PhotosInput } from "./uploads";
 
 /* A product's colours (Studio): every product has at least one, each one of the shop's colours (the
@@ -26,6 +29,8 @@ import { PhotosInput } from "./uploads";
 export const PatchColour = createContext<((patches: FormPatch[]) => void) | null>(null);
 /** The whole product form's onChange (ProductPageForm), so colour 1's photo box can change the Product Photos */
 export const PatchProduct = createContext<ObjectInputProps["onChange"] | null>(null);
+/** Whether the product's collection comes in sizes (ProductPageForm) */
+export const ReadyToWear = createContext(false);
 const ColourList = createContext<{ open: (path: Path) => void; close: () => void }>({ open: () => {}, close: () => {} });
 
 /** The shop's colours as a dropdown; picking one also sets the colour's swatch shade */
@@ -55,6 +60,25 @@ export function ColourNameInput(props: StringInputProps) {
 /** Each colour must be one of the shop's colours */
 export const isShopColour = (name: unknown) =>
   !name || SHOP_COLOURS.some((c) => c.name === name) || "Pick one of the shop's colours (Multicolour for prints and designs)";
+
+/** A colour's size, for a product whose colours are each one dress in one size. Sarees don't show it. */
+export function ColourSizeField(props: StringFieldProps) {
+  return useContext(ReadyToWear) || props.value ? props.renderDefault(props) : null;
+}
+
+const SizeChoice = choiceInput({ what: "a size", list: CHOICES.size, used: "variants[].size" });
+
+/** Picking a colour's size also clears the product's own size list while it is as the collection filled it in
+ *  (no stock yet): a product has its sizes in one place or the other. */
+export function ColourSizeInput(props: StringInputProps) {
+  const patchProduct = useContext(PatchProduct);
+  const sizes = useFormValue(["sizes"]) as { stockQuantity?: number }[] | undefined;
+  const onChange: StringInputProps["onChange"] = (patch) => {
+    props.onChange(patch);
+    if (sizes?.length && sizes.every((s) => !s.stockQuantity)) patchProduct?.(unset(["sizes"]));
+  };
+  return <SizeChoice {...props} onChange={onChange} />;
+}
 
 /** The colours list, with "Add a colour" in place of the usual add button */
 export function ColoursInput(props: ArrayOfObjectsInputProps) {

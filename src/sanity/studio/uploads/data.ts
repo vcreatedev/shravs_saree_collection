@@ -233,10 +233,11 @@ export type CategoryOption = {
   _id: string;
   title: string;
   slug: string;
+  sizes: string[] | null;
 };
 export const loadCategories = (client: SanityClient) =>
   // Published ones only: a product linked to a category's draft copy blocks that category's Publish
-  client.fetch<CategoryOption[]>(`*[_type == "category" && !(_id in path("drafts.**"))] | order(orderRank asc, title asc) { _id, title, "slug": slug.current }`);
+  client.fetch<CategoryOption[]>(`*[_type == "category" && !(_id in path("drafts.**"))] | order(orderRank asc, title asc) { _id, title, "slug": slug.current, sizes }`);
 
 export type ProductOption = {
   _id: string;
@@ -260,7 +261,7 @@ export const loadProducts = (client: SanityClient) =>
 
 /** A colour of a new product: its name, its one photo and its swatch colour (#RRGGBB) */
 /** a colour; without a photo it shows the product's photos, and `stock` (pieces) overrides in stock / sold out */
-export type NewColour = { name: string; inStock: boolean; photoId: string | null; hex?: string; stock?: number };
+export type NewColour = { name: string; inStock: boolean; photoId: string | null; hex?: string; size?: string; stock?: number };
 
 export type NewProductPayload = {
   title: string;
@@ -363,6 +364,7 @@ export async function createProductFromPhotos(client: SanityClient, data: NewPro
             stockQuantity: c.stock ?? (c.inStock ? 1 : 0),
             ...(c.photoId ? { images: [{ _type: "image", _key: crypto.randomUUID().slice(0, 12), asset: { _type: "reference", _ref: c.photoId } }] } : {}),
             ...(c.hex ? { hex: c.hex } : {}),
+            ...(c.size ? { size: c.size } : {}),
           })),
         }
       : {}),

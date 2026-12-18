@@ -4,7 +4,7 @@ import { PhotosInput } from "../studio/uploads";
 import { codeTakenBy, nextFreeCode } from "../studio/uploads/data";
 import { CategoryDefaultsInput } from "../studio/CategoryDefaultsInput";
 import { ColourInput } from "../studio/ColourInput";
-import { ColourNameInput, ColourOptionInput, ColourPhotosInput, ColoursInput, isShopColour } from "../studio/ColourOptions";
+import { ColourNameInput, ColourOptionInput, ColourPhotosInput, ColourSizeField, ColourSizeInput, ColoursInput, isShopColour } from "../studio/ColourOptions";
 import { ProductPageForm } from "../studio/ProductPageForm";
 import { choiceInput, templatesInput } from "../studio/ChoiceInput";
 
@@ -109,6 +109,13 @@ export const productType = defineType({
       title: "Sizes",
       type: "array",
       description: "Filled in from the collection. Set each size's stock; remove the sizes you don't have.",
+      // The shop uses one or the other (lib/catalog toProduct, lib/orders pieceFor)
+      validation: (rule) =>
+        rule.custom((sizes, { document }) =>
+          (sizes as unknown[] | undefined)?.length && ((document?.variants ?? []) as { size?: string }[]).some((v) => v.size)
+            ? "The colours have their own sizes, so this list isn't used: remove its sizes."
+            : true
+        ),
       of: [
         defineArrayMember({
           type: "object",
@@ -227,6 +234,13 @@ export const productType = defineType({
               description: "Shown when a shopper picks this colour. Leave empty to show the product's photos.",
             }),
             defineField({
+              name: "size",
+              title: "Size",
+              type: "string",
+              description: "Only when this colour is one dress in one size: shoppers see the size with its photo. Sizes that come in every colour go in the product's Sizes instead.",
+              components: { field: ColourSizeField, input: ColourSizeInput },
+            }),
+            defineField({
               name: "hex",
               title: "Swatch Colour",
               type: "string",
@@ -244,11 +258,11 @@ export const productType = defineType({
             }),
           ],
           preview: {
-            select: { title: "name", media: "images.0", hex: "hex", stock: "stockQuantity" },
-            prepare: ({ title, media, hex, stock }) => ({
+            select: { title: "name", media: "images.0", size: "size", hex: "hex", stock: "stockQuantity" },
+            prepare: ({ title, media, size, hex, stock }) => ({
               title,
               media,
-              subtitle: [hex, stock ? `${stock} in stock` : "Sold out"].filter(Boolean).join(" · "),
+              subtitle: [size && `Size ${size}`, hex, stock ? `${stock} in stock` : "Sold out"].filter(Boolean).join(" · "),
             }),
           },
         }),

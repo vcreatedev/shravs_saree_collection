@@ -24,7 +24,7 @@ import { DragHandleIcon } from "@sanity/icons/DragHandle";
 import { TrashIcon } from "@sanity/icons/Trash";
 import { ProductPreview, type PreviewFocus } from "../ProductPreview";
 import { SWATCH_INPUT, SWATCH_INPUT_CSS } from "../ColourInput";
-import { PRODUCT_DEFAULT_FIELDS, productDefaultsFor } from "@/lib/product-defaults";
+import { ALL_SIZES, PRODUCT_DEFAULT_FIELDS, productDefaultsFor } from "@/lib/product-defaults";
 import { colourName, textOn } from "@/lib/colour-names";
 import { SHOP_COLOURS, shadeOf } from "@/lib/color-swatches";
 import {
@@ -49,7 +49,7 @@ interface Props {
 
 type Details = Record<(typeof PRODUCT_DEFAULT_FIELDS)[number], string>;
 /* one photo per colour, its shop colour name, and its shade (#RRGGBB) to match the photo */
-type Colour = { key: string; name: string; inStock: boolean; photoId: string | null; hex: string };
+type Colour = { key: string; name: string; inStock: boolean; photoId: string | null; hex: string; size: string };
 
 const EMPTY_DETAILS: Details = {
   fabric: "",
@@ -377,7 +377,7 @@ export function ProductCreatorDialog({ open, onClose, photos, client, onSuccess,
   const updateColour = (key: string, change: Partial<Colour>) =>
     setColours((list) => list.map((c) => (c.key === key ? { ...c, ...change } : c)));
   const addColour = () => {
-    setColours((list) => [...list, { key: crypto.randomUUID(), name: "", inStock: true, photoId: null, hex: "" }]);
+    setColours((list) => [...list, { key: crypto.randomUUID(), name: "", inStock: true, photoId: null, hex: "", size: "" }]);
     setPreviewColour(colours.length);
     setFocus("colours");
   };
@@ -480,7 +480,7 @@ export function ProductCreatorDialog({ open, onClose, photos, client, onSuccess,
         photoIds: gallery,
         // In one colour: that colour, with the product's photos and stock
         colours: colours.length
-          ? colours.map((c) => ({ name: c.name, inStock: c.inStock, photoId: c.photoId, hex: c.hex || undefined }))
+          ? colours.map((c) => ({ name: c.name, inStock: c.inStock, photoId: c.photoId, hex: c.hex || undefined, size: (category?.sizes?.length && c.size) || undefined }))
           : [{ name: colour, inStock, photoId: null, hex: shadeOf(colour) || undefined, stock: stockQuantity === "" ? 1 : Number(stockQuantity) }],
       });
       onSuccess(created);
@@ -708,6 +708,22 @@ export function ProductCreatorDialog({ open, onClose, photos, client, onSuccess,
                               ))}
                             </Select>
                           </Box>
+                          {/* For a collection in sizes: the size, when this colour is one dress in one size */}
+                          {Boolean(category?.sizes?.length) && (
+                            <Select
+                              value={c.size}
+                              aria-label="Size of this dress"
+                              style={{ width: 96 }}
+                              onChange={(e) => updateColour(c.key, { size: e.currentTarget.value })}
+                            >
+                              <option value="">Size…</option>
+                              {ALL_SIZES.map((size) => (
+                                <option key={size} value={size}>
+                                  {size}
+                                </option>
+                              ))}
+                            </Select>
+                          )}
                           <Flex gap={1} align="center">
                             <Checkbox
                               id={`stock-${c.key}`}

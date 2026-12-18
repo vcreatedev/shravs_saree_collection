@@ -166,7 +166,8 @@ export function CollectionView({
   const colourIds = new Map(products.map((p) => [p.id, coloursOf(p)]));
   const colourOptions = SHOP_COLOURS.filter((c) => products.some((p) => colourIds.get(p.id)?.includes(c.id)));
   const fabricOptions = [...new Set(products.flatMap((p) => (p.fabric ? [p.fabric] : [])))].sort();
-  const sizeOptions = ALL_SIZES.filter((s) => products.some((p) => p.sizes.some((x) => x.size === s)));
+  // A size is the product's own, or its colour's when each colour is one dress in one size
+  const sizeOptions = ALL_SIZES.filter((s) => products.some((p) => [...p.sizes, ...p.variants].some((x) => x.size === s)));
 
   const f = filters;
   const result = products
@@ -176,7 +177,7 @@ export function CollectionView({
         (!f.category.length || f.category.includes(p.category.slug)) &&
         (!f.colour.length || f.colour.some((c) => colourIds.get(p.id)?.includes(c))) &&
         (!f.fabric.length || f.fabric.includes(p.fabric ?? "")) &&
-        (!f.size.length || p.sizes.some((s) => s.stock > 0 && f.size.includes(s.size))) &&
+        (!f.size.length || [...p.sizes, ...p.variants].some((s) => s.stock > 0 && s.size && f.size.includes(s.size))) &&
         (!f.price.length || f.price.some((id) => PRICES.find((x) => x.id === id)?.test(p.price))) &&
         (!f.inStock || p.stock > 0) &&
         (!f.onSale || (p.compareAtPrice ?? 0) > p.price)

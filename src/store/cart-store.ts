@@ -11,13 +11,13 @@ type CartState = {
   open: () => void;
   close: () => void;
   addItem: (item: CartLine) => void;
-  removeItem: (productId: string, color?: string, size?: string) => void;
-  updateQuantity: (productId: string, quantity: number, color?: string, size?: string) => void;
+  removeItem: (line: CartLine) => void;
+  updateQuantity: (line: CartLine, quantity: number) => void;
   clear: () => void;
 };
 
-function sameLine(a: CartLine, productId: string, color?: string, size?: string) {
-  return a.productId === productId && a.color === color && a.size === size;
+function sameLine(a: CartLine, b: CartLine) {
+  return a.productId === b.productId && a.color === b.color && a.size === b.size && a.variantKey === b.variantKey;
 }
 
 export const useCartStore = create<CartState>()(
@@ -28,11 +28,11 @@ export const useCartStore = create<CartState>()(
       open: () => set({ isOpen: true }),
       close: () => set({ isOpen: false }),
       addItem: (item) => {
-        const existing = get().items.find((i) => sameLine(i, item.productId, item.color, item.size));
+        const existing = get().items.find((i) => sameLine(i, item));
         if (existing) {
           set({
             items: get().items.map((i) =>
-              sameLine(i, item.productId, item.color, item.size)
+              sameLine(i, item)
                 ? { ...i, quantity: Math.min(i.quantity + item.quantity, i.stock) }
                 : i
             ),
@@ -42,14 +42,14 @@ export const useCartStore = create<CartState>()(
         }
         set({ isOpen: true });
       },
-      removeItem: (productId, color, size) => {
-        set({ items: get().items.filter((i) => !sameLine(i, productId, color, size)) });
+      removeItem: (line) => {
+        set({ items: get().items.filter((i) => !sameLine(i, line)) });
       },
-      updateQuantity: (productId, quantity, color, size) => {
+      updateQuantity: (line, quantity) => {
         set({
           items: get()
             .items.map((i) =>
-              sameLine(i, productId, color, size)
+              sameLine(i, line)
                 ? { ...i, quantity: Math.max(1, Math.min(quantity, i.stock)) }
                 : i
             )

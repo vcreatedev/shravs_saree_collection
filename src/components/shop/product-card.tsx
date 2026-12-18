@@ -35,14 +35,18 @@ const BADGE_CLASS = "absolute left-3 top-3 z-10 inline-flex items-center rounded
 
 /** A card's quick "add to bag" button: adds one of the product (in its first
  * colour and photo) without leaving the page, ignoring repeat taps for a moment. The
- * button sits inside the card's link, so the click stops there. */
+ * button sits inside the card's link, so the click stops there - except for a product
+ * in sizes, where it goes on to the product page to choose one. */
 export function useQuickAdd(product: Product, image: string) {
   const t = useText();
   const addItem = useCartStore((s) => s.addItem);
   const openCart = useCartStore((s) => s.open);
   const [busy, setBusy] = useState(false);
 
+  const inSizes = product.sizes.length > 0 || product.variants.some((v) => v.size);
+
   function quickAdd(e: React.MouseEvent) {
+    if (inSizes) return;
     e.preventDefault();
     e.stopPropagation();
     if (busy) return;
@@ -57,6 +61,7 @@ export function useQuickAdd(product: Product, image: string) {
       price: product.price,
       quantity: 1,
       color: variant?.name,
+      variantKey: variant?.key,
       stock: variant ? Math.min(product.stock, variant.stock) : product.stock,
     });
     openCart();
@@ -64,7 +69,7 @@ export function useQuickAdd(product: Product, image: string) {
     setTimeout(() => setBusy(false), 600);
   }
 
-  return { busy, quickAdd };
+  return { busy, quickAdd, label: inSizes ? "Choose a size" : "Quick add to bag" };
 }
 
 /** `from` is the collection the card is shown in, carried into its link;
@@ -81,7 +86,7 @@ export function ProductCard({
   const t = useText();
   const images = product.images;
   const hoverImage = images[1];
-  const { busy, quickAdd } = useQuickAdd(product, images[0] ?? "");
+  const { busy, quickAdd, label } = useQuickAdd(product, images[0] ?? "");
   const compareAt =
     product.compareAtPrice && product.compareAtPrice > product.price ? product.compareAtPrice : null;
   const discount = compareAt ? Math.round(100 - (product.price / compareAt) * 100) : null;
@@ -152,7 +157,7 @@ export function ProductCard({
             <button
               onClick={quickAdd}
               disabled={product.stock === 0 || busy}
-              aria-label="Quick add to bag"
+              aria-label={label}
               className="flex h-8 w-8 items-center justify-center rounded-full bg-paper/90 text-ink-soft shadow-sm transition-colors hover:text-signal disabled:pointer-events-none disabled:opacity-0 tap-highlight-none"
             >
               <ShoppingBag className="h-4 w-4" />

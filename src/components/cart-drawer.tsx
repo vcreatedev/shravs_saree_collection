@@ -128,7 +128,7 @@ export function CartDrawer() {
           ) : (
             <ul className="divide-y divide-gold/15">
               {items.map((item) => (
-                <li key={`${item.productId}-${item.color}-${item.size}`} className="flex gap-4 py-4">
+                <li key={`${item.productId}-${item.variantKey}-${item.color}-${item.size}`} className="flex gap-4 py-4">
                   {/* Saree Thumbnail */}
                   <div className="relative h-24 w-20 flex-shrink-0 overflow-hidden rounded-md bg-cream border border-gold/20 shadow-sm">
                     {item.image && (
@@ -154,7 +154,7 @@ export function CartDrawer() {
                           {item.name}
                         </Link>
                         <button
-                          onClick={() => removeItem(item.productId, item.color, item.size)}
+                          onClick={() => removeItem(item)}
                           aria-label={`Remove ${item.name} from bag`}
                           type="button"
                           className="text-ink-soft/60 hover:text-signal transition-colors p-1"
@@ -175,7 +175,7 @@ export function CartDrawer() {
                       {/* Quantity Stepper */}
                       <div className="inline-flex items-center rounded-full border border-gold/40 bg-paper px-2 py-0.5 shadow-sm">
                         <button
-                          onClick={() => updateQuantity(item.productId, item.quantity - 1, item.color, item.size)}
+                          onClick={() => updateQuantity(item, item.quantity - 1)}
                           className="p-1 text-ink-soft hover:text-signal transition-colors"
                           aria-label="Decrease quantity"
                           type="button"
@@ -184,7 +184,7 @@ export function CartDrawer() {
                         </button>
                         <span className="w-6 text-center text-xs font-semibold text-ink">{item.quantity}</span>
                         <button
-                          onClick={() => updateQuantity(item.productId, item.quantity + 1, item.color, item.size)}
+                          onClick={() => updateQuantity(item, item.quantity + 1)}
                           className="p-1 text-ink-soft hover:text-signal transition-colors"
                           aria-label="Increase quantity"
                           type="button"

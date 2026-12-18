@@ -31,12 +31,12 @@ const ARROW_CLASS =
 function SimilarCard({ product, from }: { product: Product; from: ProductCollection | null }) {
   const t = useText();
   const images = product.images;
-  const { busy, quickAdd } = useQuickAdd(product, images[0] ?? "");
+  const { busy, quickAdd, label } = useQuickAdd(product, images[0] ?? "");
   const isNew = from ? from === "new" : product.isNew;
   const isBestSeller = from ? from === "bestsellers" : product.isBestSeller;
   const colors =
     product.variants.length > 0
-      ? product.variants.map((v) => v.name)
+      ? [...new Set(product.variants.map((v) => v.name))]
       : (product.color ?? "").split(",").map((c) => c.trim()).filter(Boolean);
   const compareAt =
     product.compareAtPrice && product.compareAtPrice > product.price ? product.compareAtPrice : null;
@@ -69,7 +69,7 @@ function SimilarCard({ product, from }: { product: Product; from: ProductCollect
               type="button"
               onClick={quickAdd}
               disabled={busy}
-              aria-label="Quick add to bag"
+              aria-label={label}
               className="absolute bottom-2 right-2 flex h-9 items-center rounded-md bg-signal px-3 text-paper opacity-0 shadow-lg transition-opacity duration-300 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 tap-highlight-none"
             >
               <ShoppingBag className="h-4 w-4" />
