@@ -36,7 +36,7 @@ const BADGE_CLASS = "absolute left-3 top-3 z-10 inline-flex items-center rounded
 /** A card's quick "add to bag" button: adds one of the product (in its first
  * colour and photo) without leaving the page, ignoring repeat taps for a moment. The
  * button sits inside the card's link, so the click stops there - except for a product
- * in sizes, where it goes on to the product page to choose one. */
+ * in sizes, or at prices that differ by colour, where it goes on to the product page to choose. */
 export function useQuickAdd(product: Product, image: string) {
   const t = useText();
   const addItem = useCartStore((s) => s.addItem);
@@ -44,9 +44,10 @@ export function useQuickAdd(product: Product, image: string) {
   const [busy, setBusy] = useState(false);
 
   const inSizes = product.sizes.length > 0 || product.variants.some((v) => v.size);
+  const choose = inSizes ? "Choose a size" : product.priceFrom ? "Choose a color" : null;
 
   function quickAdd(e: React.MouseEvent) {
-    if (inSizes) return;
+    if (choose) return;
     e.preventDefault();
     e.stopPropagation();
     if (busy) return;
@@ -69,7 +70,7 @@ export function useQuickAdd(product: Product, image: string) {
     setTimeout(() => setBusy(false), 600);
   }
 
-  return { busy, quickAdd, label: inSizes ? "Choose a size" : "Quick add to bag" };
+  return { busy, quickAdd, label: choose ?? "Quick add to bag" };
 }
 
 /** `from` is the collection the card is shown in, carried into its link;

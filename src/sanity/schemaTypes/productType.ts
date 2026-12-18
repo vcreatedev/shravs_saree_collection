@@ -267,16 +267,16 @@ export const productType = defineType({
               title: "Stock",
               type: "number",
               initialValue: 1,
-              description: "Pieces in this colour (with sizes, all sizes together). Goes down by itself as orders are paid; at 0 it shows Sold out.",
+              description: "Pieces in this colour, in the size above if you set one. Goes down by itself as orders are paid; at 0 it shows Sold out.",
               validation: (rule) => rule.required().min(0).integer(),
             }),
           ],
           preview: {
-            select: { title: "name", media: "images.0", size: "size", price: "price", hex: "hex", stock: "stockQuantity" },
-            prepare: ({ title, media, size, price, hex, stock }) => ({
+            select: { title: "name", media: "images.0", size: "size", price: "price", stock: "stockQuantity" },
+            prepare: ({ title, media, size, price, stock }) => ({
               title,
               media,
-              subtitle: [size && `Size ${size}`, price && `₹${Number(price).toLocaleString("en-IN")}`, hex, stock ? `${stock} in stock` : "Sold out"].filter(Boolean).join(" · "),
+              subtitle: [size && `Size ${size}`, price && `₹${Number(price).toLocaleString("en-IN")}`, stock ? `${stock} in stock` : "Sold out"].filter(Boolean).join(" · "),
             }),
           },
         }),

@@ -568,16 +568,16 @@ export function Library({ pick }: { pick?: Pick }) {
                     loading="lazy"
                     style={{ display: "block", width: "100%", aspectRatio: "1", objectFit: "cover" }}
                   />
-                  <Box padding={2}>
+                  <Stack gap={2} padding={2}>
                     <Text size={0} weight="medium" textOverflow="ellipsis">
                       {p.name}
                     </Text>
                     {p.added && (
-                      <Text size={0} muted style={{ fontSize: 10, marginTop: 2 }}>
+                      <Text size={0} muted style={{ fontSize: 10 }}>
                         {formatDateTime(p.added)}
                       </Text>
                     )}
-                  </Box>
+                  </Stack>
                   {pick?.marked?.includes(p._id) && (
                     <Card radius={2} tone="positive" paddingX={2} paddingY={1} style={{ position: "absolute", top: 6, left: 6 }}>
                       <Text size={0} weight="semibold">✓ Added</Text>
@@ -598,7 +598,7 @@ export function Library({ pick }: { pick?: Pick }) {
         {selected.length > 0 && (
           <Card padding={3} radius={2} shadow={3} tone="default" style={{ position: "sticky", bottom: 0, zIndex: 10 }}>
             <Flex align="center" gap={2} wrap="wrap">
-              <Box flex={1}>
+              <Box flex={1} style={{ minWidth: "max-content" }}>
                 <Flex align="center" gap={2}>
                   <Badge tone="primary" fontSize={1}>{selected.length} selected</Badge>
                   <Button text="Clear" mode="bleed" fontSize={1} onClick={() => setSelected([])} />
