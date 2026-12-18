@@ -83,7 +83,7 @@ function useOfferedSizes() {
     };
   }, [client, ref, fromForm.length]);
   if (fromForm.length) return fromForm;
-  if (fetched?.ref === ref && fetched.sizes.length) return fetched.sizes;
+  if (fetched && fetched.ref === ref && fetched.sizes.length) return fetched.sizes;
   return ref ? (productSizes ?? []).flatMap((s) => (s.size ? [s.size] : [])) : [];
 }
 
