@@ -110,6 +110,8 @@ export const SITE_TEXT = {
   "shop.colors": ["shop", "Colors:"],
   "product.addToBag": ["shop", "Add to bag"],
   "product.inStock": ["shop", "{count} in stock"],
+  "product.chooseColor": ["shop", "Please choose a color"],
+  "product.chooseColorForSizes": ["shop", "Choose a color to see its sizes"],
   "product.inSize": ["shop", "in size {size}"],
   "product.checkDelivery": ["shop", "Check delivery"],
   "product.pincodePlaceholder": ["shop", "Enter pincode"],
