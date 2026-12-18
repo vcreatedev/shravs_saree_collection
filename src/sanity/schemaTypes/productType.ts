@@ -210,7 +210,7 @@ export const productType = defineType({
       title: "Colours",
       type: "array",
       description:
-        "Every product has a colour: add it here once, with all its sizes inside it, then any other colours it comes in, in the order shoppers see them (drag to reorder). In each colour, pick its photos from the Product Photos; a colour without its own shows the Product Photos.",
+        "Every product has a colour: add it here once, with all its sizes inside it, then any other colours it comes in, in the order shoppers see them (drag to reorder). In each colour, Add from Uploads shows the Product Photos to pick its own from; a colour without its own shows the Product Photos.",
       components: { input: ColoursInput },
       validation: (rule) =>
         rule.custom((list) => ((list as unknown[] | undefined)?.length ? true : "Every product needs its colour: press Add the colour")),

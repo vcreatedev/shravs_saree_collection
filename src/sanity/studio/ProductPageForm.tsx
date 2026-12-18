@@ -26,7 +26,7 @@ const LEFT: Slot[] = [
   {
     id: "photos",
     fields: ["images"],
-    hint: "The ★ Main photo comes first, on the product card too; the next one shows when a shopper points at the card. They are colour 1's photos too.",
+    hint: "The ★ Main photo comes first, on the product card too; the next one shows when a shopper points at the card. Upload every colour's photos here; each colour then picks its own.",
     essential: true,
   },
 ];

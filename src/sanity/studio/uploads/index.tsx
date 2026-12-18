@@ -33,7 +33,7 @@ function UploadsSource(props: AssetSourceComponentProps) {
 
 export const uploadsAssetSource: AssetSource = { name: "shravs-uploads", title: "Uploads", icon: FolderIcon, component: UploadsSource };
 
-type Photo = { _key: string; asset?: { _ref?: string } };
+export type Photo = { _key: string; asset?: { _ref?: string } };
 
 /** image-<id>-<w>x<h>-<ext> → a small thumbnail from the CDN */
 export function thumb(ref: string | undefined, projectId?: string, dataset?: string) {
@@ -45,8 +45,8 @@ export function thumb(ref: string | undefined, projectId?: string, dataset?: str
    and the product page); every other photo has "Make main", move left/right and remove. Add photos by
    uploading (several at once, or drag them in), from Uploads, or from a link (pasted, or a photo dragged
    in from another tab), which the site fetches (api/admin/photo-link). */
-export function PhotosInput(props: ArrayOfObjectsInputProps) {
-  const { onChange, readOnly } = props;
+export function PhotosInput(props: ArrayOfObjectsInputProps & { productPhotos?: Photo[] }) {
+  const { onChange, readOnly, productPhotos } = props;
   const photos = (props.value ?? []) as Photo[];
   const client = useClient({ apiVersion: "2026-02-01" });
   const { projectId, dataset } = client.config();
@@ -233,16 +233,85 @@ export function PhotosInput(props: ArrayOfObjectsInputProps) {
           </Text>
         )}
       </div>
-      {library && (
-        <Dialog id="uploads-add" header="Add photos from Uploads" width={4} onClose={() => setLibrary(false)}>
-          <Box padding={4}>
-            <Library pick={{ multiple: true, onPick: addPhotos, marked: photos.map((p) => p.asset?._ref).filter((r): r is string => Boolean(r)) }} />
-          </Box>
-        </Dialog>
-      )}
+      {library &&
+        (productPhotos?.length ? (
+          <ProductPhotoPicker photos={productPhotos} have={photos} thumbOf={(ref) => thumb(ref, projectId, dataset)} onPick={addPhotos} onClose={() => setLibrary(false)} />
+        ) : (
+          <Dialog id="uploads-add" header="Add photos from Uploads" width={4} onClose={() => setLibrary(false)}>
+            <Box padding={4}>
+              <Library pick={{ multiple: true, onPick: addPhotos, marked: photos.map((p) => p.asset?._ref).filter((r): r is string => Boolean(r)) }} />
+            </Box>
+          </Dialog>
+        ))}
     </Stack>
   );
 }
+
+/** A colour's "Add from Uploads" once the product has photos: the Product Photos, to tap this colour's own, added in
+ *  the order tapped (the first is its main photo). Those already in the colour can't be picked twice. */
+function ProductPhotoPicker({ photos, have, thumbOf, onPick, onClose }: { photos: Photo[]; have: Photo[]; thumbOf: (ref: string) => string | null; onPick: (ids: string[]) => void; onClose: () => void }) {
+  const [picked, setPicked] = useState<string[]>([]);
+  const refs = [...new Set(photos.flatMap((p) => (p.asset?._ref ? [p.asset._ref] : [])))];
+  const added = new Set(have.map((p) => p.asset?._ref));
+  return (
+    <Dialog
+      id="pick-product-photos"
+      header="Tap this colour's photos"
+      width={2}
+      onClose={onClose}
+      footer={
+        <Box padding={3}>
+          <Button
+            width="fill"
+            tone="primary"
+            text={picked.length ? `Add ${picked.length} photo${picked.length === 1 ? "" : "s"} to this colour` : "Tap the photos of this colour"}
+            disabled={!picked.length}
+            onClick={() => onPick(picked)}
+          />
+        </Box>
+      }
+    >
+      <Box padding={3}>
+        <Text size={1} muted>
+          From this product&apos;s Product Photos.
+        </Text>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(96px, 1fr))", gap: 8, marginTop: 12 }}>
+          {refs.map((ref) => {
+            const src = thumbOf(ref);
+            const n = picked.indexOf(ref) + 1;
+            const already = added.has(ref);
+            return (
+              <button
+                key={ref}
+                type="button"
+                disabled={already}
+                aria-pressed={n > 0}
+                aria-label={already ? "Already in this colour" : n ? `Picked, number ${n}` : "Pick this photo"}
+                onClick={() => setPicked(n ? picked.filter((r) => r !== ref) : [...picked, ref])}
+                style={{
+                  position: "relative",
+                  aspectRatio: "3 / 4",
+                  padding: 0,
+                  borderRadius: 6,
+                  overflow: "hidden",
+                  cursor: already ? "default" : "pointer",
+                  background: "#fbf3e4",
+                  border: n ? "3px solid #64132f" : "1px solid rgba(201, 154, 59, .45)",
+                  opacity: already ? 0.45 : 1,
+                }}
+              >
+                {src && <img src={src} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />}
+                {(n > 0 || already) && <span style={PICKED}>{already ? "Added" : n}</span>}
+              </button>
+            );
+          })}
+        </div>
+      </Box>
+    </Dialog>
+  );
+}
+
+const PICKED = { position: "absolute", right: 6, top: 6, minWidth: 24, height: 24, padding: "0 6px", borderRadius: 12, background: "#64132f", color: "#fff8ec", fontSize: 12, fontWeight: 600, lineHeight: "24px" } as const;
 
 const TAG = { position: "absolute", left: 6, bottom: 6, whiteSpace: "nowrap", fontSize: 11, fontWeight: 600, padding: "3px 8px", borderRadius: 20 } as const;
 const REMOVE = { position: "absolute", right: 6, top: 6, border: 0, width: 24, height: 24, borderRadius: 12, background: "rgba(30, 20, 16, .7)", color: "#fff", cursor: "pointer", fontSize: 11, lineHeight: "24px", padding: 0 } as const;
