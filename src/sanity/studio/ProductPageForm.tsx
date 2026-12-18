@@ -38,7 +38,7 @@ const RIGHT: Slot[] = [
   { id: "labels", fields: ["showInShop", "isNewArrival", "isBestSeller"] },
   { id: "price", fields: ["price", "originalPrice"], essential: true, filledBy: ["price"] },
   { id: "description", fields: ["description"], essential: true },
-  { id: "options", fields: ["variants"], hint: "Add each colour once: it opens to fill in its photos, its stock (in each size, for ready-to-wear), its swatch and, if different, its price.", essential: true },
+  { id: "options", fields: ["variants"], hint: "Add each colour once: it opens to pick its photos from the Product Photos, write its stock (in each size, for ready-to-wear) and, if different, its price.", essential: true },
   { id: "sizes", fields: ["sizes"], hint: "Filled in from the collection: set each size's stock. Do the sizes differ by colour? Write them inside each colour instead, and leave this." },
   { id: "stock", fields: ["inStock", "stockQuantity"], essential: true, filledBy: ["stockQuantity", "sizes", "variants"] },
   { id: "video", fields: ["videoUrl", "videoFirst"] },

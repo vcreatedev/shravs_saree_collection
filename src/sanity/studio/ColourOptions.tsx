@@ -1,10 +1,11 @@
-import { createContext, useContext, type ComponentProps } from "react";
+import { createContext, useContext, useState, type ComponentProps } from "react";
 import {
   PatchEvent,
   insert,
   set,
   setIfMissing,
   unset,
+  useClient,
   useFormValue,
   type ArrayFieldProps,
   type ArrayOfObjectsInputProps,
@@ -13,13 +14,14 @@ import {
   type Path,
   type StringInputProps,
 } from "sanity";
-import { Box, Button, Flex, Select, Stack, Text } from "@sanity/ui";
+import { Box, Button, Dialog, Flex, Select, Stack, Text } from "@sanity/ui";
 import { AddIcon } from "@sanity/icons/Add";
 import { CheckmarkIcon } from "@sanity/icons/Checkmark";
+import { ImagesIcon } from "@sanity/icons/Images";
 import { SHOP_COLOURS, shadeOf } from "@/lib/color-swatches";
 import { SizeStock } from "./SizeStock";
 import { sizeEntry } from "./stock";
-import { PhotosInput } from "./uploads";
+import { PhotosInput, thumb } from "./uploads";
 
 /* A product's colours (Studio): every product has at least one, each one of the shop's colours (the
    ones its Colour filter and Find your colour list), filled in in its own pop-up: the first colour the
@@ -146,20 +148,125 @@ export function ColourOptionInput(props: ObjectInputProps) {
   );
 }
 
-/** A colour's photos. Colour 1's are the Product Photos: the same box, changed here or there, so the two
- *  never differ; a colour 1 with photos of its own (dragged up from further down, or from before) keeps them. */
+type Photo = { _key: string; asset?: { _ref?: string } };
+
+/** A colour's photos. Any colour can pick its own from the Product Photos already uploaded. Colour 1 without its
+ *  own shows the Product Photos in the same box, changed here or there, so the two never differ; once it picks
+ *  some, or has its own (dragged up from further down, or from before), it keeps them. */
 export function ColourPhotosInput(props: ArrayOfObjectsInputProps) {
   const key = (props.path[1] as { _key?: string } | undefined)?._key;
   const firstKey = useFormValue(["variants", 0, "_key"]);
-  const productPhotos = useFormValue(["images"]) as ArrayOfObjectsInputProps["value"];
+  const productPhotos = (useFormValue(["images"]) ?? []) as Photo[];
   const patchProduct = useContext(PatchProduct);
-  if (key !== firstKey || props.value?.length || !patchProduct) return <PhotosInput {...props} />;
+  const own = (props.value ?? []) as Photo[];
+  const pick = (
+    <PickFromProduct
+      photos={productPhotos}
+      have={own}
+      readOnly={props.readOnly}
+      onAdd={(refs) =>
+        props.onChange([
+          setIfMissing([]),
+          insert(refs.map((ref) => ({ _type: "image", _key: crypto.randomUUID().slice(0, 12), asset: { _type: "reference", _ref: ref } })), "after", [-1]),
+        ])
+      }
+    />
+  );
+  if (key !== firstKey || own.length || !patchProduct)
+    return (
+      <Stack gap={3}>
+        {pick}
+        <PhotosInput {...props} />
+      </Stack>
+    );
   return (
     <Stack gap={3}>
       <Text size={1} muted>
-        {"Colour 1's photos are the Product Photos: change them here or there, and both change."}
+        {"Showing the Product Photos. If only some of them are this colour, pick those:"}
       </Text>
+      {pick}
       <PhotosInput {...props} value={productPhotos} onChange={(p) => patchProduct(PatchEvent.from(p).prefixAll("images"))} />
     </Stack>
   );
 }
+
+/** "Pick from the Product Photos": tap this colour's photos among those already uploaded to the product, then add
+ *  them, in the order tapped (the first is the colour's main photo). Those already in the colour can't be picked twice. */
+function PickFromProduct({ photos, have, readOnly, onAdd }: { photos: Photo[]; have: Photo[]; readOnly?: boolean; onAdd: (refs: string[]) => void }) {
+  const { projectId, dataset } = useClient({ apiVersion: "2026-02-01" }).config();
+  const [open, setOpen] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
+  const refs = [...new Set(photos.flatMap((p) => (p.asset?._ref ? [p.asset._ref] : [])))];
+  const added = new Set(have.map((p) => p.asset?._ref));
+  if (!refs.length || readOnly) return null;
+  const close = () => {
+    setOpen(false);
+    setPicked([]);
+  };
+  return (
+    <>
+      <Box>
+        <Button icon={ImagesIcon} text="Pick from the Product Photos" mode="ghost" onClick={() => setOpen(true)} />
+      </Box>
+      {open && (
+        <Dialog
+          id="pick-product-photos"
+          header="Tap this colour's photos"
+          width={2}
+          onClose={close}
+          footer={
+            <Box padding={3}>
+              <Button
+                width="fill"
+                tone="primary"
+                icon={CheckmarkIcon}
+                text={picked.length ? `Add ${picked.length} photo${picked.length === 1 ? "" : "s"} to this colour` : "Tap the photos of this colour"}
+                disabled={!picked.length}
+                onClick={() => {
+                  onAdd(picked);
+                  close();
+                }}
+              />
+            </Box>
+          }
+        >
+          <Box padding={3}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(96px, 1fr))", gap: 8 }}>
+              {refs.map((ref) => {
+                const src = thumb(ref, projectId, dataset);
+                const n = picked.indexOf(ref) + 1;
+                const already = added.has(ref);
+                return (
+                  <button
+                    key={ref}
+                    type="button"
+                    disabled={already}
+                    aria-pressed={n > 0}
+                    aria-label={already ? "Already in this colour" : n ? `Picked, number ${n}` : "Pick this photo"}
+                    onClick={() => setPicked(n ? picked.filter((r) => r !== ref) : [...picked, ref])}
+                    style={{
+                      position: "relative",
+                      aspectRatio: "3 / 4",
+                      padding: 0,
+                      borderRadius: 6,
+                      overflow: "hidden",
+                      cursor: already ? "default" : "pointer",
+                      background: "#fbf3e4",
+                      border: n ? "3px solid #64132f" : "1px solid rgba(201, 154, 59, .45)",
+                      opacity: already ? 0.45 : 1,
+                    }}
+                  >
+                    {src && <img src={src} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />}
+                    {(n > 0 || already) && <span style={PICKED}>{already ? "Added" : n}</span>}
+                  </button>
+                );
+              })}
+            </div>
+          </Box>
+        </Dialog>
+      )}
+    </>
+  );
+}
+
+const PICKED = { position: "absolute", right: 6, top: 6, minWidth: 24, height: 24, padding: "0 6px", borderRadius: 12, background: "#64132f", color: "#fff8ec", fontSize: 12, fontWeight: 600, lineHeight: "24px" } as const;
