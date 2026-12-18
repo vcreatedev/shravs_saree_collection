@@ -67,8 +67,8 @@ function pieceFor(product: ProductForOrder, line: CartLine) {
 }
 
 /** Prices the bag from Sanity's published products - never from what the
- * browser sent - checks stock, and saves the order as PENDING until paid. */
-export async function createPendingOrder(lines: CartLine[], address: CheckoutAddress): Promise<Order> {
+ * browser sent - and checks stock: the order to save (savePendingOrder) as PENDING until paid. */
+export async function pricePendingOrder(lines: CartLine[], address: CheckoutAddress): Promise<Order> {
   if (lines.length === 0) throw new OrderValidationError("Your bag is empty.");
 
   const ids = [...new Set(lines.map((l) => l.productId))];
@@ -78,7 +78,7 @@ export async function createPendingOrder(lines: CartLine[], address: CheckoutAdd
     sizes[]{ _key, size, stockQuantity },
     variants[]{ "key": _key, name, price, "image": images[0].asset->url, "stock": coalesce(stockQuantity, 0), ${COLOUR_SIZES} }
   }`;
-  const products = await writeClient.fetch<ProductForOrder[]>(query, { ids });
+  const [products, settings] = await Promise.all([writeClient.fetch<ProductForOrder[]>(query, { ids }), getSiteSettings()]);
   // The dev site also sells the live products it shows (lib/catalog.ts): it
   // reads their published prices from the live shop and never writes to them.
   const missing = ids.filter((id) => !products.some((p) => p._id === id));
@@ -119,7 +119,6 @@ export async function createPendingOrder(lines: CartLine[], address: CheckoutAdd
     };
   });
 
-  const settings = await getSiteSettings();
   const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const pieces = items.reduce((sum, item) => sum + item.quantity, 0);
   const shipping = shippingFor(pieces, settings);
@@ -154,15 +153,13 @@ export async function createPendingOrder(lines: CartLine[], address: CheckoutAdd
     createdAt: now,
     updatedAt: now,
   };
-  await writeClient.create(doc);
   return { ...doc, id } as Order;
 }
 
-export async function attachRazorpayOrder(id: string, razorpayOrderId: string) {
-  await writeClient
-    .patch(docId(id))
-    .set({ "payment.razorpayOrderId": razorpayOrderId, updatedAt: new Date().toISOString() })
-    .commit();
+/** Saves a priced order as PENDING, with the Razorpay order it is paid through: one write, as each takes a second or more */
+export async function savePendingOrder(order: Order, razorpayOrderId: string) {
+  // id is worked out from _id when read, so it isn't saved
+  await writeClient.create({ ...order, _type: "order", id: undefined, payment: { ...order.payment, razorpayOrderId } });
 }
 
 export function getOrderById(id: string): Promise<Order | null> {

@@ -25,11 +25,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid payload." }, { status: 400 });
   }
 
-  const order = await getOrderById(body.orderId);
-  if (!order || order.payment.razorpayOrderId !== body.razorpay_order_id) {
-    return NextResponse.json({ error: "Order not found." }, { status: 404 });
-  }
-
+  // The signature first: it needs no lookups, so a forged report never reaches Razorpay's API
   const valid = verifyRazorpaySignature({
     orderId: body.razorpay_order_id,
     paymentId: body.razorpay_payment_id,
@@ -39,8 +35,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Payment signature verification failed." }, { status: 400 });
   }
 
+  // Both at once: each is a round trip the shopper waits on
+  const [order, method] = await Promise.all([getOrderById(body.orderId), paymentMethodFor(body.razorpay_payment_id)]);
+  if (!order || order.payment.razorpayOrderId !== body.razorpay_order_id) {
+    return NextResponse.json({ error: "Order not found." }, { status: 404 });
+  }
+
   try {
-    const method = await paymentMethodFor(body.razorpay_payment_id);
     const result = await confirmOrderPayment(body.razorpay_order_id, {
       razorpayPaymentId: body.razorpay_payment_id,
       method,

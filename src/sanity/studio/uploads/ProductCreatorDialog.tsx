@@ -360,7 +360,6 @@ export function ProductCreatorDialog({ open, onClose, photos, client, onSuccess,
         .finally(() => setLoadingCategories(false));
     }, 0);
     return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, client]);
 
   if (!open) return null;

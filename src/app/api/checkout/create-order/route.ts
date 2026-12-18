@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { attachRazorpayOrder, createPendingOrder, OrderValidationError } from "@/lib/orders";
+import { OrderValidationError, pricePendingOrder, savePendingOrder } from "@/lib/orders";
 import { getRazorpayClient, isRazorpayConfigured } from "@/lib/razorpay";
 import { getCourierQuote, isShiprocketConfigured } from "@/lib/shiprocket";
 import { rateLimit } from "@/lib/rate-limit";
@@ -54,19 +54,19 @@ export async function POST(request: Request) {
   }
 
   try {
-    // Refuse a pincode no courier delivers to before taking payment for it.
-    if (isShiprocketConfigured()) {
-      const quote = await getCourierQuote(body.address.pincode, 0.5).catch(() => null);
-      if (quote && !quote.serviceable) {
-        return NextResponse.json(
-          { error: `Sorry, we can't deliver to pincode ${body.address.pincode} yet. Please contact us on WhatsApp.` },
-          { status: 422 }
-        );
-      }
+    // Refuse a pincode no courier delivers to before taking payment for it: checked while the bag is priced
+    const [quote, order] = await Promise.all([
+      isShiprocketConfigured() ? getCourierQuote(body.address.pincode, 0.5).catch(() => null) : null,
+      pricePendingOrder(body.items, body.address),
+    ]);
+    if (quote && !quote.serviceable) {
+      return NextResponse.json(
+        { error: `Sorry, we can't deliver to pincode ${body.address.pincode} yet. Please contact us on WhatsApp.` },
+        { status: 422 }
+      );
     }
 
-    const order = await createPendingOrder(body.items, body.address);
-
+    // The Razorpay order first, so the order is saved once with it (a Razorpay order left unsaved can't be paid)
     const razorpayOrder = await getRazorpayClient().orders.create({
       amount: Math.round(order.total * 100),
       currency: "INR",
@@ -75,7 +75,7 @@ export async function POST(request: Request) {
       // right after paying.
       notes: { orderId: order.id, orderNumber: order.orderNumber },
     });
-    await attachRazorpayOrder(order.id, razorpayOrder.id);
+    await savePendingOrder(order, razorpayOrder.id);
 
     return NextResponse.json({
       method: "RAZORPAY",

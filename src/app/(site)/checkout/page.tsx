@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { preconnect } from "react-dom";
 import toast from "react-hot-toast";
 import { useCartStore, cartCount, cartSubtotal, refreshCartPrices } from "@/store/cart-store";
 import { shippingFor } from "@/lib/shipping";
@@ -34,6 +35,8 @@ export default function CheckoutPage() {
   const clear = useCartStore((s) => s.clear);
   const router = useRouter();
   const mounted = useMounted();
+  // The payment window loads from here: connecting early saves its first round trips on Pay
+  preconnect("https://api.razorpay.com");
   const [address, setAddress] = useState<CheckoutAddress>(emptyAddress);
   const [submitting, setSubmitting] = useState(false);
   const [delivery, setDelivery] = useState<Delivery>({ status: "idle" });
